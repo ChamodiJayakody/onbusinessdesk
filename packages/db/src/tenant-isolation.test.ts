@@ -1,0 +1,89 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, withTenant, type Db } from "./client";
+import { auditEvents, memberships, organizations, users } from "./schema";
+
+// Release gate (Blueprint §13.4): one organisation must never see or change another's data.
+// Runs against a real Postgres as the restricted obd_app role. Skipped if DATABASE_URL_APP is not set.
+const url = process.env.DATABASE_URL_APP;
+
+describe.skipIf(!url)("tenant isolation (RLS)", () => {
+  let db: Db;
+  let close: () => Promise<void>;
+  const a = { orgId: randomUUID(), userId: randomUUID() };
+  const b = { orgId: randomUUID(), userId: randomUUID() };
+
+  async function seed(t: { orgId: string; userId: string }, name: string) {
+    await withTenant(db, t, async (tx) => {
+      await tx.insert(users).values({ id: t.userId, email: `${t.userId}@test.local` });
+      await tx.insert(organizations).values({ id: t.orgId, name });
+      await tx.insert(memberships).values({ orgId: t.orgId, userId: t.userId, roleKey: "owner" });
+      await tx.insert(auditEvents).values({
+        orgId: t.orgId,
+        actorType: "user",
+        actorUserId: t.userId,
+        action: "org.created",
+      });
+    });
+  }
+
+  beforeAll(async () => {
+    ({ db, close } = createDb(url!, { max: 2 }));
+    await seed(a, "Org A");
+    await seed(b, "Org B");
+  });
+
+  afterAll(async () => {
+    await close();
+  });
+
+  it("shows each org only its own rows", async () => {
+    await withTenant(db, a, async (tx) => {
+      const orgs = await tx.select().from(organizations);
+      expect(orgs.map((o) => o.id)).toEqual([a.orgId]);
+      const mems = await tx.select().from(memberships);
+      expect(mems.every((m) => m.orgId === a.orgId)).toBe(true);
+      const people = await tx.select().from(users);
+      expect(people.map((u) => u.id)).toEqual([a.userId]);
+      const events = await tx.select().from(auditEvents);
+      expect(events.every((e) => e.orgId === a.orgId)).toBe(true);
+    });
+  });
+
+  it("returns nothing when no tenant context is set", async () => {
+    const orgs = await db.select().from(organizations);
+    expect(orgs).toHaveLength(0);
+  });
+
+  it("refuses to write into another org", async () => {
+    await expect(
+      withTenant(db, a, (tx) =>
+        tx.insert(auditEvents).values({ orgId: b.orgId, actorType: "user", action: "hack" }),
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("cannot update another org's rows", async () => {
+    const changed = await withTenant(db, a, (tx) =>
+      tx
+        .update(organizations)
+        .set({ name: "Hacked" })
+        .where(eq(organizations.id, b.orgId))
+        .returning(),
+    );
+    expect(changed).toHaveLength(0);
+  });
+
+  it("keeps the audit log append-only", async () => {
+    await expect(
+      withTenant(db, a, (tx) => tx.execute(sql`update audit_events set action = 'edited'`)),
+    ).rejects.toThrow();
+  });
+
+  it("does not leak context between transactions on the same connection", async () => {
+    await withTenant(db, a, (tx) => tx.select().from(organizations));
+    const after = await db.execute(sql`select current_setting('app.org_id', true) as org`);
+    expect([null, ""]).toContain((after[0] as { org: string | null }).org);
+  });
+});
