@@ -1,0 +1,21 @@
+"use server";
+
+import { AppError, createOrganization } from "@obd/application";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { getDb } from "@/server/db";
+import { ACTIVE_ORG_COOKIE, requireActor } from "@/server/session";
+
+export async function createOrganizationAction(formData: FormData) {
+  const actor = await requireActor();
+  let orgId: string;
+  try {
+    const org = await createOrganization(getDb(), actor, { name: formData.get("name") });
+    orgId = org.id;
+  } catch (e) {
+    if (e instanceof AppError) redirect(`/onboarding?error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  (await cookies()).set(ACTIVE_ORG_COOKIE, orgId, { httpOnly: true, sameSite: "lax", path: "/" });
+  redirect("/dashboard");
+}

@@ -1,10 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone", // Docker-friendly: runs on Railway, Render, Fly.io or a VPS
-  transpilePackages: ["@obd/domain"],
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: "standalone", // Docker-friendly: runs on Fly.io, Railway, Render or a VPS
+  transpilePackages: ["@obd/domain", "@obd/db", "@obd/application"],
   turbopack: {
     rules: {
       "*.css": {
