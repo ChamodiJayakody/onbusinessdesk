@@ -15,6 +15,20 @@
       "when": 1794402608273,
       "tag": "0001_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794469844272,
+      "tag": "0002_permission_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1794469845050,
+      "tag": "0003_permission_grants_rls",
+      "breakpoints": true
     }
   ]
 }

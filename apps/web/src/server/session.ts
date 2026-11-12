@@ -1,7 +1,9 @@
 import "server-only";
 import {
+  getMyAccess,
   getOrganizationForMember,
   listMyOrganizations,
+  type Access,
   type Actor,
   type OrgSummary,
 } from "@obd/application";
@@ -29,6 +31,7 @@ export async function requireActiveOrg(): Promise<{
   actor: Actor;
   org: OrgSummary;
   orgs: OrgSummary[];
+  access: Access;
 }> {
   const actor = await requireActor();
   const db = getDb();
@@ -37,5 +40,7 @@ export async function requireActiveOrg(): Promise<{
 
   const wanted = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
   const org = (wanted && (await getOrganizationForMember(db, actor, wanted))) || orgs[0]!;
-  return { actor, org, orgs };
+  const access = await getMyAccess(db, actor, org.id);
+  if (!access) redirect("/onboarding");
+  return { actor, org, orgs, access };
 }

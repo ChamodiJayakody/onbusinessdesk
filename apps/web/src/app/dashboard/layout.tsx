@@ -9,6 +9,7 @@ const NAV = [
   { href: "/dashboard", label: "Projects (week 3)" },
   { href: "/dashboard", label: "Finance (week 4)" },
   { href: "/dashboard", label: "Ask AI (week 7)" },
+  { href: "/dashboard/settings", label: "Settings" },
 ];
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {

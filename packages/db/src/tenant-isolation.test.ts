@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant, type Db } from "./client";
-import { auditEvents, memberships, organizations, users } from "./schema";
+import { auditEvents, memberPermissionGrants, memberships, organizations, users } from "./schema";
 
 // Release gate (Blueprint §13.4): one organisation must never see or change another's data.
 // Runs against a real Postgres as the restricted obd_app role. Skipped if DATABASE_URL_APP is not set.
@@ -24,6 +24,12 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         actorType: "user",
         actorUserId: t.userId,
         action: "org.created",
+      });
+      await tx.insert(memberPermissionGrants).values({
+        orgId: t.orgId,
+        userId: t.userId,
+        permissionKey: "agents.run.cfo",
+        grantedBy: t.userId,
       });
     });
   }
@@ -48,6 +54,8 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       expect(people.map((u) => u.id)).toEqual([a.userId]);
       const events = await tx.select().from(auditEvents);
       expect(events.every((e) => e.orgId === a.orgId)).toBe(true);
+      const grants = await tx.select().from(memberPermissionGrants);
+      expect(grants.map((g) => g.orgId)).toEqual([a.orgId]);
     });
   });
 

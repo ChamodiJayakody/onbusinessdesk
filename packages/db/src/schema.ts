@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  check,
   char,
   index,
   jsonb,
@@ -51,6 +52,11 @@ export const memberships = pgTable(
   (t) => [
     uniqueIndex("memberships_org_user_uq").on(t.orgId, t.userId),
     index("memberships_user_idx").on(t.userId),
+    check(
+      "memberships_role_key_chk",
+      sql`${t.roleKey} in ('owner','admin','finance_manager','project_manager','member','viewer')`,
+    ),
+    check("memberships_status_chk", sql`${t.status} in ('active','disabled')`),
   ],
 );
 
@@ -73,4 +79,25 @@ export const auditEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("audit_events_org_created_idx").on(t.orgId, t.createdAt.desc())],
+);
+
+/**
+ * Extra permissions the Owner switched on for one person (the "GRANT" cells in the permission sheet),
+ * e.g. AI CFO access for a Finance Manager. A grant never adds anything the person's role template doesn't offer.
+ */
+export const memberPermissionGrants = pgTable(
+  "member_permission_grants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    permissionKey: text("permission_key").notNull(),
+    grantedBy: uuid("granted_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("member_grants_org_user_perm_uq").on(t.orgId, t.userId, t.permissionKey)],
 );
