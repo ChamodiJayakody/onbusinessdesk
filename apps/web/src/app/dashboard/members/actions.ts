@@ -1,7 +1,15 @@
 "use server";
 
-import { AppError, inviteMember, revokeInvitation } from "@obd/application";
+import {
+  AppError,
+  changeMemberRole,
+  inviteMember,
+  revokeInvitation,
+  setMemberStatus,
+  setPermissionGrant,
+} from "@obd/application";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { siteUrl } from "@/lib/env";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
@@ -36,4 +44,53 @@ export async function revokeInvitationAction(formData: FormData) {
     if (!(e instanceof AppError)) throw e;
   }
   revalidatePath("/dashboard/members");
+}
+
+/** Runs a team change, then reloads the Team page (with the error message if it was refused). */
+async function teamChange(run: () => Promise<void>) {
+  let error = "";
+  try {
+    await run();
+  } catch (e) {
+    if (!(e instanceof AppError)) throw e;
+    error = e.message;
+  }
+  revalidatePath("/dashboard", "layout");
+  redirect(error ? `/dashboard/members?error=${encodeURIComponent(error)}` : "/dashboard/members");
+}
+
+export async function changeRoleAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await teamChange(() =>
+    changeMemberRole(getDb(), actor, org.id, String(formData.get("userId") ?? ""), {
+      roleKey: formData.get("roleKey"),
+    }),
+  );
+}
+
+export async function setStatusAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await teamChange(() =>
+    setMemberStatus(
+      getDb(),
+      actor,
+      org.id,
+      String(formData.get("userId") ?? ""),
+      formData.get("status"),
+    ),
+  );
+}
+
+export async function setGrantAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await teamChange(() =>
+    setPermissionGrant(
+      getDb(),
+      actor,
+      org.id,
+      String(formData.get("userId") ?? ""),
+      String(formData.get("permissionKey") ?? ""),
+      formData.get("granted") === "true",
+    ),
+  );
 }

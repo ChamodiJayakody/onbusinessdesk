@@ -46,7 +46,7 @@ function secretMatches(secret: string, storedHash: string) {
 // ---------- seats ----------
 
 /** Seats used = active members + pending invitations that haven't expired (Blueprint §7.3). */
-async function seatsUsed(tx: Tx, orgId: string): Promise<number> {
+export async function seatsUsed(tx: Tx, orgId: string): Promise<number> {
   const [m] = await tx
     .select({ n: count() })
     .from(memberships)
@@ -86,11 +86,17 @@ export async function inviteMember(db: Db, actor: Actor, orgId: string, input: u
     }
 
     const [existing] = await tx
-      .select({ id: memberships.id })
+      .select({ id: memberships.id, status: memberships.status })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(and(eq(memberships.orgId, orgId), sql`lower(${users.email}) = ${email}`))
       .limit(1);
+    if (existing?.status === "disabled") {
+      throw new AppError(
+        "CONFLICT",
+        "That person is a disabled member. Re-enable them on the Team page.",
+      );
+    }
     if (existing) throw new AppError("CONFLICT", "That person is already a member.");
 
     // Lock the organisation row: concurrent invites for the same business wait here,
