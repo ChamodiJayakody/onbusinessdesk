@@ -6,6 +6,7 @@ import { switchOrganization } from "./actions";
 
 const NAV = [
   { href: "/dashboard", label: "Home" },
+  { href: "/dashboard/members", label: "Team" },
   { href: "/dashboard", label: "Projects (week 3)" },
   { href: "/dashboard", label: "Finance (week 4)" },
   { href: "/dashboard", label: "Ask AI (week 7)" },

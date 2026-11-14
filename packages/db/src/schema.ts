@@ -3,6 +3,7 @@ import {
   check,
   char,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -20,6 +21,9 @@ export const organizations = pgTable("organizations", {
   name: text("name").notNull(),
   baseCurrency: char("base_currency", { length: 3 }).notNull().default("LKR"),
   timezone: text("timezone").notNull().default("Asia/Colombo"),
+  // Pilot: plan and seat limit are set by the platform operator (Blueprint §7.1: Starter = 3 seats)
+  planKey: text("plan_key").notNull().default("starter"),
+  seatLimit: integer("seat_limit").notNull().default(3),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -100,4 +104,37 @@ export const memberPermissionGrants = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("member_grants_org_user_perm_uq").on(t.orgId, t.userId, t.permissionKey)],
+);
+
+/**
+ * An invitation to join a business. Only a SHA-256 hash of the secret is stored, never the secret itself.
+ * A pending, unexpired invitation holds a seat (Blueprint §7.3).
+ */
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    email: text("email").notNull(), // stored lower-case
+    roleKey: text("role_key").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    status: text("status").notNull().default("pending"), // pending | accepted | revoked
+    invitedBy: uuid("invited_by").notNull(),
+    acceptedBy: uuid("accepted_by"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("invitations_one_pending_per_email_uq")
+      .on(t.orgId, t.email)
+      .where(sql`${t.status} = 'pending'`),
+    check("invitations_status_chk", sql`${t.status} in ('pending','accepted','revoked')`),
+    check(
+      "invitations_role_key_chk",
+      sql`${t.roleKey} in ('owner','admin','finance_manager','project_manager','member','viewer')`,
+    ),
+  ],
 );

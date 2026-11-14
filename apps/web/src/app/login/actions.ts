@@ -2,39 +2,47 @@
 
 import { redirect } from "next/navigation";
 import { siteUrl } from "@/lib/env";
+import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
-function readCredentials(formData: FormData) {
+function readForm(formData: FormData) {
   return {
     email: String(formData.get("email") ?? "").trim(),
     password: String(formData.get("password") ?? ""),
+    next: safeNext(formData.get("next"), ""),
   };
 }
 
-const back = (key: "error" | "message", text: string) =>
-  redirect(`/login?${key}=${encodeURIComponent(text)}`);
+function back(key: "error" | "message", text: string, next: string): never {
+  const q = new URLSearchParams({ [key]: text });
+  if (next) q.set("next", next);
+  redirect(`/login?${q.toString()}`);
+}
 
 export async function signIn(formData: FormData) {
-  const { email, password } = readCredentials(formData);
+  const { email, password, next } = readForm(formData);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) back("error", "Email or password is incorrect.");
-  redirect("/dashboard");
+  if (error) back("error", "Email or password is incorrect.", next);
+  redirect(next || "/dashboard");
 }
 
 export async function signUp(formData: FormData) {
-  const { email, password } = readCredentials(formData);
-  if (password.length < 8) back("error", "Use a password of at least 8 characters.");
+  const { email, password, next } = readForm(formData);
+  if (password.length < 8) back("error", "Use a password of at least 8 characters.", next);
   const supabase = await createClient();
+  const callback = new URL("/auth/callback", siteUrl());
+  if (next) callback.searchParams.set("next", next);
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${siteUrl()}/auth/callback` },
+    options: { emailRedirectTo: callback.toString() },
   });
-  if (error) back("error", error.message);
+  if (error) back("error", error.message, next);
   // With "Confirm email" on, there is no session yet: the person must click the email link first.
-  if (!data.session) back("message", "Check your email and click the link to finish signing up.");
-  redirect("/onboarding");
+  if (!data.session)
+    back("message", "Check your email and click the link to finish signing up.", next);
+  redirect(next || "/onboarding");
 }
 
 export async function signOut() {
