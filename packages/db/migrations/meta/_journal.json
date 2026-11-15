@@ -43,6 +43,20 @@
       "when": 1794472692513,
       "tag": "0005_invitations_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794661267944,
+      "tag": "0006_projects_clients",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794661268968,
+      "tag": "0007_projects_clients_rls",
+      "breakpoints": true
     }
   ]
 }

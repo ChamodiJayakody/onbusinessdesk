@@ -4,13 +4,14 @@ import {
   invitations,
   memberships,
   organizations,
+  projectMembers,
   users,
   withTenant,
   type Db,
   type Tx,
 } from "@obd/db";
 import { canAssignRole, isRoleKey, ROLE_KEYS, type RoleKey } from "@obd/domain";
-import { and, count, eq, gt, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize, loadMember } from "./authorization";
 import { AppError } from "./errors";
@@ -175,7 +176,7 @@ export type MemberRow = {
   status: string;
 };
 
-/** People in the business. With PROJ scope (Members) you only see yourself until projects exist. */
+/** People in the business. With PROJ scope (Members, Viewers): yourself and the people on your projects. */
 export async function listMembers(db: Db, actor: Actor, orgId: string): Promise<MemberRow[]> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     const scope = await authorize(tx, actor, orgId, "iam.member.read");
@@ -191,7 +192,24 @@ export async function listMembers(db: Db, actor: Actor, orgId: string): Promise<
       .innerJoin(users, eq(users.id, memberships.userId))
       .where(eq(memberships.orgId, orgId))
       .orderBy(memberships.createdAt);
-    return scope === "ALL" ? rows : rows.filter((r) => r.userId === actor.userId);
+    if (scope === "ALL") return rows;
+    const mine = await tx
+      .select({ projectId: projectMembers.projectId })
+      .from(projectMembers)
+      .where(and(eq(projectMembers.orgId, orgId), eq(projectMembers.userId, actor.userId)));
+    const teammates = mine.length
+      ? await tx
+          .select({ userId: projectMembers.userId })
+          .from(projectMembers)
+          .where(
+            inArray(
+              projectMembers.projectId,
+              mine.map((m) => m.projectId),
+            ),
+          )
+      : [];
+    const visible = new Set([actor.userId, ...teammates.map((t) => t.userId)]);
+    return rows.filter((r) => visible.has(r.userId));
   });
 }
 

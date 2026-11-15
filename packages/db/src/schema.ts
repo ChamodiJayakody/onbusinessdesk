@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   char,
+  date,
   index,
   integer,
   jsonb,
@@ -136,5 +137,75 @@ export const invitations = pgTable(
       "invitations_role_key_chk",
       sql`${t.roleKey} in ('owner','admin','finance_manager','project_manager','member','viewer')`,
     ),
+  ],
+);
+
+/** Clients and suppliers of a business. */
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("client"), // client | supplier
+    name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    notes: text("notes"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("contacts_org_name_idx").on(t.orgId, t.name),
+    check("contacts_kind_chk", sql`${t.kind} in ('client','supplier')`),
+  ],
+);
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    // "restrict": a client that has projects can't be deleted
+    clientId: uuid("client_id").references(() => contacts.id, { onDelete: "restrict" }),
+    status: text("status").notNull().default("active"), // active | on_hold | completed | archived
+    startDate: date("start_date"),
+    dueDate: date("due_date"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("projects_org_status_idx").on(t.orgId, t.status),
+    index("projects_client_idx").on(t.clientId),
+    check("projects_status_chk", sql`${t.status} in ('active','on_hold','completed','archived')`),
+  ],
+);
+
+/** Who is on which project. This is what the PROJ scope in the permission sheet looks at. */
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("project_members_project_user_uq").on(t.projectId, t.userId),
+    index("project_members_org_user_idx").on(t.orgId, t.userId),
   ],
 );

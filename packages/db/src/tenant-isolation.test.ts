@@ -2,7 +2,16 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, withTenant, type Db } from "./client";
-import { auditEvents, memberPermissionGrants, memberships, organizations, users } from "./schema";
+import {
+  auditEvents,
+  contacts,
+  memberPermissionGrants,
+  memberships,
+  organizations,
+  projectMembers,
+  projects,
+  users,
+} from "./schema";
 
 // Release gate (Blueprint §13.4): one organisation must never see or change another's data.
 // Runs against a real Postgres as the restricted obd_app role. Skipped if DATABASE_URL_APP is not set.
@@ -31,6 +40,22 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         permissionKey: "agents.run.cfo",
         grantedBy: t.userId,
       });
+      const [client] = await tx
+        .insert(contacts)
+        .values({ orgId: t.orgId, name: `${name} client`, createdBy: t.userId })
+        .returning({ id: contacts.id });
+      const [project] = await tx
+        .insert(projects)
+        .values({
+          orgId: t.orgId,
+          name: `${name} project`,
+          clientId: client!.id,
+          createdBy: t.userId,
+        })
+        .returning({ id: projects.id });
+      await tx
+        .insert(projectMembers)
+        .values({ orgId: t.orgId, projectId: project!.id, userId: t.userId });
     });
   }
 
@@ -56,6 +81,9 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       expect(events.every((e) => e.orgId === a.orgId)).toBe(true);
       const grants = await tx.select().from(memberPermissionGrants);
       expect(grants.map((g) => g.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(contacts)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(projects)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(projectMembers)).map((r) => r.orgId)).toEqual([a.orgId]);
     });
   });
 

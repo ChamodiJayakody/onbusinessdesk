@@ -1,0 +1,81 @@
+"use server";
+
+import {
+  addProjectMember,
+  createProject,
+  removeProjectMember,
+  setProjectArchived,
+  updateProject,
+} from "@obd/application";
+import { submit } from "@/server/action";
+import { getDb } from "@/server/db";
+import { requireActiveOrg } from "@/server/session";
+
+const fields = (f: FormData) => ({
+  name: f.get("name"),
+  description: f.get("description"),
+  clientId: f.get("clientId"),
+  startDate: f.get("startDate"),
+  dueDate: f.get("dueDate"),
+});
+const page = (id: string) => `/dashboard/projects/${id}`;
+
+export async function createProjectAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await submit(
+    async () => page((await createProject(getDb(), actor, org.id, fields(formData))).id),
+    {
+      ok: "/dashboard/projects",
+      error: "/dashboard/projects",
+    },
+  );
+}
+
+export async function updateProjectAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  await submit(
+    () =>
+      updateProject(getDb(), actor, org.id, id, {
+        ...fields(formData),
+        status: formData.get("status"),
+      }),
+    { ok: page(id), error: page(id) },
+  );
+}
+
+export async function archiveProjectAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  await submit(
+    () => setProjectArchived(getDb(), actor, org.id, id, formData.get("archived") === "true"),
+    {
+      ok: page(id),
+      error: page(id),
+    },
+  );
+}
+
+export async function addProjectMemberAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  await submit(
+    () => addProjectMember(getDb(), actor, org.id, id, String(formData.get("userId") ?? "")),
+    {
+      ok: page(id),
+      error: page(id),
+    },
+  );
+}
+
+export async function removeProjectMemberAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  await submit(
+    () => removeProjectMember(getDb(), actor, org.id, id, String(formData.get("userId") ?? "")),
+    {
+      ok: page(id),
+      error: page(id),
+    },
+  );
+}

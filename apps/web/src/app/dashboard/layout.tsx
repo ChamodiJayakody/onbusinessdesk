@@ -4,17 +4,24 @@ import { requireActiveOrg } from "@/server/session";
 import { signOut } from "../login/actions";
 import { switchOrganization } from "./actions";
 
-const NAV = [
-  { href: "/dashboard", label: "Home" },
-  { href: "/dashboard/members", label: "Team" },
-  { href: "/dashboard", label: "Projects (week 3)" },
-  { href: "/dashboard", label: "Finance (week 4)" },
-  { href: "/dashboard", label: "Ask AI (week 7)" },
-  { href: "/dashboard/settings", label: "Settings" },
-];
-
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { actor, org, orgs } = await requireActiveOrg();
+  const { actor, org, orgs, access } = await requireActiveOrg();
+  // Only show links the person can use. The pages and use cases check again.
+  const nav = [
+    { href: "/dashboard", label: "Home", show: true },
+    {
+      href: "/dashboard/projects",
+      label: "Projects",
+      show: Boolean(access.permissions["project.project.read"]),
+    },
+    {
+      href: "/dashboard/clients",
+      label: "Clients",
+      show: Boolean(access.permissions["crm.contact.read"]),
+    },
+    { href: "/dashboard/members", label: "Team", show: true },
+    { href: "/dashboard/settings", label: "Settings", show: true },
+  ].filter((item) => item.show);
   return (
     <div className="flex min-h-screen">
       <aside className="flex w-60 flex-col gap-6 border-r bg-muted/40 p-4">
@@ -41,7 +48,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           )}
         </div>
         <nav className="grid gap-1">
-          {NAV.map((item) => (
+          {nav.map((item) => (
             <Link
               key={item.label}
               href={item.href}
