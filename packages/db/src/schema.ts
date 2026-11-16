@@ -209,3 +209,31 @@ export const projectMembers = pgTable(
     index("project_members_org_user_idx").on(t.orgId, t.userId),
   ],
 );
+
+/** A piece of work inside a project. */
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    status: text("status").notNull().default("todo"), // todo | in_progress | done
+    dueDate: date("due_date"),
+    assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("tasks_project_idx").on(t.projectId),
+    index("tasks_org_assignee_status_idx").on(t.orgId, t.assigneeId, t.status),
+    check("tasks_status_chk", sql`${t.status} in ('todo','in_progress','done')`),
+  ],
+);

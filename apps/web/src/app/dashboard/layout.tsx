@@ -10,6 +10,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const nav = [
     { href: "/dashboard", label: "Home", show: true },
     {
+      href: "/dashboard/my-work",
+      label: "My work",
+      show: Boolean(access.permissions["project.task.read"]),
+    },
+    {
       href: "/dashboard/projects",
       label: "Projects",
       show: Boolean(access.permissions["project.project.read"]),
@@ -46,6 +51,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
               </Button>
             </form>
           )}
+          <Link
+            href="/onboarding"
+            className="mt-2 block text-xs text-muted-foreground hover:underline"
+          >
+            + Create another business
+          </Link>
         </div>
         <nav className="grid gap-1">
           {nav.map((item) => (

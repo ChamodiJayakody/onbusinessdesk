@@ -10,6 +10,7 @@ import {
   organizations,
   projectMembers,
   projects,
+  tasks,
   users,
 } from "./schema";
 
@@ -56,6 +57,12 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       await tx
         .insert(projectMembers)
         .values({ orgId: t.orgId, projectId: project!.id, userId: t.userId });
+      await tx.insert(tasks).values({
+        orgId: t.orgId,
+        projectId: project!.id,
+        title: `${name} task`,
+        createdBy: t.userId,
+      });
     });
   }
 
@@ -84,6 +91,7 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       expect((await tx.select().from(contacts)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(projects)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(projectMembers)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(tasks)).map((r) => r.orgId)).toEqual([a.orgId]);
     });
   });
 

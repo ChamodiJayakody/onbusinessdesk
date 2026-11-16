@@ -4,18 +4,19 @@ import {
   memberships,
   projectMembers,
   projects,
+  tasks,
   users,
   withTenant,
   type Db,
   type Tx,
 } from "@obd/db";
-import { resolveScope, scopeCovers, type PermissionKey } from "@obd/domain";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
-import { authorize, AUTHZ_OPTIONS, loadMember } from "./authorization";
+import { authorize } from "./authorization";
 import { AppError } from "./errors";
 import { isUuid, optionalDate, optionalText, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
+import { authorizeProject } from "./project-access";
 
 // ---------- input ----------
 
@@ -35,57 +36,7 @@ export const updateProjectInput = z
   .object({ ...projectFields, status: z.enum(["active", "on_hold", "completed"]) })
   .refine(datesInOrder, datesMessage);
 
-// ---------- access ----------
-
-async function isProjectMember(tx: Tx, orgId: string, projectId: string, userId: string) {
-  const [row] = await tx
-    .select({ id: projectMembers.id })
-    .from(projectMembers)
-    .where(
-      and(
-        eq(projectMembers.orgId, orgId),
-        eq(projectMembers.projectId, projectId),
-        eq(projectMembers.userId, userId),
-      ),
-    )
-    .limit(1);
-  return Boolean(row);
-}
-
-/**
- * The gate for anything that touches ONE project. It answers two questions:
- *  1. May this person see this project at all?  If not → "not found" (we don't reveal that it exists).
- *  2. May they do `permission` on it?           If not → "forbidden".
- * PROJ-scoped permissions pass only when the person is on the project.
- */
-async function authorizeProject(
-  tx: Tx,
-  actor: Actor,
-  orgId: string,
-  projectId: string,
-  permission: PermissionKey,
-) {
-  const member = await loadMember(tx, actor, orgId);
-  if (!member) throw new AppError("FORBIDDEN", "You don't have permission to do that.");
-
-  const [project] = isUuid(projectId)
-    ? await tx
-        .select()
-        .from(projects)
-        .where(and(eq(projects.id, projectId), eq(projects.orgId, orgId)))
-        .limit(1)
-    : [];
-  const onProject = project ? await isProjectMember(tx, orgId, projectId, actor.userId) : false;
-  const can = (p: PermissionKey) => {
-    const scope = resolveScope(member.roleKey, p, member.grants, AUTHZ_OPTIONS);
-    return Boolean(scope) && scopeCovers(scope!, { isProjectMember: onProject });
-  };
-
-  if (!project || !can("project.project.read"))
-    throw new AppError("NOT_FOUND", "Project not found.");
-  if (!can(permission)) throw new AppError("FORBIDDEN", "You don't have permission to do that.");
-  return { project, can };
-}
+// ---------- helpers ----------
 
 /** Foreign keys don't respect tenant rules, so check the client really belongs to this business. */
 async function assertContactInOrg(tx: Tx, orgId: string, contactId: string | null) {
@@ -372,6 +323,13 @@ export async function removeProjectMember(
           .returning({ id: projectMembers.id })
       : [];
     if (removed.length === 0) return;
+    // They can no longer see this project, so hand back their unfinished tasks.
+    await tx
+      .update(tasks)
+      .set({ assigneeId: null, updatedAt: new Date() })
+      .where(
+        and(eq(tasks.projectId, projectId), eq(tasks.assigneeId, userId), ne(tasks.status, "done")),
+      );
     await tx.insert(auditEvents).values({
       orgId,
       actorType: "user",

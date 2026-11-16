@@ -1,4 +1,10 @@
-import { AppError, getProject, listContacts, listMembers } from "@obd/application";
+import {
+  AppError,
+  getProject,
+  listContacts,
+  listMembers,
+  listProjectTasks,
+} from "@obd/application";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
@@ -15,6 +21,7 @@ import {
   updateProjectAction,
 } from "../actions";
 import { ProjectFields } from "../project-fields";
+import { TaskList } from "../task-list";
 
 export default async function ProjectPage({
   params,
@@ -31,6 +38,7 @@ export default async function ProjectPage({
     if (e instanceof AppError) notFound();
     throw e;
   });
+  const tasks = await listProjectTasks(db, actor, org.id, id);
   const archived = project.status === "archived";
   const canEdit = project.can.update && !archived;
 
@@ -100,6 +108,13 @@ export default async function ProjectPage({
           )}
         </CardContent>
       </Card>
+
+      <TaskList
+        projectId={project.id}
+        data={tasks}
+        members={project.members.map((m) => ({ userId: m.userId, name: m.fullName ?? m.email }))}
+        actorId={actor.userId}
+      />
 
       <Card>
         <CardHeader>
