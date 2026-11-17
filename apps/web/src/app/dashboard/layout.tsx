@@ -1,84 +1,41 @@
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { AccountMenu } from "@/components/account-menu";
+import { sidebarSections } from "@/lib/navigation";
 import { requireActiveOrg } from "@/server/session";
-import { signOut } from "../login/actions";
-import { switchOrganization } from "./actions";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { actor, org, orgs, access } = await requireActiveOrg();
-  // Only show links the person can use. The pages and use cases check again.
-  const nav = [
-    { href: "/dashboard", label: "Home", show: true },
-    {
-      href: "/dashboard/my-work",
-      label: "My work",
-      show: Boolean(access.permissions["project.task.read"]),
-    },
-    {
-      href: "/dashboard/projects",
-      label: "Projects",
-      show: Boolean(access.permissions["project.project.read"]),
-    },
-    {
-      href: "/dashboard/clients",
-      label: "Clients",
-      show: Boolean(access.permissions["crm.contact.read"]),
-    },
-    { href: "/dashboard/members", label: "Team", show: true },
-    { href: "/dashboard/settings", label: "Settings", show: true },
-  ].filter((item) => item.show);
+  const sections = sidebarSections(access);
+
   return (
     <div className="flex min-h-screen">
-      <aside className="flex w-60 flex-col gap-6 border-r bg-muted/40 p-4">
-        <div>
-          <p className="text-xs text-muted-foreground">Business</p>
-          <p className="font-semibold">{org.name}</p>
-          {orgs.length > 1 && (
-            <form action={switchOrganization} className="mt-2 flex gap-2">
-              <select
-                name="orgId"
-                defaultValue={org.id}
-                className="h-8 flex-1 rounded-md border bg-background px-2 text-sm"
-              >
-                {orgs.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
-              <Button size="sm" variant="outline">
-                Switch
-              </Button>
-            </form>
-          )}
-          <Link
-            href="/onboarding"
-            className="mt-2 block text-xs text-muted-foreground hover:underline"
-          >
-            + Create another business
-          </Link>
-        </div>
-        <nav className="grid gap-1">
-          {nav.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              className="rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-            >
-              {item.label}
-            </Link>
+      <aside className="sticky top-0 flex h-screen w-60 flex-col gap-4 border-r bg-muted/40 p-3">
+        <p className="truncate px-2 pt-1 font-semibold">{org.name}</p>
+        <nav className="grid gap-4 overflow-y-auto">
+          {sections.map((section) => (
+            <div key={section.title ?? "personal"} className="grid gap-1">
+              {section.title && (
+                <p className="px-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                  {section.title}
+                </p>
+              )}
+              {section.links.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+                >
+                  {link.label}
+                </Link>
+              ))}
+            </div>
           ))}
         </nav>
-        <div className="mt-auto grid gap-2">
-          <p className="truncate text-xs text-muted-foreground">{actor.email}</p>
-          <form action={signOut}>
-            <Button variant="ghost" size="sm" className="w-full justify-start">
-              Sign out
-            </Button>
-          </form>
+        <div className="mt-auto">
+          <AccountMenu email={actor.email} current={org} businesses={orgs} />
         </div>
       </aside>
-      <main className="flex-1 p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-8">{children}</main>
     </div>
   );
 }
