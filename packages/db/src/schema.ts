@@ -294,3 +294,99 @@ export const financeEntries = pgTable(
     check("finance_entries_amount_chk", sql`${t.amountMinor} > 0`),
   ],
 );
+
+/**
+ * Invoices (Blueprint FIN-01/02). Lifecycle: draft → issued → partly_paid → paid, or void.
+ * A draft has no number. Issuing assigns the next INV-0001 style number (no gaps) and locks
+ * the amounts: database triggers (migration 0013) refuse to change an invoice once it is issued.
+ * Totals are stored so lists don't recompute every line; they're always written from the lines.
+ */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    number: text("number"), // null while draft
+    status: text("status").notNull().default("draft"),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "restrict" }),
+    issueDate: date("issue_date"), // set when issued
+    dueDate: date("due_date").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    notes: text("notes"),
+    subtotalMinor: bigint("subtotal_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    taxMinor: bigint("tax_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    totalMinor: bigint("total_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    paidMinor: bigint("paid_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    createdBy: uuid("created_by").notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }),
+    issuedBy: uuid("issued_by"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: uuid("voided_by"),
+    voidReason: text("void_reason"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("invoices_org_number_uq").on(t.orgId, t.number),
+    index("invoices_org_status_idx").on(t.orgId, t.status),
+    index("invoices_contact_idx").on(t.contactId),
+    index("invoices_project_idx").on(t.projectId),
+    check(
+      "invoices_status_chk",
+      sql`${t.status} in ('draft','issued','partly_paid','paid','void')`,
+    ),
+    check("invoices_number_chk", sql`(${t.status} = 'draft') = (${t.number} is null)`),
+    check(
+      "invoices_amounts_chk",
+      sql`${t.subtotalMinor} >= 0 and ${t.taxMinor} >= 0 and ${t.totalMinor} = ${t.subtotalMinor} + ${t.taxMinor} and ${t.paidMinor} between 0 and ${t.totalMinor}`,
+    ),
+  ],
+);
+
+export const invoiceLines = pgTable(
+  "invoice_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    description: text("description").notNull(),
+    quantityHundredths: bigint("quantity_hundredths", { mode: "bigint" }).notNull(), // 1.5 → 150
+    unitPriceMinor: bigint("unit_price_minor", { mode: "bigint" }).notNull(),
+    taxRateBp: integer("tax_rate_bp").notNull().default(0), // 18 % → 1800
+    subtotalMinor: bigint("subtotal_minor", { mode: "bigint" }).notNull(),
+    taxMinor: bigint("tax_minor", { mode: "bigint" }).notNull(),
+  },
+  (t) => [
+    index("invoice_lines_invoice_idx").on(t.invoiceId, t.position),
+    check(
+      "invoice_lines_values_chk",
+      sql`${t.quantityHundredths} > 0 and ${t.unitPriceMinor} >= 0 and ${t.taxRateBp} between 0 and 10000 and ${t.subtotalMinor} >= 0 and ${t.taxMinor} >= 0`,
+    ),
+  ],
+);
+
+/** The last invoice number used by each business. Updated in the same transaction as the issue. */
+export const invoiceCounters = pgTable("invoice_counters", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  lastNumber: integer("last_number").notNull(),
+});

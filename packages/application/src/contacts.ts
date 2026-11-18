@@ -2,6 +2,7 @@ import {
   auditEvents,
   contacts,
   financeEntries,
+  invoices,
   projectMembers,
   projects,
   withTenant,
@@ -126,6 +127,13 @@ export async function deleteContact(
         "CONFLICT",
         "This contact has income or expense records, so it can't be deleted.",
       );
+    }
+    const [billed] = await tx
+      .select({ n: count() })
+      .from(invoices)
+      .where(and(eq(invoices.orgId, orgId), eq(invoices.contactId, contactId)));
+    if ((billed?.n ?? 0) > 0) {
+      throw new AppError("CONFLICT", "This contact has invoices, so it can't be deleted.");
     }
     const [gone] = await tx
       .delete(contacts)

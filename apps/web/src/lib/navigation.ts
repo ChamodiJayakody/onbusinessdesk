@@ -32,7 +32,12 @@ const SECTIONS: NavSection[] = [
   {
     title: "Finance & Accounting",
     links: [
-      // Invoices and Payments are added here next.
+      // Payments are added here next.
+      {
+        href: "/dashboard/finance/invoices",
+        label: "Invoices",
+        permission: "finance.invoice.read",
+      },
       { href: "/dashboard/finance/income", label: "Income", permission: "finance.income.read" },
       {
         href: "/dashboard/finance/expenses",

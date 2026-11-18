@@ -9,3 +9,4 @@ export * from "./projects";
 export * from "./tasks";
 export * from "./home";
 export * from "./finance";
+export * from "./invoices";

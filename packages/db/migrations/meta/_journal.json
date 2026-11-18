@@ -85,6 +85,20 @@
       "when": 1795008289943,
       "tag": "0011_finance_entries_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795013765559,
+      "tag": "0012_invoices",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795013766333,
+      "tag": "0013_invoices_rls",
+      "breakpoints": true
     }
   ]
 }

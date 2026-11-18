@@ -7,6 +7,9 @@ import {
   contacts,
   financeCategories,
   financeEntries,
+  invoiceCounters,
+  invoiceLines,
+  invoices,
   memberPermissionGrants,
   memberships,
   organizations,
@@ -79,6 +82,38 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         description: `${name} expense`,
         createdBy: t.userId,
       });
+      // one issued invoice (with its line) and one draft
+      for (const issued of [true, false]) {
+        const [inv] = await tx
+          .insert(invoices)
+          .values({
+            orgId: t.orgId,
+            contactId: client!.id,
+            dueDate: "2026-12-18",
+            currency: "LKR",
+            subtotalMinor: 5000n,
+            totalMinor: 5000n,
+            createdBy: t.userId,
+          })
+          .returning({ id: invoices.id });
+        await tx.insert(invoiceLines).values({
+          orgId: t.orgId,
+          invoiceId: inv!.id,
+          position: 1,
+          description: `${name} work`,
+          quantityHundredths: 100n,
+          unitPriceMinor: 5000n,
+          subtotalMinor: 5000n,
+          taxMinor: 0n,
+        });
+        if (issued) {
+          await tx
+            .update(invoices)
+            .set({ status: "issued", number: "INV-0001", issueDate: "2026-11-18" })
+            .where(eq(invoices.id, inv!.id));
+        }
+      }
+      await tx.insert(invoiceCounters).values({ orgId: t.orgId, lastNumber: 1 });
     });
   }
 
@@ -110,6 +145,12 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       expect((await tx.select().from(tasks)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(financeCategories)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(financeEntries)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(invoices)).map((r) => r.orgId)).toEqual([a.orgId, a.orgId]);
+      expect((await tx.select().from(invoiceLines)).map((r) => r.orgId)).toEqual([
+        a.orgId,
+        a.orgId,
+      ]);
+      expect((await tx.select().from(invoiceCounters)).map((r) => r.orgId)).toEqual([a.orgId]);
     });
   });
 
@@ -140,6 +181,39 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
   it("never lets the app delete money records (they are only hidden)", async () => {
     await expect(
       withTenant(db, a, (tx) => tx.execute(sql`delete from finance_entries`)),
+    ).rejects.toThrow();
+  });
+
+  it("locks issued invoices: no edits, no deletes, no line changes", async () => {
+    const tryIt = (q: ReturnType<typeof sql>) => withTenant(db, a, (tx) => tx.execute(q));
+    await expect(
+      tryIt(sql`update invoices set total_minor = 1, subtotal_minor = 1 where status = 'issued'`),
+    ).rejects.toThrow();
+    await expect(
+      tryIt(sql`update invoices set status = 'draft', number = null where status = 'issued'`),
+    ).rejects.toThrow();
+    await expect(tryIt(sql`delete from invoices where status = 'issued'`)).rejects.toThrow();
+    await expect(
+      tryIt(
+        sql`update invoice_lines set unit_price_minor = 1 where invoice_id in (select id from invoices where status = 'issued')`,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      tryIt(
+        sql`delete from invoice_lines where invoice_id in (select id from invoices where status = 'issued')`,
+      ),
+    ).rejects.toThrow();
+    // a draft can still be changed and deleted (with its lines)
+    await tryIt(
+      sql`update invoice_lines set description = 'Edited' where invoice_id in (select id from invoices where status = 'draft')`,
+    );
+    await tryIt(sql`delete from invoices where status = 'draft'`);
+    // and a void invoice is final
+    await tryIt(
+      sql`update invoices set status = 'void', void_reason = 'test' where status = 'issued'`,
+    );
+    await expect(
+      tryIt(sql`update invoices set status = 'issued' where status = 'void'`),
     ).rejects.toThrow();
   });
 

@@ -9,7 +9,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-60 flex-col gap-4 border-r bg-muted/40 p-3">
+      <aside className="sticky top-0 flex print:hidden h-screen w-60 flex-col gap-4 border-r bg-muted/40 p-3">
         <p className="truncate px-2 pt-1 font-semibold">{org.name}</p>
         <nav className="grid gap-4 overflow-y-auto">
           {sections.map((section) => (
@@ -35,7 +35,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <AccountMenu email={actor.email} current={org} businesses={orgs} />
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-8 print:p-0">{children}</main>
     </div>
   );
 }
