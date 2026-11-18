@@ -1,4 +1,12 @@
-import { auditEvents, contacts, projectMembers, projects, withTenant, type Db } from "@obd/db";
+import {
+  auditEvents,
+  contacts,
+  financeEntries,
+  projectMembers,
+  projects,
+  withTenant,
+  type Db,
+} from "@obd/db";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
@@ -107,6 +115,16 @@ export async function deleteContact(
       throw new AppError(
         "CONFLICT",
         "This contact has projects. Move or delete those projects first.",
+      );
+    }
+    const [money] = await tx
+      .select({ n: count() })
+      .from(financeEntries)
+      .where(and(eq(financeEntries.orgId, orgId), eq(financeEntries.contactId, contactId)));
+    if ((money?.n ?? 0) > 0) {
+      throw new AppError(
+        "CONFLICT",
+        "This contact has income or expense records, so it can't be deleted.",
       );
     }
     const [gone] = await tx

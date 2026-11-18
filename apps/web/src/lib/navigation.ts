@@ -29,7 +29,23 @@ const SECTIONS: NavSection[] = [
       { href: "/dashboard/clients", label: "Clients", permission: "crm.contact.read" },
     ],
   },
-  // Finance & Accounting (Invoices, Expenses, Payments) arrives with the finance work.
+  {
+    title: "Finance & Accounting",
+    links: [
+      // Invoices and Payments are added here next.
+      { href: "/dashboard/finance/income", label: "Income", permission: "finance.income.read" },
+      {
+        href: "/dashboard/finance/expenses",
+        label: "Expenses",
+        permission: "finance.expense.read",
+      },
+      {
+        href: "/dashboard/finance/categories",
+        label: "Categories",
+        permission: "finance.category.manage",
+      },
+    ],
+  },
   {
     title: "IT & Administration",
     links: [

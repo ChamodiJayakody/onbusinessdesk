@@ -165,13 +165,13 @@ export async function listProjects(
   db: Db,
   actor: Actor,
   orgId: string,
-  opts: { includeArchived?: boolean } = {},
+  opts: { includeArchived?: boolean; onlyMine?: boolean } = {},
 ): Promise<ProjectSummary[]> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     const scope = await authorize(tx, actor, orgId, "project.project.read");
     const filters = [eq(projects.orgId, orgId)];
     if (!opts.includeArchived) filters.push(ne(projects.status, "archived"));
-    if (scope !== "ALL") {
+    if (scope !== "ALL" || opts.onlyMine) {
       const mine = await tx
         .select({ projectId: projectMembers.projectId })
         .from(projectMembers)

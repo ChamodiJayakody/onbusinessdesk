@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   check,
   char,
   date,
@@ -235,5 +236,61 @@ export const tasks = pgTable(
     index("tasks_project_idx").on(t.projectId),
     index("tasks_org_assignee_status_idx").on(t.orgId, t.assigneeId, t.status),
     check("tasks_status_chk", sql`${t.status} in ('todo','in_progress','done')`),
+  ],
+);
+
+/** Income and expense categories, per business. Archived categories stay on old records. */
+export const financeCategories = pgTable(
+  "finance_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // income | expense
+    name: text("name").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("finance_categories_org_kind_name_uq").on(t.orgId, t.kind, sql`lower(${t.name})`),
+    check("finance_categories_kind_chk", sql`${t.kind} in ('income','expense')`),
+  ],
+);
+
+/**
+ * Money records: income received outside invoices, and expenses (Blueprint FIN-01).
+ * Amounts are integer minor units (cents), always positive; `kind` says which way the money went.
+ * Records are never deleted: `deleted_at` hides them, so the history and audit trail stay complete.
+ */
+export const financeEntries = pgTable(
+  "finance_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // income | expense
+    entryDate: date("entry_date").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    categoryId: uuid("category_id").references(() => financeCategories.id, {
+      onDelete: "restrict",
+    }),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "restrict" }),
+    description: text("description").notNull(),
+    reference: text("reference"), // receipt or bill number
+    createdBy: uuid("created_by").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: uuid("deleted_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("finance_entries_org_kind_date_idx").on(t.orgId, t.kind, t.entryDate),
+    index("finance_entries_project_idx").on(t.projectId),
+    check("finance_entries_kind_chk", sql`${t.kind} in ('income','expense')`),
+    check("finance_entries_amount_chk", sql`${t.amountMinor} > 0`),
   ],
 );

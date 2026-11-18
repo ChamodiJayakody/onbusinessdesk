@@ -5,6 +5,8 @@ import { createDb, withTenant, type Db } from "./client";
 import {
   auditEvents,
   contacts,
+  financeCategories,
+  financeEntries,
   memberPermissionGrants,
   memberships,
   organizations,
@@ -63,6 +65,20 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         title: `${name} task`,
         createdBy: t.userId,
       });
+      const [category] = await tx
+        .insert(financeCategories)
+        .values({ orgId: t.orgId, kind: "expense", name: `${name} costs` })
+        .returning({ id: financeCategories.id });
+      await tx.insert(financeEntries).values({
+        orgId: t.orgId,
+        kind: "expense",
+        entryDate: "2026-11-18",
+        amountMinor: 1000n,
+        currency: "LKR",
+        categoryId: category!.id,
+        description: `${name} expense`,
+        createdBy: t.userId,
+      });
     });
   }
 
@@ -92,6 +108,8 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       expect((await tx.select().from(projects)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(projectMembers)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(tasks)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(financeCategories)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(financeEntries)).map((r) => r.orgId)).toEqual([a.orgId]);
     });
   });
 
@@ -117,6 +135,12 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         .returning(),
     );
     expect(changed).toHaveLength(0);
+  });
+
+  it("never lets the app delete money records (they are only hidden)", async () => {
+    await expect(
+      withTenant(db, a, (tx) => tx.execute(sql`delete from finance_entries`)),
+    ).rejects.toThrow();
   });
 
   it("keeps the audit log append-only", async () => {

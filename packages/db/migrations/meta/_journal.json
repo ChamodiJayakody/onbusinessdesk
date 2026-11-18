@@ -71,6 +71,20 @@
       "when": 1794805474303,
       "tag": "0009_tasks_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795008289085,
+      "tag": "0010_finance_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795008289943,
+      "tag": "0011_finance_entries_rls",
+      "breakpoints": true
     }
   ]
 }

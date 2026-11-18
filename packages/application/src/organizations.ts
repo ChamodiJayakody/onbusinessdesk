@@ -1,8 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { auditEvents, memberships, organizations, users, withTenant, type Db } from "@obd/db";
+import {
+  auditEvents,
+  financeCategories,
+  memberships,
+  organizations,
+  users,
+  withTenant,
+  type Db,
+} from "@obd/db";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "./errors";
+import { DEFAULT_CATEGORIES } from "./finance-defaults";
 
 /** Who is making the request. Comes from the verified login session, never from the browser form. */
 export type Actor = { userId: string; email: string };
@@ -45,6 +54,7 @@ export async function createOrganization(
       .returning({ id: organizations.id, name: organizations.name });
 
     await tx.insert(memberships).values({ orgId, userId: actor.userId, roleKey: "owner" });
+    await tx.insert(financeCategories).values(DEFAULT_CATEGORIES.map((c) => ({ orgId, ...c })));
 
     await tx.insert(auditEvents).values({
       orgId,
