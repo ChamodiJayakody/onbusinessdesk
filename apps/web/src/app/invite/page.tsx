@@ -1,6 +1,6 @@
 import { previewInvitation } from "@obd/application";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthFrame } from "@/components/auth-frame";
 import { roleLabel } from "@/lib/roles";
 import { getDb } from "@/server/db";
 import { requireActor } from "@/server/session";
@@ -23,13 +23,13 @@ export default async function InvitePage({
   const preview = await previewInvitation(getDb(), actor, token);
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Invitation</CardTitle>
-          <CardDescription>Signed in as {actor.email}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-4">
+    <AuthFrame>
+      <div className="grid gap-6">
+        <div>
+          <h1 className="text-[26px] font-extrabold tracking-tight">Invitation</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">Signed in as {actor.email}</p>
+        </div>
+        <div className="grid gap-4">
           {preview.status === "ok" && (
             <form action={acceptInvitationAction} className="grid gap-4">
               <input type="hidden" name="token" value={token} />
@@ -57,8 +57,8 @@ export default async function InvitePage({
             preview.status === "used") && (
             <p className="text-sm text-destructive">{MESSAGES[preview.status]}</p>
           )}
-        </CardContent>
-      </Card>
-    </main>
+        </div>
+      </div>
+    </AuthFrame>
   );
 }

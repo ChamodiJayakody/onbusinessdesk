@@ -283,6 +283,8 @@ describe.skipIf(!url)("invoices", () => {
     expect(await ids("void")).toEqual(["void"]);
     expect(await ids("paid")).toEqual([]);
     expect((await getInvoice(db, t.owner, t.orgId, late, TODAY)).overdue).toBe(true);
+    // the filter pills show how many invoices each view holds
+    expect(all.counts).toEqual({ all: 4, draft: 1, unpaid: 2, overdue: 1, paid: 0, void: 1 });
   });
 
   it("keeps businesses apart and protects invoiced clients", async () => {
