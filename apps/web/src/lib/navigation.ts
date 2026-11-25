@@ -23,9 +23,14 @@ export type NavIcon =
   | "expenses"
   | "categories"
   | "team"
-  | "settings";
+  | "settings"
+  // department icons for the collapsed sidebar
+  | "dept-projects"
+  | "dept-finance"
+  | "dept-admin";
 export type NavLink = { href: string; label: string; icon: NavIcon; permission?: PermissionKey };
-export type NavSection = { title: string | null; links: NavLink[] };
+/** `icon` is the department's icon in the collapsed sidebar (sections with a title only). */
+export type NavSection = { title: string | null; icon?: NavIcon; links: NavLink[] };
 
 const SECTIONS: NavSection[] = [
   {
@@ -42,6 +47,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "Projects & Delivery",
+    icon: "dept-projects",
     links: [
       {
         href: "/dashboard/projects",
@@ -60,6 +66,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "Finance & Accounting",
+    icon: "dept-finance",
     links: [
       {
         href: "/dashboard/finance",
@@ -101,6 +108,7 @@ const SECTIONS: NavSection[] = [
   },
   {
     title: "IT & Administration",
+    icon: "dept-admin",
     links: [
       { href: "/dashboard/members", label: "Team", icon: "team", permission: "iam.member.read" },
       {

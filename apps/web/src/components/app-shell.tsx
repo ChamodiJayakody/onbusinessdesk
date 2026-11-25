@@ -13,6 +13,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Briefcase,
+  Landmark,
+  ServerCog,
   Tags,
   Users,
   UsersRound,
@@ -21,7 +24,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/lib/roles";
 import type { NavIcon, NavSection } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -44,6 +47,9 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   categories: Tags,
   team: UsersRound,
   settings: Settings,
+  "dept-projects": Briefcase,
+  "dept-finance": Landmark,
+  "dept-admin": ServerCog,
 };
 
 /**
@@ -63,6 +69,59 @@ function ActiveTab() {
         d="M72 0C72 16 64 24 48 24H22Q6 24 6 40V56Q6 72 22 72H48C64 72 72 80 72 96Z"
       />
     </svg>
+  );
+}
+
+/**
+ * A department in the collapsed rail (e.g. Finance & Accounting). Clicking it opens the flyout
+ * with that department's pages. It shows the active tab when the current page belongs to it.
+ */
+function DepartmentButton({
+  section,
+  active,
+  open,
+  onToggle,
+  tipProps,
+}: {
+  section: NavSection;
+  active: boolean;
+  open: boolean;
+  onToggle: (el: HTMLElement) => void;
+  tipProps: React.HTMLAttributes<HTMLButtonElement>;
+}) {
+  const Icon = ICONS[section.icon ?? "settings"];
+  return (
+    <button
+      type="button"
+      data-department
+      aria-label={section.title ?? undefined}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      onClick={(e) => onToggle(e.currentTarget)}
+      {...tipProps}
+      className={cn(
+        "relative isolate flex size-12 shrink-0 items-center justify-center rounded-2xl transition-colors",
+        !active && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
+        open && !active && "bg-white/10 text-white",
+      )}
+    >
+      {active && <ActiveTab />}
+      <span
+        className={cn(
+          "relative flex items-center justify-center",
+          active && "size-12 rounded-2xl bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+        )}
+      >
+        <span
+          className={cn(
+            "flex size-8 items-center justify-center rounded-[10px]",
+            active && "bg-secondary text-primary",
+          )}
+        >
+          <Icon className="size-[18px]" aria-hidden />
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -105,6 +164,33 @@ export function AppShell({
    * It is drawn with `position: fixed` so the scrolling link list can't clip it.
    */
   const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
+  /** The department whose pages are open in the flyout next to the rail (collapsed sidebar only). */
+  const [flyout, setFlyout] = useState<{ title: string; top: number; left: number } | null>(null);
+  const flyoutRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!flyout) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") setFlyout(null);
+        return;
+      }
+      const t = e.target as HTMLElement;
+      // clicks inside the panel, or on a department button (which toggles itself), don't close it here
+      if (!flyoutRef.current?.contains(t) && !t.closest("[data-department]")) setFlyout(null);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [flyout]);
+  const toggleFlyout = (title: string, el: HTMLElement) => {
+    setTip(null);
+    if (flyout?.title === title) return setFlyout(null);
+    const r = el.getBoundingClientRect();
+    setFlyout({ title, top: r.top, left: r.right + 12 });
+  };
   const tipProps = (label: string, on: boolean) =>
     on
       ? {
@@ -122,6 +208,7 @@ export function AppShell({
     const next = !collapsed;
     setCollapsed(next);
     setTip(null);
+    setFlyout(null);
     // a cookie, so the server draws the right width on the next page load (no jump)
     document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
   };
@@ -132,7 +219,10 @@ export function AppShell({
       aria-label="Main"
       // on a phone, following a link closes the menu
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest("a")) setMenuOpen(false);
+        if ((e.target as HTMLElement).closest("a")) {
+          setMenuOpen(false);
+          setFlyout(null);
+        }
       }}
       className={cn("flex h-full flex-col pt-5 pb-4", compact ? "px-0" : "px-3.5")}
     >
@@ -174,82 +264,92 @@ export function AppShell({
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto",
           // rail: icons sit 18px from the left so the active tab can run to the rail's right edge
-          compact ? "gap-1 py-4 pl-[18px]" : "-mx-1 gap-0.5 px-1",
+          compact
+            ? "gap-1 overflow-x-hidden py-4 pl-[18px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            : "-mx-1 gap-0.5 px-1",
         )}
       >
-        {sections.map((section) => (
-          <div key={section.title ?? "personal"} className="grid gap-1">
-            {section.title &&
-              (compact ? (
-                <hr aria-hidden className="my-2 ml-2 w-8 border-frame-line" />
-              ) : (
+        {sections.map((section) =>
+          compact && section.title ? (
+            <DepartmentButton
+              key={section.title}
+              section={section}
+              active={section.links.some((l) => l.href === active)}
+              open={flyout?.title === section.title}
+              onToggle={(el) => toggleFlyout(section.title!, el)}
+              tipProps={tipProps(section.title, !flyout)}
+            />
+          ) : (
+            <div key={section.title ?? "personal"} className="grid gap-1">
+              {section.title && (
                 <p className="px-3 pt-3 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-frame-muted uppercase">
                   {section.title}
                 </p>
-              ))}
-            {section.links.map((link) => {
-              const Icon = ICONS[link.icon];
-              const isActive = link.href === active;
-              if (compact) {
+              )}
+              {section.links.map((link) => {
+                const Icon = ICONS[link.icon];
+                const isActive = link.href === active;
+                if (compact) {
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      aria-current={isActive ? "page" : undefined}
+                      // the label is hidden in the rail, so it becomes the link's name and tooltip
+                      aria-label={link.label}
+                      {...tipProps(link.label, true)}
+                      className={cn(
+                        "relative isolate flex size-12 shrink-0 items-center justify-center rounded-2xl transition-colors",
+                        !isActive && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
+                      )}
+                    >
+                      {isActive && <ActiveTab />}
+                      <span
+                        className={cn(
+                          "relative flex items-center justify-center",
+                          isActive &&
+                            "size-12 rounded-2xl bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex size-8 items-center justify-center rounded-[10px]",
+                            isActive && "bg-secondary text-primary",
+                          )}
+                        >
+                          <Icon className="size-[18px]" aria-hidden />
+                        </span>
+                      </span>
+                    </Link>
+                  );
+                }
                 return (
                   <Link
                     key={link.href}
                     href={link.href}
                     aria-current={isActive ? "page" : undefined}
-                    // the label is hidden in the rail, so it becomes the link's name and tooltip
-                    aria-label={link.label}
-                    {...tipProps(link.label, true)}
                     className={cn(
-                      "relative isolate flex size-12 shrink-0 items-center justify-center rounded-2xl transition-colors",
-                      !isActive && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
+                      "flex min-h-10 shrink-0 items-center gap-3 rounded-[14px] px-2.5 text-sm transition-colors",
+                      isActive
+                        ? "bg-white font-bold text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.25)]"
+                        : "font-medium text-frame-foreground hover:bg-white/5 hover:text-white",
                     )}
                   >
-                    {isActive && <ActiveTab />}
                     <span
                       className={cn(
-                        "relative flex items-center justify-center",
-                        isActive &&
-                          "size-12 rounded-2xl bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+                        "flex size-[30px] items-center justify-center rounded-[10px]",
+                        isActive ? "bg-secondary text-primary" : "bg-white/[0.06]",
                       )}
                     >
-                      <span
-                        className={cn(
-                          "flex size-8 items-center justify-center rounded-[10px]",
-                          isActive && "bg-secondary text-primary",
-                        )}
-                      >
-                        <Icon className="size-[18px]" aria-hidden />
-                      </span>
+                      <Icon className="size-4" aria-hidden />
                     </span>
+                    {link.label}
                   </Link>
                 );
-              }
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-10 shrink-0 items-center gap-3 rounded-[14px] px-2.5 text-sm transition-colors",
-                    isActive
-                      ? "bg-white font-bold text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.25)]"
-                      : "font-medium text-frame-foreground hover:bg-white/5 hover:text-white",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-[30px] items-center justify-center rounded-[10px]",
-                      isActive ? "bg-secondary text-primary" : "bg-white/[0.06]",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  {link.label}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+              })}
+            </div>
+          ),
+        )}
       </div>
       <div className={cn("pt-3", compact ? "flex justify-center" : "w-full")}>
         <AccountMenu
@@ -275,6 +375,54 @@ export function AppShell({
       >
         {sidebar(collapsed)}
       </aside>
+      {collapsed && flyout && (
+        <div
+          ref={flyoutRef}
+          role="menu"
+          aria-label={flyout.title}
+          className="fixed z-40 hidden w-60 overflow-y-auto rounded-[22px] bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)] md:block"
+          style={{
+            top: flyout.top,
+            left: flyout.left,
+            maxHeight: `calc(100vh - ${flyout.top}px - 12px)`,
+          }}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("a")) setFlyout(null);
+          }}
+        >
+          <p className="px-2.5 pt-1.5 pb-2 text-[10.5px] font-bold tracking-[0.09em] text-muted-foreground uppercase">
+            {flyout.title}
+          </p>
+          {sections
+            .find((sec) => sec.title === flyout.title)
+            ?.links.map((link) => {
+              const Icon = ICONS[link.icon];
+              const isActive = link.href === active;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  role="menuitem"
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 items-center gap-3 rounded-[14px] px-2.5 text-sm",
+                    isActive ? "bg-secondary font-bold text-primary" : "hover:bg-muted",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-8 items-center justify-center rounded-[10px]",
+                      isActive ? "bg-card" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                  </span>
+                  {link.label}
+                </Link>
+              );
+            })}
+        </div>
+      )}
       {collapsed && tip && (
         <div
           role="tooltip"
