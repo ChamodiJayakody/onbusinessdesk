@@ -1,13 +1,5 @@
-/**
- * Formats a decimal string from the server ("1250.50") for display: "LKR 1,250.50".
- * Works on the string, never through a float, so no rounding can creep in.
- */
-export function formatMoney(amount: string, currency: string): string {
-  const negative = amount.startsWith("-");
-  const [whole = "0", fraction = "00"] = (negative ? amount.slice(1) : amount).split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${negative ? "-" : ""}${currency} ${grouped}.${fraction.padEnd(2, "0")}`;
-}
+// One formatter for the pages and the invoice PDF; it lives in the domain package.
+export { formatMoney } from "@obd/domain";
 
 /** First and last day of a month given as "YYYY-MM". */
 export function monthRange(month: string): { from: string; to: string } {
