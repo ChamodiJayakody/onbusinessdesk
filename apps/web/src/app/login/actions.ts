@@ -13,9 +13,11 @@ function readForm(formData: FormData) {
   };
 }
 
-function back(key: "error" | "message", text: string, next: string): never {
+/** Back to the login page with a message, on the same tab (sign in or create account). */
+function back(key: "error" | "message", text: string, next: string, signup = false): never {
   const q = new URLSearchParams({ [key]: text });
   if (next) q.set("next", next);
+  if (signup) q.set("mode", "signup");
   redirect(`/login?${q.toString()}`);
 }
 
@@ -29,7 +31,7 @@ export async function signIn(formData: FormData) {
 
 export async function signUp(formData: FormData) {
   const { email, password, next } = readForm(formData);
-  if (password.length < 8) back("error", "Use a password of at least 8 characters.", next);
+  if (password.length < 8) back("error", "Use a password of at least 8 characters.", next, true);
   const supabase = await createClient();
   const callback = new URL("/auth/callback", siteUrl());
   if (next) callback.searchParams.set("next", next);
@@ -38,7 +40,7 @@ export async function signUp(formData: FormData) {
     password,
     options: { emailRedirectTo: callback.toString() },
   });
-  if (error) back("error", error.message, next);
+  if (error) back("error", error.message, next, true);
   // With "Confirm email" on, there is no session yet: the person must click the email link first.
   if (!data.session)
     back("message", "Check your email and click the link to finish signing up.", next);

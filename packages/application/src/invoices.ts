@@ -455,6 +455,8 @@ export type InvoiceList = {
   outstanding: string; // owed on issued, not-yet-paid invoices
   overdue: string; // part of that which is past due
   canCreate: boolean;
+  /** How many invoices each filter would show, for the counts on the filter pills. */
+  counts: Record<InvoiceView, number>;
 };
 
 /** Invoices the person may see, newest first, plus what clients owe. `today` is the business's date. */
@@ -473,7 +475,11 @@ export async function listInvoices(
     if (scope !== "ALL") {
       const mine = await myProjectIds(tx, orgId, actor.userId);
       if (mine.length === 0) {
-        return { invoices: [], currency, outstanding: "0.00", overdue: "0.00", canCreate };
+        const counts = Object.fromEntries(INVOICE_VIEWS.map((v) => [v, 0])) as Record<
+          InvoiceView,
+          number
+        >;
+        return { invoices: [], currency, outstanding: "0.00", overdue: "0.00", canCreate, counts };
       }
       where.push(inArray(invoices.projectId, mine));
     }
@@ -520,7 +526,7 @@ export async function listInvoices(
         balance: decimal(owed, r.currency),
       };
     });
-    const keep = (i: InvoiceSummaryRow) =>
+    const inView = (view: InvoiceView, i: InvoiceSummaryRow) =>
       view === "all" ||
       (view === "draft" && i.status === "draft") ||
       (view === "unpaid" && (i.status === "issued" || i.status === "partly_paid")) ||
@@ -528,7 +534,10 @@ export async function listInvoices(
       (view === "paid" && i.status === "paid") ||
       (view === "void" && i.status === "void");
     return {
-      invoices: all.filter(keep),
+      invoices: all.filter((i) => inView(view, i)),
+      counts: Object.fromEntries(
+        INVOICE_VIEWS.map((v) => [v, all.filter((i) => inView(v, i)).length]),
+      ) as Record<InvoiceView, number>,
       currency,
       outstanding: decimal(outstanding, currency),
       overdue: decimal(overdue, currency),

@@ -1,12 +1,14 @@
 import type { InvoiceStatus } from "@obd/application";
+import { cn } from "@/lib/utils";
 
+/** Status colours: blue issued, amber partly paid, green paid, red overdue, grey draft/void. */
 const STYLES: Record<InvoiceStatus | "overdue", { label: string; className: string }> = {
   draft: { label: "Draft", className: "bg-muted text-muted-foreground" },
-  issued: { label: "Issued", className: "bg-blue-100 text-blue-800" },
-  partly_paid: { label: "Partly paid", className: "bg-amber-100 text-amber-800" },
-  paid: { label: "Paid", className: "bg-green-100 text-green-800" },
+  issued: { label: "Issued", className: "bg-[#e8ecff] text-[#3346d8]" },
+  partly_paid: { label: "Partly paid", className: "bg-[#fff1dc] text-[#8a5200]" },
+  paid: { label: "Paid", className: "bg-[#e2f5ea] text-[#13703f]" },
   void: { label: "Void", className: "bg-muted text-muted-foreground line-through" },
-  overdue: { label: "Overdue", className: "bg-red-100 text-red-800" },
+  overdue: { label: "Overdue", className: "bg-[#ffe9ea] text-destructive" },
 };
 
 export function InvoiceStatusBadge({
@@ -18,6 +20,13 @@ export function InvoiceStatusBadge({
 }) {
   const s = STYLES[overdue ? "overdue" : status];
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${s.className}`}>{s.label}</span>
+    <span
+      className={cn(
+        "inline-block rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap",
+        s.className,
+      )}
+    >
+      {s.label}
+    </span>
   );
 }

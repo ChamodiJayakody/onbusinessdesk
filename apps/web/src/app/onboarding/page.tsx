@@ -1,7 +1,7 @@
 import { listMyOrganizations } from "@obd/application";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AuthFrame } from "@/components/auth-frame";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getDb } from "@/server/db";
@@ -17,13 +17,17 @@ export default async function OnboardingPage({
   const { error } = await searchParams;
   const hasBusiness = (await listMyOrganizations(getDb(), actor)).length > 0;
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>{hasBusiness ? "Create another business" : "Create your business"}</CardTitle>
-          <CardDescription>Signed in as {actor.email}. You will be its Owner.</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <AuthFrame>
+      <div className="grid gap-6">
+        <div>
+          <h1 className="text-[26px] font-extrabold tracking-tight">
+            {hasBusiness ? "Create another business" : "Create your business"}
+          </h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            Signed in as {actor.email}. You will be its Owner.
+          </p>
+        </div>
+        <div>
           <form action={createOrganizationAction} className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="name">Business name</Label>
@@ -47,8 +51,8 @@ export default async function OnboardingPage({
               </Link>
             )}
           </form>
-        </CardContent>
-      </Card>
-    </main>
+        </div>
+      </div>
+    </AuthFrame>
   );
 }
