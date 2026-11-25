@@ -11,3 +11,4 @@ export * from "./home";
 export * from "./finance";
 export * from "./invoices";
 export * from "./payments";
+export * from "./finance-dashboard";
