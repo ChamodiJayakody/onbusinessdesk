@@ -87,3 +87,33 @@ export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 /** Issued (or partly paid) and past its due date. Dates are "YYYY-MM-DD" strings, compared as text. */
 export const isInvoiceOverdue = (status: InvoiceStatus, dueDate: string, today: string) =>
   (status === "issued" || status === "partly_paid") && dueDate < today;
+
+/**
+ * The status an issued invoice has after its payments: nothing paid → issued,
+ * some paid → partly_paid, all paid → paid. Paying more than the total is never allowed.
+ */
+export function statusAfterPayments(totalMinor: bigint, paidMinor: bigint): InvoiceStatus {
+  if (paidMinor < 0n || paidMinor > totalMinor) {
+    throw new InvoiceMathError("Payments can't be negative or more than the invoice total.");
+  }
+  if (paidMinor === 0n) return "issued";
+  return paidMinor === totalMinor ? "paid" : "partly_paid";
+}
+
+export const PAYMENT_METHODS = [
+  "bank_transfer",
+  "cash",
+  "card",
+  "cheque",
+  "online",
+  "other",
+] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  bank_transfer: "Bank transfer",
+  cash: "Cash",
+  card: "Card",
+  cheque: "Cheque",
+  online: "Online payment",
+  other: "Other",
+};

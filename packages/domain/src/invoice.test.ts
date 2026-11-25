@@ -9,6 +9,7 @@ import {
   parseQuantity,
   parseTaxRate,
   parseUnitPrice,
+  statusAfterPayments,
 } from "./invoice";
 
 describe("invoice math", () => {
@@ -51,5 +52,14 @@ describe("invoice math", () => {
     expect(isInvoiceOverdue("issued", "2026-11-18", "2026-11-18")).toBe(false);
     expect(isInvoiceOverdue("draft", "2026-01-01", "2026-11-18")).toBe(false);
     expect(isInvoiceOverdue("paid", "2026-01-01", "2026-11-18")).toBe(false);
+  });
+
+  it("works out the status from what has been paid", () => {
+    expect(statusAfterPayments(10000n, 0n)).toBe("issued");
+    expect(statusAfterPayments(10000n, 1n)).toBe("partly_paid");
+    expect(statusAfterPayments(10000n, 9999n)).toBe("partly_paid");
+    expect(statusAfterPayments(10000n, 10000n)).toBe("paid");
+    expect(() => statusAfterPayments(10000n, 10001n)).toThrow();
+    expect(() => statusAfterPayments(10000n, -1n)).toThrow();
   });
 });

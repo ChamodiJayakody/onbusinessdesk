@@ -5,6 +5,8 @@ import {
   createInvoice,
   deleteInvoice,
   issueInvoice,
+  recordPayment,
+  reversePayment,
   updateInvoice,
   voidInvoice,
 } from "@obd/application";
@@ -99,4 +101,33 @@ export async function voidInvoiceAction(formData: FormData) {
     ok: `${BASE}/${id}`,
     error: `${BASE}/${id}`,
   });
+}
+
+export async function recordPaymentAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  await submit(
+    async () =>
+      void (await recordPayment(getDb(), actor, org.id, id, {
+        paymentDate: formData.get("paymentDate"),
+        amount: formData.get("amount"),
+        method: formData.get("method"),
+        reference: formData.get("reference"),
+      })),
+    { ok: `${BASE}/${id}`, error: `${BASE}/${id}` },
+  );
+}
+
+/** Used from an invoice page and from the Payments page; `back` says where to return. */
+export async function reversePaymentAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const back = String(formData.get("back") ?? BASE);
+  const safeBack = back.startsWith("/dashboard/finance/") ? back : BASE;
+  await submit(
+    () =>
+      reversePayment(getDb(), actor, org.id, String(formData.get("paymentId") ?? ""), {
+        reason: formData.get("reason"),
+      }).then(() => undefined),
+    { ok: safeBack, error: safeBack },
+  );
 }

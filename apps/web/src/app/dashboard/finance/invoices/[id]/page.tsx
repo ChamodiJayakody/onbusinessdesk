@@ -1,4 +1,4 @@
-import { AppError, getInvoice } from "@obd/application";
+import { AppError, getInvoice, PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from "@obd/application";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
@@ -6,11 +6,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { todayIn } from "@/lib/labels";
+import { selectClass, todayIn } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
-import { deleteInvoiceAction, issueInvoiceAction, voidInvoiceAction } from "../actions";
+import {
+  deleteInvoiceAction,
+  issueInvoiceAction,
+  recordPaymentAction,
+  voidInvoiceAction,
+} from "../actions";
+import { ReversePaymentForm } from "../../payments/reverse-form";
 import { InvoiceStatusBadge } from "../status";
 import { PrintButton } from "./print-button";
 
@@ -161,6 +167,12 @@ export default async function InvoicePage({
             <dd className="text-right">{money(inv.tax)}</dd>
             <dt className="border-t pt-1 font-semibold">Total</dt>
             <dd className="border-t pt-1 text-right font-semibold">{money(inv.total)}</dd>
+            {inv.paid !== "0.00" && (
+              <>
+                <dt className="text-muted-foreground">Paid</dt>
+                <dd className="text-right">{money(inv.paid)}</dd>
+              </>
+            )}
             {(inv.status === "issued" || inv.status === "partly_paid") && (
               <>
                 <dt className="text-muted-foreground">Balance due</dt>
@@ -179,6 +191,98 @@ export default async function InvoicePage({
           )}
         </CardContent>
       </Card>
+
+      {inv.canRecordPayment && (
+        <Card className="print:hidden">
+          <CardContent>
+            <form action={recordPaymentAction} className="grid gap-3">
+              <input type="hidden" name="id" value={inv.id} />
+              <p className="font-medium">Record a payment</p>
+              <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid gap-1">
+                  <Label htmlFor="paymentDate">Date received</Label>
+                  <Input
+                    id="paymentDate"
+                    name="paymentDate"
+                    type="date"
+                    defaultValue={today}
+                    required
+                  />
+                </div>
+                <div className="grid gap-1">
+                  <Label htmlFor="amount">Amount ({inv.currency})</Label>
+                  <Input
+                    id="amount"
+                    name="amount"
+                    inputMode="decimal"
+                    defaultValue={inv.balance}
+                    required
+                    pattern="[0-9,]+(\.[0-9]{1,2})?"
+                    title="A positive amount with at most 2 decimals"
+                  />
+                </div>
+                <div className="grid gap-1">
+                  <Label htmlFor="method">Method</Label>
+                  <select
+                    id="method"
+                    name="method"
+                    defaultValue="bank_transfer"
+                    className={selectClass}
+                  >
+                    {PAYMENT_METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {PAYMENT_METHOD_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="grid gap-1">
+                  <Label htmlFor="reference">Reference (optional)</Label>
+                  <Input
+                    id="reference"
+                    name="reference"
+                    maxLength={60}
+                    placeholder="Bank ref, cheque no."
+                  />
+                </div>
+              </div>
+              <Button className="w-fit">Save payment</Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {inv.payments.length > 0 && (
+        <Card className="print:hidden">
+          <CardContent className="grid gap-2">
+            <p className="font-medium">Payments</p>
+            <ul className="divide-y text-sm">
+              {inv.payments.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <span className={p.reversed ? "text-muted-foreground line-through" : ""}>
+                    <span className="tabular-nums">{p.paymentDate}</span> ·{" "}
+                    {PAYMENT_METHOD_LABELS[p.method]}
+                    {p.reference && ` · ${p.reference}`} ·{" "}
+                    <span className="tabular-nums">{money(p.amount)}</span>
+                  </span>
+                  {p.reversed ? (
+                    <span className="text-xs text-muted-foreground">
+                      Reversed: {p.reverseReason}
+                    </span>
+                  ) : (
+                    inv.canReversePayment && (
+                      <ReversePaymentForm
+                        paymentId={p.id}
+                        back={`/dashboard/finance/invoices/${inv.id}`}
+                      />
+                    )
+                  )}
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {inv.canVoid && (
         <Card className="print:hidden">

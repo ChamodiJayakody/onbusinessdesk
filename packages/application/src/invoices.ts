@@ -33,6 +33,7 @@ import { authorize, AUTHZ_OPTIONS, loadMember } from "./authorization";
 import { AppError } from "./errors";
 import { isUuid, optionalText, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
+import { paymentsOfInvoice, type PaymentRow } from "./payments";
 
 /**
  * Invoices (Blueprint FIN-01/02).
@@ -557,9 +558,12 @@ export type InvoiceDetail = InvoiceSummaryRow & {
   paid: string;
   voidReason: string | null;
   lines: InvoiceLineView[];
+  payments: PaymentRow[]; // empty if the person can't see payments
   canEdit: boolean;
   canIssue: boolean;
   canVoid: boolean;
+  canRecordPayment: boolean;
+  canReversePayment: boolean;
 };
 
 export async function getInvoice(
@@ -627,6 +631,11 @@ export async function getInvoice(
       })),
       canEdit: status === "draft" && (await may("finance.invoice.create")),
       canIssue: status === "draft" && (await may("finance.invoice.issue")),
+      payments: (await may("finance.payment.read"))
+        ? await paymentsOfInvoice(tx, orgId, invoiceId)
+        : [],
+      canRecordPayment: owed > 0n && (await may("finance.payment.post")),
+      canReversePayment: await may("finance.payment.reverse"),
       canVoid:
         (status === "issued" || status === "partly_paid") &&
         invoice.paidMinor === 0n &&
