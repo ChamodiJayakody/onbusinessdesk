@@ -54,12 +54,14 @@ export function AccountMenu({
   businesses,
   canOpenSettings,
   compact = false,
+  tipProps = {},
 }: {
   email: string;
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
   compact?: boolean; // collapsed sidebar: just the business tile
+  tipProps?: React.HTMLAttributes<HTMLButtonElement>; // the rail's tooltip handlers
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -171,8 +173,11 @@ export function AccountMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Account and business menu"
-        onClick={() => setOpen((v) => !v)}
-        title={compact ? `${current.name} (${roleLabel(current.roleKey)})` : undefined}
+        onClick={(e) => {
+          tipProps.onMouseLeave?.(e); // hide the tooltip when the menu opens
+          setOpen((v) => !v);
+        }}
+        {...(open ? {} : tipProps)}
         className={cn(
           "flex items-center rounded-2xl border text-left text-white transition-colors",
           compact ? "size-[54px] justify-center" : "min-h-[54px] w-full gap-2.5 px-2.5 py-2",

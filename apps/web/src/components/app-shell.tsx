@@ -46,6 +46,26 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   settings: Settings,
 };
 
+/**
+ * The collapsed rail's "tab": the light page panel bulges out around the active icon, so its
+ * white tile looks joined to the page. Drawn in the page colour, from 6px left of the tile to
+ * the rail's right edge (84px), with curved corners where it meets the panel.
+ */
+function ActiveTab() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 72 96"
+      className="absolute -top-6 -left-1.5 h-24 w-[72px] text-background"
+    >
+      <path
+        fill="currentColor"
+        d="M72 0C72 16 64 24 48 24H22Q6 24 6 40V56Q6 72 22 72H48C64 72 72 80 72 96Z"
+      />
+    </svg>
+  );
+}
+
 /** The link that matches the page best: the longest href the path starts with. */
 function activeHref(pathname: string, sections: NavSection[]) {
   const hrefs = sections.flatMap((s) => s.links.map((l) => l.href));
@@ -80,9 +100,28 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  /**
+   * The rail's tooltip: one bubble, placed next to whichever icon is hovered or focused.
+   * It is drawn with `position: fixed` so the scrolling link list can't clip it.
+   */
+  const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
+  const tipProps = (label: string, on: boolean) =>
+    on
+      ? {
+          onMouseEnter: (e: React.MouseEvent<HTMLElement>) => showTip(label, e.currentTarget),
+          onFocus: (e: React.FocusEvent<HTMLElement>) => showTip(label, e.currentTarget),
+          onMouseLeave: () => setTip(null),
+          onBlur: () => setTip(null),
+        }
+      : {};
+  const showTip = (label: string, el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    setTip({ label, top: r.top + r.height / 2, left: r.right + 12 });
+  };
   const toggleCollapsed = () => {
     const next = !collapsed;
     setCollapsed(next);
+    setTip(null);
     // a cookie, so the server draws the right width on the next page load (no jump)
     document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
   };
@@ -95,7 +134,7 @@ export function AppShell({
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) setMenuOpen(false);
       }}
-      className={cn("flex h-full flex-col pt-5 pb-4", compact ? "items-center px-3" : "px-3.5")}
+      className={cn("flex h-full flex-col pt-5 pb-4", compact ? "px-0" : "px-3.5")}
     >
       <div
         className={cn(
@@ -109,7 +148,7 @@ export function AppShell({
         <button
           type="button"
           aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
-          title={compact ? "Expand sidebar" : "Collapse sidebar"}
+          {...tipProps(compact ? "Expand sidebar" : "Collapse sidebar", compact)}
           aria-expanded={!compact}
           onClick={toggleCollapsed}
           className="hidden size-10 items-center justify-center rounded-xl border border-frame-line text-frame-foreground hover:bg-white/5 hover:text-white md:flex"
@@ -131,16 +170,18 @@ export function AppShell({
       </div>
       {/* the links scroll on a short screen; the business button below always stays in view */}
       <div
+        onScroll={() => setTip(null)}
         className={cn(
-          "-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1",
-          compact && "items-center",
+          "flex min-h-0 flex-1 flex-col overflow-y-auto",
+          // rail: icons sit 18px from the left so the active tab can run to the rail's right edge
+          compact ? "gap-1 py-4 pl-[18px]" : "-mx-1 gap-0.5 px-1",
         )}
       >
         {sections.map((section) => (
           <div key={section.title ?? "personal"} className="grid gap-1">
             {section.title &&
               (compact ? (
-                <hr aria-hidden className="mx-auto my-2 w-8 border-frame-line" />
+                <hr aria-hidden className="my-2 ml-2 w-8 border-frame-line" />
               ) : (
                 <p className="px-3 pt-3 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-frame-muted uppercase">
                   {section.title}
@@ -149,19 +190,47 @@ export function AppShell({
             {section.links.map((link) => {
               const Icon = ICONS[link.icon];
               const isActive = link.href === active;
+              if (compact) {
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={isActive ? "page" : undefined}
+                    // the label is hidden in the rail, so it becomes the link's name and tooltip
+                    aria-label={link.label}
+                    {...tipProps(link.label, true)}
+                    className={cn(
+                      "relative isolate flex size-12 shrink-0 items-center justify-center rounded-2xl transition-colors",
+                      !isActive && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
+                    )}
+                  >
+                    {isActive && <ActiveTab />}
+                    <span
+                      className={cn(
+                        "relative flex items-center justify-center",
+                        isActive &&
+                          "size-12 rounded-2xl bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "flex size-8 items-center justify-center rounded-[10px]",
+                          isActive && "bg-secondary text-primary",
+                        )}
+                      >
+                        <Icon className="size-[18px]" aria-hidden />
+                      </span>
+                    </span>
+                  </Link>
+                );
+              }
               return (
                 <Link
                   key={link.href}
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
-                  // in the rail the label is hidden, so it becomes the link's name and tooltip
-                  aria-label={compact ? link.label : undefined}
-                  title={compact ? link.label : undefined}
                   className={cn(
-                    "flex shrink-0 items-center text-sm transition-colors",
-                    compact
-                      ? "size-11 justify-center rounded-[14px]"
-                      : "min-h-10 gap-3 rounded-[14px] px-2.5",
+                    "flex min-h-10 shrink-0 items-center gap-3 rounded-[14px] px-2.5 text-sm transition-colors",
                     isActive
                       ? "bg-white font-bold text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.25)]"
                       : "font-medium text-frame-foreground hover:bg-white/5 hover:text-white",
@@ -175,20 +244,21 @@ export function AppShell({
                   >
                     <Icon className="size-4" aria-hidden />
                   </span>
-                  {!compact && link.label}
+                  {link.label}
                 </Link>
               );
             })}
           </div>
         ))}
       </div>
-      <div className={cn("pt-3", !compact && "w-full")}>
+      <div className={cn("pt-3", compact ? "flex justify-center" : "w-full")}>
         <AccountMenu
           email={email}
           current={current}
           businesses={businesses}
           canOpenSettings={canOpenSettings}
           compact={compact}
+          tipProps={tipProps(`${current.name} · ${roleLabel(current.roleKey)}`, compact)}
         />
       </div>
     </nav>
@@ -205,6 +275,19 @@ export function AppShell({
       >
         {sidebar(collapsed)}
       </aside>
+      {collapsed && tip && (
+        <div
+          role="tooltip"
+          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 items-center md:flex"
+          style={{ top: tip.top, left: tip.left }}
+        >
+          {/* the little arrow pointing at the icon */}
+          <span aria-hidden className="-mr-1 size-2.5 rotate-45 rounded-[2px] bg-white" />
+          <span className="rounded-xl bg-white px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-foreground shadow-[0_8px_24px_rgb(0_0_0/0.3)]">
+            {tip.label}
+          </span>
+        </div>
+      )}
       {/* phone menu */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
