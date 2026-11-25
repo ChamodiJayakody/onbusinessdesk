@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { archiveCategoryAction, createCategoryAction, renameCategoryAction } from "../actions";
+import { PageHeader } from "@/components/page-header";
 
 export default async function CategoriesPage({
   searchParams,
@@ -26,8 +27,8 @@ export default async function CategoriesPage({
   );
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1 className="text-2xl font-semibold">Categories</h1>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <PageHeader eyebrow="Finance & Accounting" title={"Categories"} />
       <FormError message={error} />
       {groups.map((g, i) => (
         <Card key={g.kind}>

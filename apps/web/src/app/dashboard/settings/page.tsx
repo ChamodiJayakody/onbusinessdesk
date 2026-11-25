@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requireActiveOrg } from "@/server/session";
 import { renameOrganizationAction } from "./actions";
+import { PageHeader } from "@/components/page-header";
 
 export default async function SettingsPage({
   searchParams,
@@ -15,8 +16,8 @@ export default async function SettingsPage({
   const canEdit = Boolean(access.permissions["org.settings.update"]);
 
   return (
-    <div className="grid max-w-xl gap-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+    <div className="mx-auto grid w-full max-w-xl gap-6">
+      <PageHeader eyebrow="IT & Administration" title={"Settings"} />
       <Card>
         <CardHeader>
           <CardTitle>Business details</CardTitle>

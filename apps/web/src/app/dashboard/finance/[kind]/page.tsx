@@ -12,6 +12,7 @@ import { createEntryAction } from "../actions";
 import { EntryFields } from "../entry-fields";
 import { kindFromSegment } from "../kinds";
 import { entryOptions } from "../options";
+import { PageHeader } from "@/components/page-header";
 
 export default async function EntriesPage({
   params,
@@ -33,8 +34,8 @@ export default async function EntriesPage({
   const base = `/dashboard/finance/${k.segment}`;
 
   return (
-    <div className="grid max-w-4xl gap-6">
-      <h1 className="text-2xl font-semibold">{k.title}</h1>
+    <div className="mx-auto grid w-full max-w-4xl gap-6">
+      <PageHeader eyebrow="Finance & Accounting" title={k.title} />
       <FormError message={error} />
 
       {options && (
@@ -74,18 +75,21 @@ export default async function EntriesPage({
             <div className="flex gap-2 text-sm">
               <Link
                 href={`${base}?month=${shiftMonth(month, -1)}`}
-                className="rounded-md border px-2 py-1 hover:bg-accent"
+                className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
               >
                 ← Previous
               </Link>
               {month !== today.slice(0, 7) && (
-                <Link href={base} className="rounded-md border px-2 py-1 hover:bg-accent">
+                <Link
+                  href={base}
+                  className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
+                >
                   This month
                 </Link>
               )}
               <Link
                 href={`${base}?month=${shiftMonth(month, 1)}`}
-                className="rounded-md border px-2 py-1 hover:bg-accent"
+                className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
               >
                 Next →
               </Link>

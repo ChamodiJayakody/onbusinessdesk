@@ -18,6 +18,7 @@ import {
   setStatusAction,
 } from "./actions";
 import { InviteForm } from "./invite-form";
+import { PageHeader } from "@/components/page-header";
 
 const selectClass = "h-8 rounded-md border bg-background px-2 text-sm";
 
@@ -46,8 +47,8 @@ export default async function MembersPage({
     m.userId !== actor.userId && (access.roleKey === "owner" || m.roleKey !== "owner");
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1 className="text-2xl font-semibold">Team</h1>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <PageHeader eyebrow="IT & Administration" title={"Team"} />
       {error && (
         <p className="rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>
       )}

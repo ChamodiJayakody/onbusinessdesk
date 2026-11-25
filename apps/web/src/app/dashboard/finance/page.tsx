@@ -7,6 +7,7 @@ import { formatMoney, monthLabel, shiftMonth } from "@/lib/money";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { FlowChart } from "./flow-chart";
+import { PageHeader } from "@/components/page-header";
 
 const BASE = "/dashboard/finance";
 
@@ -26,25 +27,28 @@ export default async function FinanceOverviewPage({
   const maxCategory = Math.max(...d.expensesByCategory.map((c) => Number(c.total)), 1);
 
   return (
-    <div className="grid max-w-5xl gap-6">
+    <div className="mx-auto grid w-full max-w-5xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">Finance overview</h1>
+        <PageHeader eyebrow="Finance & Accounting" title={"Finance overview"} />
         <div className="flex items-center gap-2 text-sm">
           <Link
             href={`${BASE}?month=${shiftMonth(month, -1)}`}
-            className="rounded-md border px-2 py-1 hover:bg-accent"
+            className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
           >
             ←
           </Link>
           <span className="min-w-32 text-center font-medium">{monthLabel(month)}</span>
           <Link
             href={`${BASE}?month=${shiftMonth(month, 1)}`}
-            className="rounded-md border px-2 py-1 hover:bg-accent"
+            className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
           >
             →
           </Link>
           {month !== today.slice(0, 7) && (
-            <Link href={BASE} className="rounded-md border px-2 py-1 hover:bg-accent">
+            <Link
+              href={BASE}
+              className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
+            >
               This month
             </Link>
           )}

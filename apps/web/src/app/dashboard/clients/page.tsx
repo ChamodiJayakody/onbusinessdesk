@@ -8,6 +8,7 @@ import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { createContactAction } from "./actions";
 import { ContactFields } from "./contact-fields";
+import { PageHeader } from "@/components/page-header";
 
 export default async function ClientsPage({
   searchParams,
@@ -22,8 +23,8 @@ export default async function ClientsPage({
   const canEdit = Boolean(access.permissions["crm.contact.update"]);
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1 className="text-2xl font-semibold">Clients &amp; suppliers</h1>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <PageHeader eyebrow="Projects & Delivery" title={"Clients & suppliers"} />
       <FormError message={error} />
 
       {canCreate && (
