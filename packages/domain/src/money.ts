@@ -69,3 +69,14 @@ export class Money {
     }
   }
 }
+
+/**
+ * "1250.5" + "LKR" → "LKR 1,250.50"; "-75.2" → "-LKR 75.20". Works on the decimal string,
+ * never a float, so large amounts print exactly. Used by the web pages and the invoice PDF.
+ */
+export function formatMoney(amount: string, currency: string): string {
+  const negative = amount.startsWith("-");
+  const [whole = "0", fraction = "00"] = (negative ? amount.slice(1) : amount).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${negative ? "-" : ""}${currency} ${grouped}.${fraction.padEnd(2, "0")}`;
+}

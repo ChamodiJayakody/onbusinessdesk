@@ -52,6 +52,12 @@ export default async function InvoicePage({
               <Link href={`/dashboard/finance/invoices/${inv.id}/edit`}>Edit draft</Link>
             </Button>
           )}
+          <Button asChild variant="outline" size="sm">
+            {/* a plain link: the browser downloads the file */}
+            <a href={`/dashboard/finance/invoices/${inv.id}/pdf`}>
+              {inv.status === "draft" ? "Preview PDF" : "Download PDF"}
+            </a>
+          </Button>
           {inv.status !== "draft" && <PrintButton />}
         </div>
       </div>
