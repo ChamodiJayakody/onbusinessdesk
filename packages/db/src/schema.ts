@@ -390,3 +390,44 @@ export const invoiceCounters = pgTable("invoice_counters", {
     .references(() => organizations.id, { onDelete: "cascade" }),
   lastNumber: integer("last_number").notNull(),
 });
+
+/**
+ * Money received against an issued invoice (Blueprint FIN-03). Never edited or deleted:
+ * a mistake is undone by reversing the payment (reversed_at), which keeps the history.
+ * The invoice's paid_minor and status are updated in the same transaction.
+ */
+export const invoicePayments = pgTable(
+  "invoice_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    paymentDate: date("payment_date").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    method: text("method").notNull(),
+    reference: text("reference"), // bank reference, cheque number…
+    recordedBy: uuid("recorded_by").notNull(),
+    reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    reversedBy: uuid("reversed_by"),
+    reverseReason: text("reverse_reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("invoice_payments_invoice_idx").on(t.invoiceId),
+    index("invoice_payments_org_date_idx").on(t.orgId, t.paymentDate),
+    check("invoice_payments_amount_chk", sql`${t.amountMinor} > 0`),
+    check(
+      "invoice_payments_method_chk",
+      sql`${t.method} in ('bank_transfer','cash','card','cheque','online','other')`,
+    ),
+    check(
+      "invoice_payments_reversal_chk",
+      sql`(${t.reversedAt} is null) = (${t.reverseReason} is null)`,
+    ),
+  ],
+);

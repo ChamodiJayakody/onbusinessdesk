@@ -9,6 +9,7 @@ import {
   financeEntries,
   invoiceCounters,
   invoiceLines,
+  invoicePayments,
   invoices,
   memberPermissionGrants,
   memberships,
@@ -215,6 +216,48 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
     await expect(
       tryIt(sql`update invoices set status = 'issued' where status = 'void'`),
     ).rejects.toThrow();
+  });
+
+  it("lets a payment only be reversed, never edited or deleted, and keeps it in its business", async () => {
+    const tryIt = (q: ReturnType<typeof sql>) => withTenant(db, b, (tx) => tx.execute(q));
+    const [issued, draft] = await withTenant(db, b, (tx) =>
+      Promise.all(
+        ["issued", "draft"].map((status) =>
+          tx
+            .select()
+            .from(invoices)
+            .where(eq(invoices.status, status))
+            .then((r) => r[0]!),
+        ),
+      ),
+    );
+    const pay = (invoiceId: string) =>
+      withTenant(db, b, (tx) =>
+        tx
+          .insert(invoicePayments)
+          .values({
+            orgId: b.orgId,
+            invoiceId,
+            paymentDate: "2026-11-20",
+            amountMinor: 1000n,
+            currency: "LKR",
+            method: "cash",
+            recordedBy: b.userId,
+          })
+          .returning({ id: invoicePayments.id }),
+      );
+    await expect(pay(draft!.id)).rejects.toThrow(); // not issued yet
+    const [p] = await pay(issued!.id);
+    await expect(tryIt(sql`update invoice_payments set amount_minor = 1`)).rejects.toThrow();
+    await expect(tryIt(sql`delete from invoice_payments`)).rejects.toThrow();
+    await tryIt(
+      sql`update invoice_payments set reversed_at = now(), reversed_by = ${b.userId}, reverse_reason = 'Bounced'`,
+    );
+    await expect(
+      tryIt(sql`update invoice_payments set reverse_reason = 'Changed'`),
+    ).rejects.toThrow();
+    expect(await withTenant(db, a, (tx) => tx.select().from(invoicePayments))).toEqual([]);
+    expect(p!.id).toBeTruthy();
   });
 
   it("keeps the audit log append-only", async () => {
