@@ -6,17 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/login/actions";
 import { switchOrganization } from "@/app/dashboard/actions";
 import { roleLabel } from "@/lib/roles";
+import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
 export type Business = { id: string; name: string; roleKey: string };
-
-const initials = (name: string) =>
-  name
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("") || "?";
 
 /** Each business gets its own tile colour, always the same one for the same name. */
 const TILES = [
@@ -29,7 +22,8 @@ const TILES = [
 const tileFor = (name: string) =>
   TILES[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % TILES.length]!;
 
-function Tile({ name, className }: { name: string; className?: string }) {
+/** A business's coloured tile with its initials. */
+export function BusinessTile({ name, className }: { name: string; className?: string }) {
   return (
     <span
       aria-hidden
@@ -50,6 +44,7 @@ function Tile({ name, className }: { name: string; className?: string }) {
  */
 export function AccountMenu({
   email,
+  myName = null,
   current,
   businesses,
   canOpenSettings,
@@ -57,6 +52,7 @@ export function AccountMenu({
   tipProps = {},
 }: {
   email: string;
+  myName?: string | null;
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
@@ -93,15 +89,21 @@ export function AccountMenu({
           aria-label="Your businesses"
           className="absolute bottom-full left-0 z-20 mb-2 grid w-[300px] gap-0.5 rounded-[22px] bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)]"
         >
-          <div className="mb-1 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#eef1ff] to-[#f4eeff] p-2.5">
+          <Link
+            href="/dashboard/profile"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="mb-1 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#eef1ff] to-[#f4eeff] p-2.5 hover:brightness-[0.98]"
+          >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
-              {email.slice(0, 2).toUpperCase()}
+              {initials(myName ?? email)}
             </span>
             <span className="grid min-w-0">
-              <span className="truncate text-sm font-bold">Signed in as</span>
+              <span className="truncate text-sm font-bold">{myName ?? "Signed in as"}</span>
               <span className="truncate text-xs text-muted-foreground">{email}</span>
             </span>
-          </div>
+            <span className="ml-auto text-xs font-semibold text-primary">Profile ›</span>
+          </Link>
           <p className="px-2.5 pt-2 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-muted-foreground uppercase">
             Switch business
           </p>
@@ -121,7 +123,7 @@ export function AccountMenu({
                     isCurrent ? "bg-secondary" : "hover:bg-muted",
                   )}
                 >
-                  <Tile name={b.name} />
+                  <BusinessTile name={b.name} />
                   <span className="grid min-w-0 flex-1">
                     <span className="truncate font-bold">{b.name}</span>
                     <span className="truncate text-xs text-muted-foreground">
@@ -186,7 +188,7 @@ export function AccountMenu({
             : "border-frame-line bg-white/[0.04] hover:bg-white/[0.08]",
         )}
       >
-        <Tile name={current.name} className="size-[34px] rounded-[11px]" />
+        <BusinessTile name={current.name} className="size-[34px] rounded-[11px]" />
         <span className={cn("grid min-w-0 flex-1", compact && "sr-only")}>
           <span className="truncate text-[13px] font-bold">{current.name}</span>
           <span className="truncate text-xs text-frame-foreground">
