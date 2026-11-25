@@ -3,29 +3,38 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn/ui neutral theme. UI polish comes later; keep components using these tokens. */
+/*
+ * onbusinessdesk theme. A dark navy frame (sidebar and top bar) around a light content sheet.
+ * Font: Plus Jakarta Sans (self-hosted from @fontsource, so no request to Google).
+ * Components only use these tokens, so a colour changes here, once.
+ */
 :root {
-  --radius: 0.5rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 0.875rem;
+  --background: #f3f5fa; /* the content sheet */
+  --foreground: #121733;
+  --card: #ffffff;
+  --card-foreground: #121733;
+  --primary: #4255f5;
+  --primary-foreground: #ffffff;
+  --secondary: #eef0ff;
+  --secondary-foreground: #3346d8;
+  --muted: #f0f2f7;
+  --muted-foreground: #5f6780; /* 5:1 on the sheet */
+  --accent: #eef0ff;
+  --accent-foreground: #121733;
+  --destructive: #c42b2f;
+  --border: #e3e6ef;
+  --input: #dde1ec;
+  --ring: #4255f5;
+  /* the dark frame */
+  --frame: #0e1424;
+  --frame-foreground: #c3c8d6;
+  --frame-muted: #8a92aa; /* section labels: 5.8:1 on the frame */
+  --frame-line: rgb(255 255 255 / 0.08);
 }
 
 @theme inline {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -43,6 +52,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-frame: var(--frame);
+  --color-frame-foreground: var(--frame-foreground);
+  --color-frame-muted: var(--frame-muted);
+  --color-frame-line: var(--frame-line);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -55,4 +68,9 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* The brand gradient: primary buttons, the logo tile and the home banner. */
+@utility bg-brand-gradient {
+  background-image: linear-gradient(100deg, #3d5afe 0%, #5b4cf2 55%, #8e4df0 100%);
 }

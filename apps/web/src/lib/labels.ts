@@ -7,8 +7,8 @@ export const PROJECT_STATUS_LABELS: Record<string, string> = {
 export const projectStatusLabel = (s: string) => PROJECT_STATUS_LABELS[s] ?? s;
 
 export const fieldClass =
-  "w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
-export const selectClass = `h-9 ${fieldClass}`;
+  "w-full rounded-xl border border-input bg-card px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+export const selectClass = `h-10 ${fieldClass}`;
 
 export const TASK_STATUS_LABELS: Record<string, string> = {
   todo: "To do",

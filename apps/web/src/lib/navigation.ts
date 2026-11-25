@@ -10,48 +10,91 @@ import type { PermissionKey } from "@obd/domain";
  * These are navigation sections only. Putting people *in* departments (membership, managers,
  * department-scoped data) is phase 2. Pages and use cases still check every permission themselves.
  */
-type NavLink = { href: string; label: string; permission?: PermissionKey };
-type NavSection = { title: string | null; links: NavLink[] };
+/** Icon names; the sidebar maps each to a lucide icon (components/app-shell.tsx). */
+export type NavIcon =
+  | "home"
+  | "my-work"
+  | "projects"
+  | "clients"
+  | "overview"
+  | "invoices"
+  | "payments"
+  | "income"
+  | "expenses"
+  | "categories"
+  | "team"
+  | "settings";
+export type NavLink = { href: string; label: string; icon: NavIcon; permission?: PermissionKey };
+export type NavSection = { title: string | null; links: NavLink[] };
 
 const SECTIONS: NavSection[] = [
   {
     title: null, // personal items, not part of any department
     links: [
-      { href: "/dashboard", label: "Home" },
-      { href: "/dashboard/my-work", label: "My work", permission: "project.task.read" },
+      { href: "/dashboard", label: "Home", icon: "home" },
+      {
+        href: "/dashboard/my-work",
+        label: "My work",
+        icon: "my-work",
+        permission: "project.task.read",
+      },
     ],
   },
   {
     title: "Projects & Delivery",
     links: [
-      { href: "/dashboard/projects", label: "Projects", permission: "project.project.read" },
+      {
+        href: "/dashboard/projects",
+        label: "Projects",
+        icon: "projects",
+        permission: "project.project.read",
+      },
       // Clients live here until Sales & CRM gets its own pages
-      { href: "/dashboard/clients", label: "Clients", permission: "crm.contact.read" },
+      {
+        href: "/dashboard/clients",
+        label: "Clients",
+        icon: "clients",
+        permission: "crm.contact.read",
+      },
     ],
   },
   {
     title: "Finance & Accounting",
     links: [
-      { href: "/dashboard/finance", label: "Overview", permission: "finance.dashboard.read" },
+      {
+        href: "/dashboard/finance",
+        label: "Overview",
+        icon: "overview",
+        permission: "finance.dashboard.read",
+      },
       {
         href: "/dashboard/finance/invoices",
         label: "Invoices",
+        icon: "invoices",
         permission: "finance.invoice.read",
       },
       {
         href: "/dashboard/finance/payments",
         label: "Payments",
+        icon: "payments",
         permission: "finance.payment.read",
       },
-      { href: "/dashboard/finance/income", label: "Income", permission: "finance.income.read" },
+      {
+        href: "/dashboard/finance/income",
+        label: "Income",
+        icon: "income",
+        permission: "finance.income.read",
+      },
       {
         href: "/dashboard/finance/expenses",
         label: "Expenses",
+        icon: "expenses",
         permission: "finance.expense.read",
       },
       {
         href: "/dashboard/finance/categories",
         label: "Categories",
+        icon: "categories",
         permission: "finance.category.manage",
       },
     ],
@@ -59,8 +102,13 @@ const SECTIONS: NavSection[] = [
   {
     title: "IT & Administration",
     links: [
-      { href: "/dashboard/members", label: "Team", permission: "iam.member.read" },
-      { href: "/dashboard/settings", label: "Settings", permission: "org.settings.read" },
+      { href: "/dashboard/members", label: "Team", icon: "team", permission: "iam.member.read" },
+      {
+        href: "/dashboard/settings",
+        label: "Settings",
+        icon: "settings",
+        permission: "org.settings.read",
+      },
     ],
   },
 ];

@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { invoicePdfModel, type InvoiceDetail } from "./index";
+import { PDFDocument } from "pdf-lib";
+import { invoicePdfModel, renderInvoicePdf, toPdfText, type InvoiceDetail } from "./index";
 
 /**
  * Tests for the invoice PDF. No database needed: they build an invoice object by hand.
- *
- * YOUR TURN: the `it.todo` lines below are for you to write. Turn each into an `it(...)`
- * with real expectations, run `pnpm --filter @obd/application exec vitest run src/invoice-pdf.test.ts`,
- * and make sure each one fails if you break the code it checks (then put the code back).
+ * Two layers are tested: the page model (what text goes on the PDF) and the real file.
  */
 
 /** An issued LKR 10,000 invoice with one line; pass overrides to change any field. */
@@ -54,7 +52,6 @@ function sampleInvoice(overrides: Partial<InvoiceDetail> = {}): InvoiceDetail {
 }
 
 describe("invoice PDF", () => {
-  // An example to copy from.
   it("names the file after the number and shows what is still owed", () => {
     const model = invoicePdfModel(sampleInvoice());
     expect(model.fileName).toBe("INV-0007.pdf");
@@ -70,22 +67,57 @@ describe("invoice PDF", () => {
     expect(model.banner).toBeNull();
   });
 
-  // Hint: sampleInvoice({ status: "draft", number: null, issueDate: null, paid: "0.00", balance: "0.00" })
-  it.todo("heads a draft DRAFT INVOICE, names it draft-invoice.pdf and warns it isn't valid yet");
+  it("heads a draft DRAFT INVOICE, names it draft-invoice.pdf and warns it isn't valid yet", () => {
+    const m = invoicePdfModel(
+      sampleInvoice({
+        status: "draft",
+        number: null,
+        issueDate: null,
+        paid: "0.00",
+        balance: "0.00",
+      }),
+    );
+    expect([m.heading, m.fileName, m.number]).toEqual(["DRAFT INVOICE", "draft-invoice.pdf", null]);
+    expect(m.banner).toMatch(/^DRAFT/);
+    expect(m.dates[0]).toEqual(["Issue date", "Not issued yet"]);
+    expect(m.totals.map((t) => t.label)).toEqual(["Subtotal", "Tax", "Total"]);
+  });
 
-  // Hint: status "paid", paid = total, balance "0.00". Look for the "Balance due" label.
-  it.todo("shows a paid invoice as PAID IN FULL, with no Balance due line");
+  it("shows a paid invoice as PAID IN FULL, with no Balance due line", () => {
+    const m = invoicePdfModel(sampleInvoice({ status: "paid", paid: "10000.00", balance: "0.00" }));
+    expect(m.banner).toBe("PAID IN FULL");
+    expect(m.totals.map((t) => t.label)).toEqual(["Subtotal", "Tax", "Total", "Paid"]);
+  });
 
-  it.todo("puts the void reason in the banner of a void invoice");
+  it("puts the void reason in the banner of a void invoice", () => {
+    const m = invoicePdfModel(
+      sampleInvoice({
+        status: "void",
+        paid: "0.00",
+        balance: "0.00",
+        voidReason: "Client cancelled",
+      }),
+    );
+    expect(m.banner).toBe("VOID - Client cancelled");
+  });
 
-  // Hint: import toPdfText. Try a Sinhala word, a tab, and an accented Latin letter like "é".
-  it.todo("replaces characters the PDF font can't draw with ?");
+  it("replaces characters the PDF font can't draw with ?", () => {
+    // the tab becomes a space, "é" is a Latin letter so it stays,
+    // and the Sinhala word ශ්‍රී is 5 characters to the computer, so it becomes 5 "?"
+    expect(toPdfText("Café\tශ්‍රී")).toBe("Café ?????");
+  });
 
-  // Hint: import renderInvoicePdf, and PDFDocument from "pdf-lib".
-  // The first 5 bytes of every PDF are "%PDF-": Buffer.from(bytes.slice(0, 5)).toString()
-  // PDFDocument.load(bytes) then .getPageCount() tells you how many pages it has.
-  it.todo("makes a real one-page PDF file");
+  it("makes a real one-page PDF file", async () => {
+    const bytes = await renderInvoicePdf(sampleInvoice());
+    expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+  });
 
-  // Hint: give sampleInvoice 70 lines with Array.from({ length: 70 }, ...)
-  it.todo("runs a long invoice over more than one page");
+  it("runs a long invoice over more than one page", async () => {
+    const line = sampleInvoice().lines[0]!;
+    const bytes = await renderInvoicePdf(
+      sampleInvoice({ lines: Array.from({ length: 70 }, () => line) }),
+    );
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(1);
+  });
 });
