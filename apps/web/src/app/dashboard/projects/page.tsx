@@ -9,6 +9,7 @@ import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { createProjectAction } from "./actions";
 import { ProjectFields } from "./project-fields";
+import { PageHeader } from "@/components/page-header";
 
 export default async function ProjectsPage({
   searchParams,
@@ -28,8 +29,8 @@ export default async function ProjectsPage({
       : [];
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1 className="text-2xl font-semibold">Projects</h1>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <PageHeader eyebrow="Projects & Delivery" title={"Projects"} />
       <FormError message={error} />
 
       {canCreate && (

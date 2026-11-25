@@ -5,7 +5,6 @@ import {
   listMembers,
   listProjectTasks,
 } from "@obd/application";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -22,6 +21,8 @@ import {
 } from "../actions";
 import { ProjectFields } from "../project-fields";
 import { TaskList } from "../task-list";
+import { PageHeader } from "@/components/page-header";
+import { BackLink } from "@/components/page-header";
 
 export default async function ProjectPage({
   params,
@@ -54,11 +55,9 @@ export default async function ProjectPage({
     : [];
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <Link href="/dashboard/projects" className="text-sm text-muted-foreground hover:underline">
-        ← Projects
-      </Link>
-      <h1 className="text-2xl font-semibold">{project.name}</h1>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <BackLink href="/dashboard/projects">Projects</BackLink>
+      <PageHeader eyebrow="Project" title={project.name} />
       <FormError message={error} />
 
       <Card>

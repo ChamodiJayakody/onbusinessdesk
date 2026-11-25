@@ -8,6 +8,7 @@ import { isOverdue, taskStatusLabel, todayIn } from "@/lib/labels";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { setTaskStatusAction } from "../projects/task-actions";
+import { PageHeader } from "@/components/page-header";
 
 export default async function MyWorkPage({
   searchParams,
@@ -23,8 +24,8 @@ export default async function MyWorkPage({
   const canUpdate = Boolean(access.permissions["project.task.update"]);
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <h1 className="text-2xl font-semibold">My work</h1>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <PageHeader title={"My work"} />
       <FormError message={error} />
       <Card>
         <CardHeader>

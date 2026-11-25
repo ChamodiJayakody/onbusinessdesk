@@ -8,6 +8,7 @@ import { formatMoney, monthLabel, monthRange, shiftMonth } from "@/lib/money";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { ReversePaymentForm } from "./reverse-form";
+import { PageHeader } from "@/components/page-header";
 
 const BASE = "/dashboard/finance/payments";
 
@@ -26,8 +27,8 @@ export default async function PaymentsPage({
   const received = list.payments.filter((p) => !p.reversed).length;
 
   return (
-    <div className="grid max-w-5xl gap-6">
-      <h1 className="text-2xl font-semibold">Payments received</h1>
+    <div className="mx-auto grid w-full max-w-5xl gap-6">
+      <PageHeader eyebrow="Finance & Accounting" title={"Payments received"} />
       <FormError message={error} />
       <p className="text-sm text-muted-foreground">
         To record a payment, open the invoice it pays from the{" "}
@@ -43,18 +44,21 @@ export default async function PaymentsPage({
             <div className="flex gap-2 text-sm">
               <Link
                 href={`${BASE}?month=${shiftMonth(month, -1)}`}
-                className="rounded-md border px-2 py-1 hover:bg-accent"
+                className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
               >
                 ← Previous
               </Link>
               {month !== today.slice(0, 7) && (
-                <Link href={BASE} className="rounded-md border px-2 py-1 hover:bg-accent">
+                <Link
+                  href={BASE}
+                  className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
+                >
                   This month
                 </Link>
               )}
               <Link
                 href={`${BASE}?month=${shiftMonth(month, 1)}`}
-                className="rounded-md border px-2 py-1 hover:bg-accent"
+                className="rounded-full border bg-card px-3 py-1 font-semibold hover:bg-accent"
               >
                 Next →
               </Link>

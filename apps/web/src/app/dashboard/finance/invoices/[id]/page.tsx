@@ -19,6 +19,7 @@ import {
 import { ReversePaymentForm } from "../../payments/reverse-form";
 import { InvoiceStatusBadge } from "../status";
 import { PrintButton } from "./print-button";
+import { BackLink } from "@/components/page-header";
 
 export default async function InvoicePage({
   params,
@@ -38,14 +39,9 @@ export default async function InvoicePage({
   const money = (amount: string) => formatMoney(amount, inv.currency);
 
   return (
-    <div className="grid max-w-4xl gap-6">
+    <div className="mx-auto grid w-full max-w-4xl gap-6">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link
-          href="/dashboard/finance/invoices"
-          className="text-sm text-muted-foreground hover:underline"
-        >
-          ← Invoices
-        </Link>
+        <BackLink href="/dashboard/finance/invoices">Invoices</BackLink>
         <div className="flex flex-wrap gap-2">
           {inv.canEdit && (
             <Button asChild variant="outline" size="sm">

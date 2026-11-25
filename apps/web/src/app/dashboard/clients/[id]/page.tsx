@@ -1,5 +1,4 @@
 import { AppError, getContact } from "@obd/application";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -8,6 +7,7 @@ import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { deleteContactAction, updateContactAction } from "../actions";
 import { ContactFields } from "../contact-fields";
+import { BackLink } from "@/components/page-header";
 
 export default async function EditContactPage({
   params,
@@ -26,10 +26,8 @@ export default async function EditContactPage({
   });
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <Link href="/dashboard/clients" className="text-sm text-muted-foreground hover:underline">
-        ← Clients &amp; suppliers
-      </Link>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <BackLink href="/dashboard/clients">Clients &amp; suppliers</BackLink>
       <FormError message={error} />
       <Card>
         <CardHeader>

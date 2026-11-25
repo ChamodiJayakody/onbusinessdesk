@@ -7,6 +7,7 @@ import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { InvoiceForm } from "../invoice-form";
 import { invoiceOptions } from "../options";
+import { BackLink } from "@/components/page-header";
 
 /** "2026-11-18" + 30 days, in calendar days. */
 const plusDays = (iso: string, days: number) => {
@@ -24,13 +25,8 @@ export default async function NewInvoicePage() {
   ]);
 
   return (
-    <div className="grid max-w-4xl gap-6">
-      <Link
-        href="/dashboard/finance/invoices"
-        className="text-sm text-muted-foreground hover:underline"
-      >
-        ← Invoices
-      </Link>
+    <div className="mx-auto grid w-full max-w-4xl gap-6">
+      <BackLink href="/dashboard/finance/invoices">Invoices</BackLink>
       <Card>
         <CardHeader>
           <CardTitle>New invoice</CardTitle>

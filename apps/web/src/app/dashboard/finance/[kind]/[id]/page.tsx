@@ -1,5 +1,4 @@
 import { AppError, getEntry } from "@obd/application";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,7 @@ import { deleteEntryAction, updateEntryAction } from "../../actions";
 import { EntryFields } from "../../entry-fields";
 import { kindFromSegment } from "../../kinds";
 import { entryOptions } from "../../options";
+import { BackLink } from "@/components/page-header";
 
 export default async function EditEntryPage({
   params,
@@ -32,13 +32,8 @@ export default async function EditEntryPage({
   const options = await entryOptions(actor, org.id, access, k.kind, entry.categoryId);
 
   return (
-    <div className="grid max-w-3xl gap-6">
-      <Link
-        href={`/dashboard/finance/${k.segment}`}
-        className="text-sm text-muted-foreground hover:underline"
-      >
-        ← {k.title}
-      </Link>
+    <div className="mx-auto grid w-full max-w-3xl gap-6">
+      <BackLink href={`/dashboard/finance/${k.segment}`}>{k.title}</BackLink>
       <FormError message={error} />
       <Card>
         <CardHeader>

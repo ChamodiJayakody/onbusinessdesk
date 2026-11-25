@@ -2,6 +2,7 @@ import { INVOICE_VIEWS, type InvoiceList, type InvoiceView } from "@obd/applicat
 import { ArrowDownLeft, CircleAlert, Plus, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { FormError } from "@/components/form-error";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -94,22 +95,20 @@ export function InvoiceListView({
 
   return (
     <div className="mx-auto grid max-w-[1180px] gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">
-            Finance &amp; Accounting
-          </p>
-          <h1 className="text-[28px] font-extrabold tracking-tight">Invoices</h1>
-        </div>
-        {list.canCreate && (
-          <Button asChild size="lg">
-            <Link href="/dashboard/finance/invoices/new">
-              <Plus className="size-[18px]" strokeWidth={2.4} aria-hidden />
-              New invoice
-            </Link>
-          </Button>
-        )}
-      </header>
+      <PageHeader
+        eyebrow="Finance & Accounting"
+        title="Invoices"
+        actions={
+          list.canCreate && (
+            <Button asChild size="lg">
+              <Link href="/dashboard/finance/invoices/new">
+                <Plus className="size-[18px]" strokeWidth={2.4} aria-hidden />
+                New invoice
+              </Link>
+            </Button>
+          )
+        }
+      />
       <FormError message={error} />
 
       <section
