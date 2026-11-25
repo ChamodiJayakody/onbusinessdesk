@@ -10,6 +10,8 @@ import {
   House,
   ListChecks,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings,
   Tags,
   Users,
@@ -25,6 +27,9 @@ import type { NavIcon, NavSection } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { AccountMenu, type Business } from "./account-menu";
 import { Logo } from "./logo";
+
+/** Remembers whether the sidebar is collapsed. Read by app/dashboard/layout.tsx. */
+export const SIDEBAR_COOKIE = "obd_sidebar";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
@@ -59,6 +64,7 @@ export function AppShell({
   current,
   businesses,
   canOpenSettings,
+  initialCollapsed,
   children,
 }: {
   sections: NavSection[];
@@ -66,25 +72,54 @@ export function AppShell({
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
+  initialCollapsed: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const active = activeHref(pathname, sections);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const sidebar = (
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    // a cookie, so the server draws the right width on the next page load (no jump)
+    document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+  };
+
+  /** The sidebar. `compact` = the icon-only rail (desktop, collapsed). The phone drawer is never compact. */
+  const sidebar = (compact: boolean) => (
     <nav
       aria-label="Main"
       // on a phone, following a link closes the menu
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) setMenuOpen(false);
       }}
-      className="flex h-full flex-col px-3.5 pt-5 pb-4"
+      className={cn("flex h-full flex-col pt-5 pb-4", compact ? "items-center px-3" : "px-3.5")}
     >
-      <div className="flex items-center justify-between px-1 pb-4">
+      <div
+        className={cn(
+          "flex pb-4",
+          compact ? "flex-col items-center gap-3" : "items-center justify-between px-1",
+        )}
+      >
         <Link href="/dashboard" aria-label="onbusinessdesk home">
-          <Logo />
+          <Logo compact={compact} />
         </Link>
+        <button
+          type="button"
+          aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+          title={compact ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!compact}
+          onClick={toggleCollapsed}
+          className="hidden size-10 items-center justify-center rounded-xl border border-frame-line text-frame-foreground hover:bg-white/5 hover:text-white md:flex"
+        >
+          {compact ? (
+            <PanelLeftOpen className="size-[18px]" />
+          ) : (
+            <PanelLeftClose className="size-[18px]" />
+          )}
+        </button>
         <button
           type="button"
           aria-label="Close menu"
@@ -95,14 +130,22 @@ export function AppShell({
         </button>
       </div>
       {/* the links scroll on a short screen; the business button below always stays in view */}
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1">
+      <div
+        className={cn(
+          "-mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-1",
+          compact && "items-center",
+        )}
+      >
         {sections.map((section) => (
           <div key={section.title ?? "personal"} className="grid gap-1">
-            {section.title && (
-              <p className="px-3 pt-3 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-frame-muted uppercase">
-                {section.title}
-              </p>
-            )}
+            {section.title &&
+              (compact ? (
+                <hr aria-hidden className="mx-auto my-2 w-8 border-frame-line" />
+              ) : (
+                <p className="px-3 pt-3 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-frame-muted uppercase">
+                  {section.title}
+                </p>
+              ))}
             {section.links.map((link) => {
               const Icon = ICONS[link.icon];
               const isActive = link.href === active;
@@ -111,8 +154,14 @@ export function AppShell({
                   key={link.href}
                   href={link.href}
                   aria-current={isActive ? "page" : undefined}
+                  // in the rail the label is hidden, so it becomes the link's name and tooltip
+                  aria-label={compact ? link.label : undefined}
+                  title={compact ? link.label : undefined}
                   className={cn(
-                    "flex min-h-10 shrink-0 items-center gap-3 rounded-[14px] px-2.5 text-sm transition-colors",
+                    "flex shrink-0 items-center text-sm transition-colors",
+                    compact
+                      ? "size-11 justify-center rounded-[14px]"
+                      : "min-h-10 gap-3 rounded-[14px] px-2.5",
                     isActive
                       ? "bg-white font-bold text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.25)]"
                       : "font-medium text-frame-foreground hover:bg-white/5 hover:text-white",
@@ -126,19 +175,20 @@ export function AppShell({
                   >
                     <Icon className="size-4" aria-hidden />
                   </span>
-                  {link.label}
+                  {!compact && link.label}
                 </Link>
               );
             })}
           </div>
         ))}
       </div>
-      <div className="pt-3">
+      <div className={cn("pt-3", !compact && "w-full")}>
         <AccountMenu
           email={email}
           current={current}
           businesses={businesses}
           canOpenSettings={canOpenSettings}
+          compact={compact}
         />
       </div>
     </nav>
@@ -147,8 +197,13 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-frame md:flex">
       {/* desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-[264px] shrink-0 md:block print:hidden">
-        {sidebar}
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 md:block print:hidden",
+          collapsed ? "w-[84px]" : "w-[264px]",
+        )}
+      >
+        {sidebar(collapsed)}
       </aside>
       {/* phone menu */}
       {menuOpen && (
@@ -160,7 +215,7 @@ export function AppShell({
             onClick={() => setMenuOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 w-[284px] bg-frame shadow-2xl">
-            {sidebar}
+            {sidebar(false)}
           </aside>
         </div>
       )}

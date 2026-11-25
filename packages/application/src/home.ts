@@ -43,6 +43,8 @@ export type HomeProject = {
   dueDate: string;
   clientName: string | null;
   overdue: boolean;
+  tasksTotal: number;
+  tasksDone: number;
 };
 
 /**
@@ -50,13 +52,28 @@ export type HomeProject = {
  * so the page simply leaves that card out.
  */
 export type HomeSummary = {
-  myTasks: { open: number; overdue: number; upcoming: HomeTask[] } | null;
+  /** For the greeting: the person's name if they gave one, else null. */
+  myName: string | null;
+  /**
+   * doneToday / dueNow drive the progress ring on the home banner:
+   * tasks I finished today, and my open tasks due today or earlier.
+   */
+  myTasks: {
+    open: number;
+    overdue: number;
+    dueNow: number;
+    doneToday: number;
+    upcoming: HomeTask[];
+  } | null;
   projects: { active: number; dueSoon: HomeProject[] } | null;
   overdueTasks: { count: number; items: HomeTask[] } | null;
   unassignedTasks: number | null;
   clients: number | null;
   team: { members: number; seatsUsed: number; seatLimit: number } | null;
 };
+
+/** Matches todayIn() in the web app. A per-business timezone setting comes in week 6. */
+const BUSINESS_TIMEZONE = "Asia/Colombo";
 
 const OPEN_PROJECT = notInArray(projects.status, ["completed", "archived"]);
 const assigneeName = sql<string | null>`coalesce(${users.fullName}, ${users.email})`;
@@ -76,6 +93,11 @@ export async function getHomeSummary(
     const scope = (p: PermissionKey) =>
       resolveScope(member.roleKey, p, member.grants, AUTHZ_OPTIONS);
 
+    const [me] = await tx
+      .select({ name: users.fullName })
+      .from(users)
+      .where(eq(users.id, actor.userId));
+
     const myProjectIds = (
       await tx
         .select({ id: projectMembers.projectId })
@@ -91,6 +113,7 @@ export async function getHomeSummary(
     };
 
     const summary: HomeSummary = {
+      myName: me?.name ?? null,
       myTasks: null,
       projects: null,
       overdueTasks: null,
@@ -111,6 +134,7 @@ export async function getHomeSummary(
         .select({
           open: count(),
           overdue: sql<number>`count(*) filter (where ${tasks.dueDate} < ${today})`.mapWith(Number),
+          dueNow: sql<number>`count(*) filter (where ${tasks.dueDate} <= ${today})`.mapWith(Number),
         })
         .from(tasks)
         .innerJoin(projects, eq(projects.id, tasks.projectId))
@@ -129,7 +153,25 @@ export async function getHomeSummary(
         .where(and(mine, lte(tasks.dueDate, addDays(today, SOON_TASK_DAYS))))
         .orderBy(asc(tasks.dueDate))
         .limit(LIST_LIMIT);
-      summary.myTasks = { open: counts?.open ?? 0, overdue: counts?.overdue ?? 0, upcoming };
+      // "today" is a date in the business's timezone; completed_at is a moment in time.
+      const [done] = await tx
+        .select({ n: count() })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.orgId, orgId),
+            eq(tasks.assigneeId, actor.userId),
+            eq(tasks.status, "done"),
+            sql`(${tasks.completedAt} at time zone ${BUSINESS_TIMEZONE})::date = ${today}`,
+          ),
+        );
+      summary.myTasks = {
+        open: counts?.open ?? 0,
+        overdue: counts?.overdue ?? 0,
+        dueNow: counts?.dueNow ?? 0,
+        doneToday: done?.n ?? 0,
+        upcoming,
+      };
     }
 
     // ---------- projects ----------
@@ -148,6 +190,14 @@ export async function getHomeSummary(
             name: projects.name,
             dueDate: sql<string>`${projects.dueDate}`,
             clientName: contacts.name,
+            tasksTotal:
+              sql<number>`(select count(*) from ${tasks} where ${tasks.projectId} = ${projects.id})`.mapWith(
+                Number,
+              ),
+            tasksDone:
+              sql<number>`(select count(*) from ${tasks} where ${tasks.projectId} = ${projects.id} and ${tasks.status} = 'done')`.mapWith(
+                Number,
+              ),
           })
           .from(projects)
           .leftJoin(contacts, eq(contacts.id, projects.clientId))
