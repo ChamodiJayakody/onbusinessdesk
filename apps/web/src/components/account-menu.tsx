@@ -53,11 +53,13 @@ export function AccountMenu({
   current,
   businesses,
   canOpenSettings,
+  compact = false,
 }: {
   email: string;
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
+  compact?: boolean; // collapsed sidebar: just the business tile
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -170,21 +172,23 @@ export function AccountMenu({
         aria-expanded={open}
         aria-label="Account and business menu"
         onClick={() => setOpen((v) => !v)}
+        title={compact ? `${current.name} (${roleLabel(current.roleKey)})` : undefined}
         className={cn(
-          "flex min-h-[54px] w-full items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-left text-white transition-colors",
+          "flex items-center rounded-2xl border text-left text-white transition-colors",
+          compact ? "size-[54px] justify-center" : "min-h-[54px] w-full gap-2.5 px-2.5 py-2",
           open
             ? "border-[#6d7bff] bg-primary/15 ring-[3px] ring-primary/25"
             : "border-frame-line bg-white/[0.04] hover:bg-white/[0.08]",
         )}
       >
         <Tile name={current.name} className="size-[34px] rounded-[11px]" />
-        <span className="grid min-w-0 flex-1">
+        <span className={cn("grid min-w-0 flex-1", compact && "sr-only")}>
           <span className="truncate text-[13px] font-bold">{current.name}</span>
           <span className="truncate text-xs text-frame-foreground">
             {roleLabel(current.roleKey)}
           </span>
         </span>
-        <ChevronsUpDown className="size-4 text-frame-foreground" aria-hidden />
+        {!compact && <ChevronsUpDown className="size-4 text-frame-foreground" aria-hidden />}
       </button>
     </div>
   );

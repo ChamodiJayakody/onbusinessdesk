@@ -3,9 +3,11 @@ import { cn } from "@/lib/utils";
 /** The "ob" tile and the wordmark. `tone` is the background it sits on. */
 export function Logo({
   tone = "dark",
+  compact = false,
   className,
 }: {
   tone?: "dark" | "light";
+  compact?: boolean; // just the tile (collapsed sidebar)
   className?: string;
 }) {
   return (
@@ -16,6 +18,7 @@ export function Logo({
       <span
         className={cn(
           "text-[17px] font-bold tracking-tight",
+          compact && "sr-only",
           tone === "dark" ? "text-white" : "text-foreground",
         )}
       >

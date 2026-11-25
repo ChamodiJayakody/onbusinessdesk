@@ -117,4 +117,35 @@ describe.skipIf(!url)("home summary", () => {
     expect(await code(getHomeSummary(db, other.owner, t.orgId, TODAY))).toBe("FORBIDDEN");
     expect(await code(getHomeSummary(db, t.owner, t.orgId, "20-11-2026"))).toBe("VALIDATION");
   });
+
+  it("counts what I finished today, and how far each project has got", async () => {
+    const t = await makeTeam(db);
+    // completion times are real, so "today" here is the real date in the business's timezone
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
+    const p = await createProject(db, t.owner, t.orgId, {
+      name: "Shop",
+      dueDate: addDays(today, 5),
+    });
+    const task = (title: string, days: number) =>
+      createTask(db, t.owner, t.orgId, p.id, {
+        title,
+        dueDate: addDays(today, days),
+        assigneeId: t.owner.userId,
+      });
+    const late = await task("Late", -1);
+    await task("Due today", 0);
+    await task("Next week", 7);
+    await setTaskStatus(db, t.owner, t.orgId, late.id, "done");
+
+    const s = await getHomeSummary(db, t.owner, t.orgId, today);
+    // done today: 1; still due now: "Due today" (the late one is done)
+    expect(s.myTasks).toMatchObject({ open: 2, overdue: 0, dueNow: 1, doneToday: 1 });
+    expect(s.projects?.dueSoon.map((x) => [x.name, x.tasksDone, x.tasksTotal])).toEqual([
+      ["Shop", 1, 3],
+    ]);
+    // a completion on another day doesn't count for today
+    expect((await getHomeSummary(db, t.owner, t.orgId, addDays(today, 1))).myTasks?.doneToday).toBe(
+      0,
+    );
+  });
 });
