@@ -292,7 +292,14 @@ export async function createEntry(
 }
 
 /** Loads a record the person may see, or "not found". Deleted records count as not found. */
-async function loadEntry(tx: Tx, actor: Actor, orgId: string, kind: EntryKind, entryId: string) {
+/** Loads a record the person may see, or "not found". Also used by files.ts. */
+export async function loadEntry(
+  tx: Tx,
+  actor: Actor,
+  orgId: string,
+  kind: EntryKind,
+  entryId: string,
+) {
   const readScope = await authorize(tx, actor, orgId, perm(kind, "read"));
   const [entry] = isUuid(entryId)
     ? await tx

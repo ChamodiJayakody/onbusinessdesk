@@ -431,3 +431,31 @@ export const invoicePayments = pgTable(
     ),
   ],
 );
+
+/**
+ * Uploaded files (Blueprint: Files). The bytes live in object storage under `storage_key`;
+ * this row is the record of who may see them. A file belongs to one thing (its "owner"):
+ * a project, or an income/expense record. Files are added or removed, never edited.
+ */
+export const files = pgTable(
+  "files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    ownerType: text("owner_type").notNull(), // project | finance_entry
+    ownerId: uuid("owner_id").notNull(),
+    name: text("name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    uploadedBy: uuid("uploaded_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("files_owner_idx").on(t.orgId, t.ownerType, t.ownerId),
+    check("files_owner_type_chk", sql`${t.ownerType} in ('project','finance_entry')`),
+    check("files_size_chk", sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 10485760`),
+  ],
+);

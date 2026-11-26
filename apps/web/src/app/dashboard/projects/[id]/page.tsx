@@ -23,6 +23,7 @@ import { ProjectFields } from "../project-fields";
 import { TaskList } from "../task-list";
 import { PageHeader } from "@/components/page-header";
 import { BackLink } from "@/components/page-header";
+import { Attachments } from "@/components/files/attachments";
 
 export default async function ProjectPage({
   params,
@@ -162,6 +163,14 @@ export default async function ProjectPage({
           )}
         </CardContent>
       </Card>
+      <Attachments
+        actor={actor}
+        orgId={org.id}
+        ownerType="project"
+        ownerId={project.id}
+        back={`/dashboard/projects/${project.id}`}
+        title="Project files"
+      />
     </div>
   );
 }

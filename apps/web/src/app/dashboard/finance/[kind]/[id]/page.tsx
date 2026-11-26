@@ -12,6 +12,7 @@ import { EntryFields } from "../../entry-fields";
 import { kindFromSegment } from "../../kinds";
 import { entryOptions } from "../../options";
 import { BackLink } from "@/components/page-header";
+import { Attachments } from "@/components/files/attachments";
 
 export default async function EditEntryPage({
   params,
@@ -72,6 +73,14 @@ export default async function EditEntryPage({
           )}
         </CardContent>
       </Card>
+      <Attachments
+        actor={actor}
+        orgId={org.id}
+        ownerType="finance_entry"
+        ownerId={entry.id}
+        back={`/dashboard/finance/${k.segment}/${entry.id}`}
+        title="Receipts and files"
+      />
     </div>
   );
 }
