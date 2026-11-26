@@ -13,3 +13,6 @@ export * from "./invoices";
 export * from "./payments";
 export * from "./finance-dashboard";
 export * from "./invoice-pdf";
+export * from "./profile";
+export * from "./file-store";
+export * from "./files";

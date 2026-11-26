@@ -6,6 +6,7 @@ import {
   auditEvents,
   contacts,
   financeCategories,
+  files,
   financeEntries,
   invoiceCounters,
   invoiceLines,
@@ -115,6 +116,16 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         }
       }
       await tx.insert(invoiceCounters).values({ orgId: t.orgId, lastNumber: 1 });
+      await tx.insert(files).values({
+        orgId: t.orgId,
+        ownerType: "project",
+        ownerId: t.orgId, // any id: the row is only here to test isolation
+        name: `${name}.pdf`,
+        contentType: "application/pdf",
+        sizeBytes: 10,
+        storageKey: `org/${t.orgId}/${name}`,
+        uploadedBy: t.userId,
+      });
     });
   }
 
@@ -152,6 +163,7 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         a.orgId,
       ]);
       expect((await tx.select().from(invoiceCounters)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(files)).map((r) => r.orgId)).toEqual([a.orgId]);
     });
   });
 
@@ -258,6 +270,12 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
     ).rejects.toThrow();
     expect(await withTenant(db, a, (tx) => tx.select().from(invoicePayments))).toEqual([]);
     expect(p!.id).toBeTruthy();
+  });
+
+  it("never lets the app change a file record (only add or remove)", async () => {
+    await expect(
+      withTenant(db, a, (tx) => tx.execute(sql`update files set name = 'renamed.pdf'`)),
+    ).rejects.toThrow();
   });
 
   it("keeps the audit log append-only", async () => {

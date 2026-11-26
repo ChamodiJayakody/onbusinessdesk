@@ -27,6 +27,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/lib/roles";
 import type { NavIcon, NavSection } from "@/lib/navigation";
+import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import { AccountMenu, type Business } from "./account-menu";
 import { Logo } from "./logo";
@@ -140,6 +141,7 @@ function activeHref(pathname: string, sections: NavSection[]) {
 export function AppShell({
   sections,
   email,
+  myName,
   current,
   businesses,
   canOpenSettings,
@@ -148,6 +150,7 @@ export function AppShell({
 }: {
   sections: NavSection[];
   email: string;
+  myName: string | null;
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
@@ -354,6 +357,7 @@ export function AppShell({
       <div className={cn("pt-3", compact ? "flex justify-center" : "w-full")}>
         <AccountMenu
           email={email}
+          myName={myName}
           current={current}
           businesses={businesses}
           canOpenSettings={canOpenSettings}
@@ -470,12 +474,15 @@ export function AppShell({
               {roleLabel(current.roleKey)}
             </span>
           </p>
-          <span
-            title={email}
-            className="ml-auto hidden size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-white md:flex"
+          <Link
+            href="/dashboard/profile"
+            aria-label="Your profile"
+            title="Your profile"
+            aria-current={pathname === "/dashboard/profile" ? "page" : undefined}
+            className="ml-auto flex size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-white ring-white/30 transition hover:ring-4 aria-[current=page]:ring-4"
           >
-            {email.slice(0, 2).toUpperCase()}
-          </span>
+            {initials(myName ?? email)}
+          </Link>
         </header>
         <main className="min-w-0 flex-1 bg-background p-5 text-foreground md:rounded-tl-[30px] md:p-8 print:rounded-none print:bg-white print:p-0">
           {children}
