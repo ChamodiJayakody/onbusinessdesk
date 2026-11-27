@@ -39,15 +39,8 @@ function Stat({
   danger?: boolean;
 }) {
   return (
-    <div
-      className="flex items-center gap-3 rounded-lg border bg-card p-4"
-    >
-      <span
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-md",
-          tile,
-        )}
-      >
+    <div className="flex items-center gap-3 rounded-lg border bg-card p-4">
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-md", tile)}>
         <Icon className="size-[18px]" aria-hidden />
       </span>
       <span className="min-w-0">

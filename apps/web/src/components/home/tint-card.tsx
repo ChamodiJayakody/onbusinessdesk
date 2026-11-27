@@ -30,12 +30,7 @@ export function TintCard({
 }) {
   const t = TINTS[tint];
   return (
-    <section
-      className={cn(
-        "rounded-lg border bg-card p-4",
-        className,
-      )}
-    >
+    <section className={cn("rounded-lg border bg-card p-4", className)}>
       <div className="mb-2.5 flex items-center gap-2">
         <span className={cn("flex size-7 items-center justify-center rounded-md", t.tile)}>
           <Icon className="size-4" aria-hidden />
