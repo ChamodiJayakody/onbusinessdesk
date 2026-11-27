@@ -24,7 +24,7 @@ export default async function MyWorkPage({
   const canUpdate = Boolean(access.permissions["project.task.update"]);
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <PageHeader title={"My work"} />
       <FormError message={error} />
       <Card>

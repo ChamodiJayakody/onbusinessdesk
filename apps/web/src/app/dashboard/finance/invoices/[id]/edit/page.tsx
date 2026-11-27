@@ -20,7 +20,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
   const options = await invoiceOptions(actor, org.id, access);
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
+    <div className="mx-auto grid w-full max-w-4xl gap-4">
       <BackLink href={`/dashboard/finance/invoices/${id}`}>Back to the draft</BackLink>
       <Card>
         <CardHeader>

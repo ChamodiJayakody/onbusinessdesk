@@ -56,7 +56,7 @@ export default async function ProjectPage({
     : [];
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <BackLink href="/dashboard/projects">Projects</BackLink>
       <PageHeader eyebrow="Project" title={project.name} />
       <FormError message={error} />

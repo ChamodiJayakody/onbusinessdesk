@@ -27,7 +27,7 @@ export default async function CategoriesPage({
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <PageHeader eyebrow="Finance & Accounting" title={"Categories"} />
       <FormError message={error} />
       {groups.map((g, i) => (

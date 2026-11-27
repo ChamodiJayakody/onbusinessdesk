@@ -25,7 +25,7 @@ export default async function NewInvoicePage() {
   ]);
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
+    <div className="mx-auto grid w-full max-w-4xl gap-4">
       <BackLink href="/dashboard/finance/invoices">Invoices</BackLink>
       <Card>
         <CardHeader>

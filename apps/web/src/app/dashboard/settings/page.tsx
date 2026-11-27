@@ -23,7 +23,7 @@ export default async function SettingsPage({
   const storagePct = storage ? Math.min(100, (storage.usedBytes / storage.limitBytes) * 100) : 0;
 
   return (
-    <div className="mx-auto grid w-full max-w-xl gap-6">
+    <div className="mx-auto grid w-full max-w-xl gap-4">
       <PageHeader eyebrow="IT & Administration" title={"Settings"} />
       <Card>
         <CardHeader>

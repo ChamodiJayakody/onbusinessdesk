@@ -11,13 +11,13 @@ export function Logo({
   className?: string;
 }) {
   return (
-    <span className={cn("flex items-center gap-2.5", className)}>
-      <span className="bg-brand-gradient flex size-9 items-center justify-center rounded-[11px] text-[15px] font-extrabold text-white shadow-[0_6px_18px_rgb(76_99_255/0.45)]">
+    <span className={cn("flex items-center gap-2", className)}>
+      <span className="bg-brand-gradient flex size-8 items-center justify-center rounded-md text-sm font-extrabold text-white">
         ob
       </span>
       <span
         className={cn(
-          "text-[17px] font-bold tracking-tight",
+          "text-base font-bold tracking-tight",
           compact && "sr-only",
           tone === "dark" ? "text-white" : "text-foreground",
         )}

@@ -50,7 +50,7 @@ export function AuthFrame({
             </div>
           </section>
         )}
-        <main className="w-full max-w-[440px] rounded-[28px] bg-card p-7 shadow-[0_30px_70px_rgb(18_23_51/0.12)] sm:p-8">
+        <main className="w-full max-w-[440px] rounded-xl bg-card p-7 shadow-[0_30px_70px_rgb(18_23_51/0.12)] sm:p-8">
           {children}
         </main>
       </div>

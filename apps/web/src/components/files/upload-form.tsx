@@ -37,7 +37,7 @@ export function UploadForm({
       <input type="hidden" name="ownerId" value={ownerId} />
       <input type="hidden" name="back" value={back} />
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#aeb8f7] bg-secondary/50 px-3.5 text-sm font-semibold text-primary hover:bg-secondary">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#aeb8f7] bg-secondary/50 px-3.5 text-sm font-semibold text-primary hover:bg-secondary">
           <Paperclip className="size-4" aria-hidden />
           <span className="max-w-60 truncate">{chosen ?? "Choose a file"}</span>
           <input

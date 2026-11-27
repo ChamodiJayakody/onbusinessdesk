@@ -47,7 +47,7 @@ export default async function MembersPage({
     m.userId !== actor.userId && (access.roleKey === "owner" || m.roleKey !== "owner");
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <PageHeader eyebrow="IT & Administration" title={"Team"} />
       {error && (
         <p className="rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>

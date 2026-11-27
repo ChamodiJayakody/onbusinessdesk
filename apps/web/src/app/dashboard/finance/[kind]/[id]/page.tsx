@@ -33,7 +33,7 @@ export default async function EditEntryPage({
   const options = await entryOptions(actor, org.id, access, k.kind, entry.categoryId);
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <BackLink href={`/dashboard/finance/${k.segment}`}>{k.title}</BackLink>
       <FormError message={error} />
       <Card>

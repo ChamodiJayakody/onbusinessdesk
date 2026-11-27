@@ -26,7 +26,7 @@ export default async function EditContactPage({
   });
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <BackLink href="/dashboard/clients">Clients &amp; suppliers</BackLink>
       <FormError message={error} />
       <Card>

@@ -28,7 +28,7 @@ export function BusinessTile({ name, className }: { name: string; className?: st
     <span
       aria-hidden
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-xl text-[13px] font-bold text-white",
+        "flex size-9 shrink-0 items-center justify-center rounded-md text-[13px] font-bold text-white",
         tileFor(name),
         className,
       )}
@@ -79,7 +79,7 @@ export function AccountMenu({
     };
   }, [open]);
 
-  const item = "flex min-h-11 w-full items-center gap-3 rounded-[14px] px-2.5 text-left text-sm";
+  const item = "flex min-h-10 w-full items-center gap-3 rounded-md px-2.5 text-left text-sm";
 
   return (
     <div ref={ref} className="relative">
@@ -87,13 +87,13 @@ export function AccountMenu({
         <div
           role="menu"
           aria-label="Your businesses"
-          className="absolute bottom-full left-0 z-20 mb-2 grid w-[300px] gap-0.5 rounded-[22px] bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)]"
+          className="absolute bottom-full left-0 z-20 mb-2 grid w-[300px] gap-0.5 rounded-lg bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)]"
         >
           <Link
             href="/dashboard/profile"
             role="menuitem"
             onClick={() => setOpen(false)}
-            className="mb-1 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#eef1ff] to-[#f4eeff] p-2.5 hover:brightness-[0.98]"
+            className="mb-1 flex items-center gap-3 rounded-lg bg-gradient-to-r from-[#eef1ff] to-[#f4eeff] p-2.5 hover:brightness-[0.98]"
           >
             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
               {initials(myName ?? email)}
@@ -141,7 +141,7 @@ export function AccountMenu({
             onClick={() => setOpen(false)}
             className={cn(item, "font-bold text-primary hover:bg-muted")}
           >
-            <span className="flex size-9 items-center justify-center rounded-xl border-[1.5px] border-dashed border-[#aeb8f7]">
+            <span className="flex size-9 items-center justify-center rounded-md border-[1.5px] border-dashed border-[#aeb8f7]">
               <Plus className="size-4" strokeWidth={2.4} />
             </span>
             Add a business
@@ -181,14 +181,14 @@ export function AccountMenu({
         }}
         {...(open ? {} : tipProps)}
         className={cn(
-          "flex items-center rounded-2xl border text-left text-white transition-colors",
+          "flex items-center rounded-lg border text-left text-white transition-colors",
           compact ? "size-[54px] justify-center" : "min-h-[54px] w-full gap-2.5 px-2.5 py-2",
           open
             ? "border-[#6d7bff] bg-primary/15 ring-[3px] ring-primary/25"
             : "border-frame-line bg-white/[0.04] hover:bg-white/[0.08]",
         )}
       >
-        <BusinessTile name={current.name} className="size-[34px] rounded-[11px]" />
+        <BusinessTile name={current.name} className="size-[34px] rounded-md" />
         <span className={cn("grid min-w-0 flex-1", compact && "sr-only")}>
           <span className="truncate text-[13px] font-bold">{current.name}</span>
           <span className="truncate text-xs text-frame-foreground">
