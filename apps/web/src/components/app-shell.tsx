@@ -19,6 +19,7 @@ import {
   Tags,
   Users,
   UsersRound,
+  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -48,6 +49,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   categories: Tags,
   team: UsersRound,
   settings: Settings,
+  billing: Wallet,
   "dept-projects": Briefcase,
   "dept-finance": Landmark,
   "dept-admin": ServerCog,
