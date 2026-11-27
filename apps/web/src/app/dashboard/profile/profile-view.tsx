@@ -35,11 +35,11 @@ export function ProfileView({
   saved?: boolean;
 }) {
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <PageHeader eyebrow="Your account" title="Profile" />
 
       {/* identity banner */}
-      <section className="bg-brand-gradient flex flex-wrap items-center gap-5 rounded-3xl px-6 py-6 text-white shadow-[0_14px_34px_rgb(76_80_240/0.32)]">
+      <section className="bg-brand-gradient flex flex-wrap items-center gap-4 rounded-lg px-4 py-4 text-white">
         <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-white/20 text-2xl font-extrabold ring-4 ring-white/25">
           {initials(me.fullName ?? me.email)}
         </span>
@@ -62,7 +62,7 @@ export function ProfileView({
           {saved && (
             <p
               role="status"
-              className="rounded-xl bg-[#e2f5ea] px-3 py-2 text-sm font-semibold text-[#13703f]"
+              className="rounded-md bg-[#e2f5ea] px-3 py-2 text-sm font-semibold text-[#13703f]"
             >
               Saved.
             </p>
@@ -83,7 +83,7 @@ export function ProfileView({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="email">Email</Label>
-            <div className="flex h-10 items-center gap-2 rounded-xl border border-input bg-muted px-3 text-sm text-muted-foreground">
+            <div className="flex h-10 items-center gap-2 rounded-md border border-input bg-muted px-3 text-sm text-muted-foreground">
               <Mail className="size-4" aria-hidden />
               <span id="email">{me.email}</span>
             </div>
@@ -104,7 +104,7 @@ export function ProfileView({
             return (
               <li
                 key={b.id}
-                className="flex flex-wrap items-center gap-3 rounded-2xl border bg-[#f7f8fc] p-3"
+                className="flex flex-wrap items-center gap-3 rounded-lg border bg-[#f7f8fc] p-3"
               >
                 <BusinessTile name={b.name} />
                 <span className="grid min-w-0 flex-1">

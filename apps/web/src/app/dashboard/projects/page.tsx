@@ -29,7 +29,7 @@ export default async function ProjectsPage({
       : [];
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <PageHeader eyebrow="Projects & Delivery" title={"Projects"} />
       <FormError message={error} />
 

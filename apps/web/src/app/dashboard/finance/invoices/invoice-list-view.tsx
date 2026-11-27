@@ -29,31 +29,19 @@ function Stat({
   label,
   value,
   icon: Icon,
-  wash,
   tile,
   danger,
 }: {
   label: string;
   value: string;
   icon: LucideIcon;
-  wash: string;
   tile: string;
   danger?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "flex items-center gap-3.5 rounded-[22px] border bg-gradient-to-b to-card to-[80px] p-[18px]",
-        wash,
-      )}
-    >
-      <span
-        className={cn(
-          "flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-card shadow-[0_2px_8px_rgb(18_23_51/0.06)]",
-          tile,
-        )}
-      >
-        <Icon className="size-5" aria-hidden />
+    <div className="flex items-center gap-3 rounded-lg border bg-card p-4">
+      <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-md", tile)}>
+        <Icon className="size-[18px]" aria-hidden />
       </span>
       <span className="min-w-0">
         <span
@@ -94,7 +82,7 @@ export function InvoiceListView({
   const payments = receivedThisMonth === null ? null : { total: receivedThisMonth };
 
   return (
-    <div className="mx-auto grid max-w-[1180px] gap-5">
+    <div className="mx-auto grid max-w-[1180px] gap-4">
       <PageHeader
         eyebrow="Finance & Accounting"
         title="Invoices"
@@ -113,20 +101,18 @@ export function InvoiceListView({
 
       <section
         aria-label="What clients owe"
-        className={cn("grid gap-5 sm:grid-cols-2", payments && "lg:grid-cols-3")}
+        className={cn("grid gap-4 sm:grid-cols-2", payments && "lg:grid-cols-3")}
       >
         <Stat
           label="Clients owe you"
           value={money(list.outstanding)}
           icon={Wallet}
-          wash="from-[#eaf0ff]"
           tile="text-[#3d5afe]"
         />
         <Stat
           label="Overdue"
           value={money(list.overdue)}
           icon={CircleAlert}
-          wash={list.overdue !== "0.00" ? "from-[#ffe9ea]" : "from-muted"}
           tile={list.overdue !== "0.00" ? "text-destructive" : "text-muted-foreground"}
           danger={list.overdue !== "0.00"}
         />
@@ -135,13 +121,12 @@ export function InvoiceListView({
             label="Received this month"
             value={money(payments.total)}
             icon={ArrowDownLeft}
-            wash="from-[#e6f7ee]"
             tile="text-[#13703f]"
           />
         )}
       </section>
 
-      <section className="overflow-hidden rounded-[22px] border bg-card">
+      <section className="overflow-hidden rounded-lg border bg-card">
         <nav aria-label="Filter invoices" className="flex flex-wrap gap-1.5 p-4">
           {INVOICE_VIEWS.map((v) => {
             const isCurrent = v === view;

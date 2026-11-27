@@ -69,7 +69,7 @@ function ActiveTab() {
     >
       <path
         fill="currentColor"
-        d="M72 0C72 16 64 24 48 24H22Q6 24 6 40V56Q6 72 22 72H48C64 72 72 80 72 96Z"
+        d="M72 0C72 16 64 24 48 24H14Q6 24 6 32V64Q6 72 14 72H48C64 72 72 80 72 96Z"
       />
     </svg>
   );
@@ -103,7 +103,7 @@ function DepartmentButton({
       onClick={(e) => onToggle(e.currentTarget)}
       {...tipProps}
       className={cn(
-        "relative isolate flex size-12 shrink-0 items-center justify-center rounded-2xl transition-colors",
+        "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
         !active && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
         open && !active && "bg-white/10 text-white",
       )}
@@ -112,12 +112,12 @@ function DepartmentButton({
       <span
         className={cn(
           "relative flex items-center justify-center",
-          active && "size-12 rounded-2xl bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+          active && "size-12 rounded-lg bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
         )}
       >
         <span
           className={cn(
-            "flex size-8 items-center justify-center rounded-[10px]",
+            "flex size-8 items-center justify-center rounded-md",
             active && "bg-secondary text-primary",
           )}
         >
@@ -229,7 +229,7 @@ export function AppShell({
           setFlyout(null);
         }
       }}
-      className={cn("flex h-full flex-col pt-5 pb-4", compact ? "px-0" : "px-3.5")}
+      className={cn("flex h-full flex-col pt-4 pb-3", compact ? "px-0" : "px-3.5")}
     >
       <div
         className={cn(
@@ -246,7 +246,7 @@ export function AppShell({
           {...tipProps(compact ? "Expand sidebar" : "Collapse sidebar", compact)}
           aria-expanded={!compact}
           onClick={toggleCollapsed}
-          className="hidden size-10 items-center justify-center rounded-xl border border-frame-line text-frame-foreground hover:bg-white/5 hover:text-white md:flex"
+          className="hidden size-8 items-center justify-center rounded-md text-frame-foreground hover:bg-white/10 hover:text-white md:flex"
         >
           {compact ? (
             <PanelLeftOpen className="size-[18px]" />
@@ -258,7 +258,7 @@ export function AppShell({
           type="button"
           aria-label="Close menu"
           onClick={() => setMenuOpen(false)}
-          className="flex size-10 items-center justify-center rounded-xl border border-frame-line text-frame-foreground md:hidden"
+          className="flex size-10 items-center justify-center rounded-md border border-frame-line text-frame-foreground md:hidden"
         >
           <X className="size-5" />
         </button>
@@ -304,7 +304,7 @@ export function AppShell({
                       aria-label={link.label}
                       {...tipProps(link.label, true)}
                       className={cn(
-                        "relative isolate flex size-12 shrink-0 items-center justify-center rounded-2xl transition-colors",
+                        "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
                         !isActive && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
                       )}
                     >
@@ -313,12 +313,12 @@ export function AppShell({
                         className={cn(
                           "relative flex items-center justify-center",
                           isActive &&
-                            "size-12 rounded-2xl bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+                            "size-12 rounded-lg bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
                         )}
                       >
                         <span
                           className={cn(
-                            "flex size-8 items-center justify-center rounded-[10px]",
+                            "flex size-8 items-center justify-center rounded-md",
                             isActive && "bg-secondary text-primary",
                           )}
                         >
@@ -334,15 +334,15 @@ export function AppShell({
                     href={link.href}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "flex min-h-10 shrink-0 items-center gap-3 rounded-[14px] px-2.5 text-sm transition-colors",
+                      "flex min-h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
                       isActive
-                        ? "bg-white font-bold text-foreground shadow-[0_6px_18px_rgb(0_0_0/0.25)]"
+                        ? "bg-white font-semibold text-foreground"
                         : "font-medium text-frame-foreground hover:bg-white/5 hover:text-white",
                     )}
                   >
                     <span
                       className={cn(
-                        "flex size-[30px] items-center justify-center rounded-[10px]",
+                        "flex size-[30px] items-center justify-center rounded-md",
                         isActive ? "bg-secondary text-primary" : "bg-white/[0.06]",
                       )}
                     >
@@ -376,7 +376,7 @@ export function AppShell({
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 md:block print:hidden",
-          collapsed ? "w-[84px]" : "w-[264px]",
+          collapsed ? "w-[84px]" : "w-[240px]",
         )}
       >
         {sidebar(collapsed)}
@@ -386,7 +386,7 @@ export function AppShell({
           ref={flyoutRef}
           role="menu"
           aria-label={flyout.title}
-          className="fixed z-40 hidden w-60 overflow-y-auto rounded-[22px] bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)] md:block"
+          className="fixed z-40 hidden w-60 overflow-y-auto rounded-lg bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)] md:block"
           style={{
             top: flyout.top,
             left: flyout.left,
@@ -411,13 +411,13 @@ export function AppShell({
                   role="menuitem"
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-[14px] px-2.5 text-sm",
+                    "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm",
                     isActive ? "bg-secondary font-bold text-primary" : "hover:bg-muted",
                   )}
                 >
                   <span
                     className={cn(
-                      "flex size-8 items-center justify-center rounded-[10px]",
+                      "flex size-8 items-center justify-center rounded-md",
                       isActive ? "bg-card" : "bg-muted text-muted-foreground",
                     )}
                   >
@@ -437,7 +437,7 @@ export function AppShell({
         >
           {/* the little arrow pointing at the icon */}
           <span aria-hidden className="-mr-1 size-2.5 rotate-45 rounded-[2px] bg-white" />
-          <span className="rounded-xl bg-white px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-foreground shadow-[0_8px_24px_rgb(0_0_0/0.3)]">
+          <span className="rounded-md bg-white px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-foreground shadow-[0_8px_24px_rgb(0_0_0/0.3)]">
             {tip.label}
           </span>
         </div>
@@ -458,12 +458,12 @@ export function AppShell({
       )}
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 px-4 py-3.5 md:px-2 md:pr-7 print:hidden">
+        <header className="flex items-center gap-3 px-4 py-2.5 md:px-2 md:pr-6 print:hidden">
           <button
             type="button"
             aria-label="Open menu"
             onClick={() => setMenuOpen(true)}
-            className="flex size-11 items-center justify-center rounded-xl border border-frame-line text-white md:hidden"
+            className="flex size-11 items-center justify-center rounded-md border border-frame-line text-white md:hidden"
           >
             <Menu className="size-5" />
           </button>
@@ -486,7 +486,7 @@ export function AppShell({
             {initials(myName ?? email)}
           </Link>
         </header>
-        <main className="min-w-0 flex-1 bg-background p-5 text-foreground md:rounded-tl-[30px] md:p-8 print:rounded-none print:bg-white print:p-0">
+        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:rounded-tl-xl md:p-6 print:rounded-none print:bg-white print:p-0">
           {children}
         </main>
       </div>

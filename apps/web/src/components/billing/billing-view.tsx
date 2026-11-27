@@ -19,14 +19,14 @@ const price = (amount: string) => formatMoney(amount, PLAN_CURRENCY).replace(/\.
 export function BillingView({ billing }: { billing: BillingOverview }) {
   const current = billing.plan;
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6">
+    <div className="mx-auto grid w-full max-w-5xl gap-4">
       <PageHeader
         eyebrow="IT & Administration"
         title="Billing"
         description="Your plan, what it includes, and how much of it this business is using."
       />
 
-      <section className="grid gap-4 rounded-[22px] border bg-card p-5 sm:grid-cols-[1fr_2fr]">
+      <section className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-[1fr_2fr]">
         <div>
           <p className="text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">
             Current plan
@@ -60,7 +60,7 @@ export function BillingView({ billing }: { billing: BillingOverview }) {
         ))}
       </section>
 
-      <section className="grid gap-3 rounded-[22px] border bg-card p-5">
+      <section className="grid gap-3 rounded-lg border bg-card p-4">
         <h2 className="font-bold">Add-ons</h2>
         <ul className="grid gap-2 text-sm sm:grid-cols-2">
           <li>
@@ -74,7 +74,7 @@ export function BillingView({ billing }: { billing: BillingOverview }) {
         </ul>
       </section>
 
-      <p className="rounded-xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+      <p className="rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
         Online payment isn&apos;t available yet. To change your plan or add seats, contact the
         onbusinessdesk team. Prices are proposed and may change before launch.
       </p>
@@ -92,7 +92,7 @@ function PlanCard({ plan, current }: { plan: Plan; current: boolean }) {
   return (
     <article
       className={cn(
-        "flex flex-col gap-4 rounded-[22px] border bg-card p-5",
+        "flex flex-col gap-4 rounded-lg border bg-card p-4",
         current && "border-2 border-[#3d5afe] shadow-[0_8px_24px_rgb(61_90_254/0.15)]",
       )}
     >
@@ -119,7 +119,7 @@ function PlanCard({ plan, current }: { plan: Plan; current: boolean }) {
       </ul>
       <div className="mt-auto pt-2">
         {current ? (
-          <p className="rounded-xl border px-3 py-2 text-center text-sm font-semibold text-muted-foreground">
+          <p className="rounded-md border px-3 py-2 text-center text-sm font-semibold text-muted-foreground">
             You&apos;re on this plan
           </p>
         ) : (
@@ -127,7 +127,7 @@ function PlanCard({ plan, current }: { plan: Plan; current: boolean }) {
             type="button"
             disabled
             title="Online payment is coming soon"
-            className="w-full cursor-not-allowed rounded-xl bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground"
+            className="w-full cursor-not-allowed rounded-md bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground"
           >
             <Sparkles className="mr-1.5 inline size-4" aria-hidden />
             Upgrade — coming soon

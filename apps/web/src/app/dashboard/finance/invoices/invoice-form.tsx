@@ -91,7 +91,7 @@ export function InvoiceForm({
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
 
   return (
-    <form action={action} className="grid gap-6">
+    <form action={action} className="grid gap-4">
       {invoice && <input type="hidden" name="id" value={invoice.id} />}
       <FormError message={state.error} />
 

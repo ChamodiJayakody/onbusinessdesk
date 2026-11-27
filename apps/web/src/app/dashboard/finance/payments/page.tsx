@@ -27,7 +27,7 @@ export default async function PaymentsPage({
   const received = list.payments.filter((p) => !p.reversed).length;
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6">
+    <div className="mx-auto grid w-full max-w-5xl gap-4">
       <PageHeader eyebrow="Finance & Accounting" title={"Payments received"} />
       <FormError message={error} />
       <p className="text-sm text-muted-foreground">

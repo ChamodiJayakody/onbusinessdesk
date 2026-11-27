@@ -103,7 +103,7 @@ function AttentionRow({
     <Link
       href={href}
       className={cn(
-        "flex min-h-11 items-center justify-between rounded-[14px] px-3.5 text-sm hover:brightness-[0.98]",
+        "flex min-h-9 items-center justify-between rounded-md px-3 text-sm hover:brightness-[0.98]",
         red ? "bg-[#fff0f0]" : "bg-[#fff8ee]",
       )}
     >
@@ -200,18 +200,18 @@ export function HomeView({
     : 0;
 
   return (
-    <div className="mx-auto grid max-w-[1180px] gap-5">
+    <div className="mx-auto grid max-w-[1180px] gap-4">
       {/* banner */}
-      <section className="bg-brand-gradient flex flex-wrap items-center gap-x-6 gap-y-4 rounded-3xl px-6 py-5 text-white shadow-[0_14px_34px_rgb(76_80_240/0.32)]">
+      <section className="bg-brand-gradient flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg px-4 py-3 text-white">
         {s.myTasks && <ProgressRing done={done} total={ringTotal} />}
         <div className="grid gap-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-2xl font-extrabold tracking-tight">
+            <h1 className="text-xl font-extrabold tracking-tight">
               {hello}
               {firstName ? `, ${firstName}` : ""}
             </h1>
             {s.myTasks && ringTotal > 0 && (
-              <span className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">
+              <span className="rounded-md bg-white/20 px-2 py-0.5 text-xs font-semibold">
                 {done} of {ringTotal} done · {ringTotal - done} left today
               </span>
             )}
@@ -224,7 +224,7 @@ export function HomeView({
               <Link
                 key={a.label}
                 href={a.href}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3 text-[13px] font-semibold hover:bg-white/25"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-white/30 bg-white/15 px-2.5 text-[13px] font-semibold hover:bg-white/25"
               >
                 <a.icon className="size-3.5" aria-hidden />
                 {a.label}
@@ -234,11 +234,11 @@ export function HomeView({
         )}
       </section>
 
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {s.myTasks && (
           <TintCard tint="blue" icon={ListChecks} title="My next tasks" href="/dashboard/my-work">
             {s.myTasks.upcoming.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
+              <p className="py-4 text-center text-sm text-muted-foreground">
                 Nothing due this week.
               </p>
             ) : (
@@ -253,7 +253,7 @@ export function HomeView({
 
         <TintCard tint="amber" icon={CircleAlert} title="Needs attention">
           {attention.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
+            <p className="py-4 text-center text-sm text-muted-foreground">
               All clear. Nothing needs you right now.
             </p>
           ) : (
@@ -324,7 +324,7 @@ export function HomeView({
             className="md:col-span-2"
           >
             {s.projects.dueSoon.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
+              <p className="py-4 text-center text-sm text-muted-foreground">
                 No project deadlines in the next two weeks.
               </p>
             ) : (
@@ -335,7 +335,7 @@ export function HomeView({
                     <Link
                       key={p.id}
                       href={`/dashboard/projects/${p.id}`}
-                      className="grid gap-2 rounded-2xl border bg-[#f7f8fc] p-3.5 hover:border-primary/40"
+                      className="grid gap-2 rounded-lg border bg-[#f7f8fc] p-3.5 hover:border-primary/40"
                     >
                       <span className="truncate text-sm font-bold">{p.name}</span>
                       <span
@@ -376,7 +376,7 @@ export function HomeView({
             href="/dashboard/finance/payments"
           >
             {recent.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
+              <p className="py-4 text-center text-sm text-muted-foreground">
                 No payments received this month yet.
               </p>
             ) : (
@@ -386,7 +386,7 @@ export function HomeView({
                     key={p.id}
                     className="flex items-center gap-2.5 border-b border-muted py-2.5 text-[13px] last:border-0"
                   >
-                    <span className="flex size-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#e3f6f4] text-[#0f6e65]">
+                    <span className="flex size-[30px] shrink-0 items-center justify-center rounded-md bg-[#e3f6f4] text-[#0f6e65]">
                       <ArrowDownLeft className="size-[15px]" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">

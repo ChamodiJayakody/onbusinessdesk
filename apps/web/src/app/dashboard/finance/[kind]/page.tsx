@@ -34,7 +34,7 @@ export default async function EntriesPage({
   const base = `/dashboard/finance/${k.segment}`;
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
+    <div className="mx-auto grid w-full max-w-4xl gap-4">
       <PageHeader eyebrow="Finance & Accounting" title={k.title} />
       <FormError message={error} />
 

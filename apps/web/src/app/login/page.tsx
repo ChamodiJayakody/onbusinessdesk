@@ -22,7 +22,7 @@ export default async function LoginPage({
     const s = q.toString();
     return s ? `/login?${s}` : "/login";
   };
-  const tab = "flex min-h-[42px] items-center justify-center rounded-xl text-sm transition-colors";
+  const tab = "flex min-h-[42px] items-center justify-center rounded-md text-sm transition-colors";
 
   return (
     <AuthFrame hero>
@@ -42,7 +42,7 @@ export default async function LoginPage({
 
         <nav
           aria-label="Sign in or create an account"
-          className="grid grid-cols-2 gap-1 rounded-2xl bg-muted p-1"
+          className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
         >
           <Link
             href={tabHref("signin")}
@@ -98,14 +98,14 @@ export default async function LoginPage({
             {signingUp && <p className="text-xs text-muted-foreground">At least 8 characters.</p>}
           </div>
           {error && (
-            <p role="alert" className="rounded-xl bg-[#fff0f0] px-3 py-2 text-sm text-destructive">
+            <p role="alert" className="rounded-md bg-[#fff0f0] px-3 py-2 text-sm text-destructive">
               {error}
             </p>
           )}
           {message && (
             <p
               role="status"
-              className="rounded-xl bg-secondary px-3 py-2 text-sm text-secondary-foreground"
+              className="rounded-md bg-secondary px-3 py-2 text-sm text-secondary-foreground"
             >
               {message}
             </p>

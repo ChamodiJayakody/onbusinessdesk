@@ -27,7 +27,7 @@ export default async function FinanceOverviewPage({
   const maxCategory = Math.max(...d.expensesByCategory.map((c) => Number(c.total)), 1);
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-6">
+    <div className="mx-auto grid w-full max-w-5xl gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PageHeader eyebrow="Finance & Accounting" title={"Finance overview"} />
         <div className="flex items-center gap-2 text-sm">
@@ -103,7 +103,7 @@ export default async function FinanceOverviewPage({
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Overdue invoices</CardTitle>

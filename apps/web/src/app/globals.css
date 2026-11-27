@@ -9,7 +9,7 @@
  * Components only use these tokens, so a colour changes here, once.
  */
 :root {
-  --radius: 0.875rem;
+  --radius: 0.5rem;
   --background: #f3f5fa; /* the content sheet */
   --foreground: #121733;
   --card: #ffffff;

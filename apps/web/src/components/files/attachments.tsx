@@ -67,9 +67,9 @@ export async function Attachments({
             return (
               <li
                 key={f.id}
-                className="flex items-center gap-3 rounded-xl border bg-card px-3 py-2"
+                className="flex items-center gap-3 rounded-md border bg-card px-3 py-2"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#e3f6f4] text-[#0f6e65]">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-[#e3f6f4] text-[#0f6e65]">
                   <Icon className="size-[18px]" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -112,7 +112,7 @@ export async function Attachments({
         (storageReady ? (
           <UploadForm ownerType={ownerType} ownerId={ownerId} back={back} />
         ) : (
-          <p className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground">
+          <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
             File uploads aren&apos;t set up yet (see STORAGE_* in apps/web/.env.example).
           </p>
         ))}

@@ -23,7 +23,7 @@ export default async function ClientsPage({
   const canEdit = Boolean(access.permissions["crm.contact.update"]);
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-6">
+    <div className="mx-auto grid w-full max-w-3xl gap-4">
       <PageHeader eyebrow="Projects & Delivery" title={"Clients & suppliers"} />
       <FormError message={error} />
 

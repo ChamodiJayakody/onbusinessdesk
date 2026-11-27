@@ -39,7 +39,7 @@ export default async function InvoicePage({
   const money = (amount: string) => formatMoney(amount, inv.currency);
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
+    <div className="mx-auto grid w-full max-w-4xl gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <BackLink href="/dashboard/finance/invoices">Invoices</BackLink>
         <div className="flex flex-wrap gap-2">
