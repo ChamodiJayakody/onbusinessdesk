@@ -16,3 +16,4 @@ export * from "./invoice-pdf";
 export * from "./profile";
 export * from "./file-store";
 export * from "./files";
+export * from "./billing";

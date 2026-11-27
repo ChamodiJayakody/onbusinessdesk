@@ -72,7 +72,7 @@ async function fileScope(tx: Tx, actor: Actor, orgId: string, permission: Permis
 const mayDelete = (scope: string | null, uploadedBy: string, actor: Actor) =>
   scope === "ALL" || scope === "LINKED" || (scope === "OWN" && uploadedBy === actor.userId);
 
-async function storageUsed(tx: Tx, orgId: string) {
+export async function storageUsed(tx: Tx, orgId: string) {
   const [row] = await tx
     .select({ used: sql<string>`coalesce(sum(${files.sizeBytes}), 0)::text` })
     .from(files)

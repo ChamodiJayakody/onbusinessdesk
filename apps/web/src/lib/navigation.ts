@@ -24,6 +24,7 @@ export type NavIcon =
   | "categories"
   | "team"
   | "settings"
+  | "billing"
   // department icons for the collapsed sidebar
   | "dept-projects"
   | "dept-finance"
@@ -116,6 +117,12 @@ const SECTIONS: NavSection[] = [
         label: "Settings",
         icon: "settings",
         permission: "org.settings.read",
+      },
+      {
+        href: "/dashboard/billing",
+        label: "Billing",
+        icon: "billing",
+        permission: "billing.plan.read",
       },
     ],
   },

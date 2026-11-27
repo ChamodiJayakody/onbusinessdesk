@@ -5,14 +5,12 @@
  *  - At most MAX_FILE_BYTES per file; each plan has a storage limit for the whole business.
  */
 
+import { planFor } from "./plans";
+
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
-/** Storage per business, by plan (Blueprint §7.1: Starter = 1 GB). */
-export const PLAN_STORAGE_BYTES: Record<string, number> = {
-  starter: 1024 * 1024 * 1024,
-};
-export const storageLimitFor = (planKey: string) =>
-  PLAN_STORAGE_BYTES[planKey] ?? PLAN_STORAGE_BYTES.starter!;
+/** Storage per business comes from its plan (Blueprint §7.1: Starter 1 GB, Growth 5 GB, Business 20 GB). */
+export const storageLimitFor = (planKey: string) => planFor(planKey).storageBytes;
 
 type Rule = { mime: string; label: string; magic?: (b: Uint8Array) => boolean };
 
