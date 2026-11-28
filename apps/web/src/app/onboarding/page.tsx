@@ -42,14 +42,12 @@ export default async function OnboardingPage({
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit">Create business</Button>
-            {hasBusiness && (
-              <Link
-                href="/dashboard"
-                className="text-center text-sm text-muted-foreground hover:underline"
-              >
-                Cancel and go back
-              </Link>
-            )}
+            <Link
+              href="/choose"
+              className="text-center text-sm text-muted-foreground hover:underline"
+            >
+              Back
+            </Link>
           </form>
         </div>
       </div>

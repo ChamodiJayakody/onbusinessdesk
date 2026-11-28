@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { inviteMemberAction, type InviteState } from "./actions";
+import { InviteCode } from "./invite-code";
 
 export function InviteForm({ roles }: { roles: { key: string; label: string }[] }) {
   const [state, action, pending] = useActionState<InviteState, FormData>(inviteMemberAction, {});
@@ -43,6 +44,15 @@ export function InviteForm({ roles }: { roles: { key: string; label: string }[] 
             days, shown only once):
           </p>
           <Input readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} />
+          {state.invitationId && (
+            <>
+              <p className="mt-1">
+                Then press <strong>Generate code</strong> and send the code in a{" "}
+                <strong>separate message</strong>. They need both to join.
+              </p>
+              <InviteCode invitationId={state.invitationId} hasCode={false} locked={false} />
+            </>
+          )}
         </div>
       )}
     </div>

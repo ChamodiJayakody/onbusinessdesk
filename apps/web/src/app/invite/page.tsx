@@ -1,11 +1,13 @@
 import { previewInvitation } from "@obd/application";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { AuthFrame } from "@/components/auth-frame";
 import { roleLabel } from "@/lib/roles";
 import { getDb } from "@/server/db";
 import { requireActor } from "@/server/session";
 import { signOut } from "../login/actions";
-import { acceptInvitationAction } from "./actions";
+import { acceptInvitationAction, openInvitationAction } from "./actions";
 
 const MESSAGES = {
   invalid: "This invitation link is not valid. Check you copied the whole link.",
@@ -22,6 +24,27 @@ export default async function InvitePage({
   const { token = "", error } = await searchParams;
   const preview = await previewInvitation(getDb(), actor, token);
 
+  // opened without a link (from "Join with an invitation"): ask for it
+  if (!token) {
+    return (
+      <AuthFrame>
+        <div className="grid gap-5">
+          <div>
+            <h1 className="text-[22px] font-extrabold tracking-tight">Join with an invitation</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Signed in as {actor.email}</p>
+          </div>
+          <form action={openInvitationAction} className="grid gap-4">
+            <div className="grid gap-1.5">
+              <Label htmlFor="link">Invitation link</Label>
+              <Input id="link" name="link" required placeholder="Paste the link you were sent" />
+            </div>
+            <Button type="submit">Continue</Button>
+          </form>
+        </div>
+      </AuthFrame>
+    );
+  }
+
   return (
     <AuthFrame>
       <div className="grid gap-6">
@@ -37,6 +60,22 @@ export default async function InvitePage({
                 You have been invited to join <strong>{preview.orgName}</strong> as{" "}
                 <strong>{roleLabel(preview.roleKey)}</strong>.
               </p>
+              {preview.needsCode && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="code">Access code</Label>
+                  <Input
+                    id="code"
+                    name="code"
+                    required
+                    autoComplete="off"
+                    placeholder="e.g. K7P4-QX9M"
+                    className="font-mono tracking-widest uppercase"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The person who invited you sends this separately from the link.
+                  </p>
+                </div>
+              )}
               {error && <p className="text-sm text-destructive">{error}</p>}
               <Button type="submit">Accept and join</Button>
             </form>

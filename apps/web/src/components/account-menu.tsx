@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, LogOut, Plus, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, LayoutGrid, LogOut, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/login/actions";
@@ -135,6 +135,15 @@ export function AccountMenu({
               </form>
             );
           })}
+          <Link
+            href="/choose"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className={cn(item, "hover:bg-muted")}
+          >
+            <LayoutGrid className="size-[17px] text-muted-foreground" />
+            All businesses
+          </Link>
           <Link
             href="/onboarding"
             role="menuitem"

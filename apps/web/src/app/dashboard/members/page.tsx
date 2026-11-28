@@ -17,6 +17,7 @@ import {
   setGrantAction,
   setStatusAction,
 } from "./actions";
+import { InviteCode } from "./invite-code";
 import { InviteForm } from "./invite-form";
 import { PageHeader } from "@/components/page-header";
 
@@ -178,17 +179,20 @@ export default async function MembersPage({
           <CardContent>
             <ul className="divide-y text-sm">
               {invites.pending.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-4 py-2">
-                  <span>
-                    {i.email}{" "}
-                    <span className="text-muted-foreground">· {roleLabel(i.roleKey)}</span>
-                  </span>
-                  <form action={revokeInvitationAction}>
-                    <input type="hidden" name="invitationId" value={i.id} />
-                    <Button variant="outline" size="sm">
-                      Cancel
-                    </Button>
-                  </form>
+                <li key={i.id} className="grid gap-2 py-2">
+                  <div className="flex items-center justify-between gap-4">
+                    <span>
+                      {i.email}{" "}
+                      <span className="text-muted-foreground">· {roleLabel(i.roleKey)}</span>
+                    </span>
+                    <form action={revokeInvitationAction}>
+                      <input type="hidden" name="invitationId" value={i.id} />
+                      <Button variant="outline" size="sm">
+                        Cancel
+                      </Button>
+                    </form>
+                  </div>
+                  <InviteCode invitationId={i.id} hasCode={i.hasCode} locked={i.codeLocked} />
                 </li>
               ))}
             </ul>
