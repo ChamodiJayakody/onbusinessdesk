@@ -122,6 +122,10 @@ export const invitations = pgTable(
     email: text("email").notNull(), // stored lower-case
     roleKey: text("role_key").notNull(),
     tokenHash: text("token_hash").notNull(),
+    // One-time access code the admin hands over separately from the link (sha256, never the code itself)
+    codeHash: text("code_hash"),
+    codeAttempts: integer("code_attempts").notNull().default(0), // wrong tries since the code was made
+    codeGeneratedAt: timestamp("code_generated_at", { withTimezone: true }),
     status: text("status").notNull().default("pending"), // pending | accepted | revoked
     invitedBy: uuid("invited_by").notNull(),
     acceptedBy: uuid("accepted_by"),

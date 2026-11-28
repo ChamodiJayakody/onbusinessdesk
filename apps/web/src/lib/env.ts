@@ -7,4 +7,9 @@ export function requireEnv(name: string): string {
 
 export const supabaseUrl = () => requireEnv("NEXT_PUBLIC_SUPABASE_URL");
 export const supabaseKey = () => requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-export const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+/**
+ * The public address of the app, used in invitation links and sign-up emails. Set NEXT_PUBLIC_SITE_URL
+ * for a real domain; on Render the app's own address (RENDER_EXTERNAL_URL) is used until then.
+ */
+export const siteUrl = () =>
+  process.env.NEXT_PUBLIC_SITE_URL ?? process.env.RENDER_EXTERNAL_URL ?? "http://localhost:3000";

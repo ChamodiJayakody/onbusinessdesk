@@ -36,11 +36,11 @@ export async function requireActiveOrg(): Promise<{
   const actor = await requireActor();
   const db = getDb();
   const orgs = await listMyOrganizations(db, actor);
-  if (orgs.length === 0) redirect("/onboarding");
+  if (orgs.length === 0) redirect("/choose");
 
   const wanted = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
   const org = (wanted && (await getOrganizationForMember(db, actor, wanted))) || orgs[0]!;
   const access = await getMyAccess(db, actor, org.id);
-  if (!access) redirect("/onboarding");
+  if (!access) redirect("/choose");
   return { actor, org, orgs, access };
 }

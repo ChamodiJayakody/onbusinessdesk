@@ -1,0 +1,185 @@
+import { getMyAccess, listMyOrganizations, getMyName } from "@obd/application";
+import { ArrowRight, Building2, KeyRound, Plus } from "lucide-react";
+import Link from "next/link";
+import { switchOrganization } from "@/app/dashboard/actions";
+import { signOut } from "@/app/login/actions";
+import { HomeView } from "@/components/home/home-view";
+import { SITE_BACKGROUND, SiteHeader } from "@/components/site/site-header";
+import { ScaledPreview } from "@/components/site/scaled-preview";
+import { Button } from "@/components/ui/button";
+import { initials } from "@/lib/initials";
+import { roleLabel } from "@/lib/roles";
+import { getDb } from "@/server/db";
+import { loadHomeData } from "@/server/home-data";
+import { requireActor } from "@/server/session";
+
+/** What a tile shows: the business's own home page, small. If it can't be loaded, just the name. */
+async function previewOf(actor: Awaited<ReturnType<typeof requireActor>>, orgId: string) {
+  try {
+    const access = await getMyAccess(getDb(), actor, orgId);
+    if (!access) return null;
+    return await loadHomeData(actor, orgId, access);
+  } catch {
+    return null;
+  }
+}
+
+export default async function ChoosePage() {
+  const actor = await requireActor();
+  const db = getDb();
+  const [orgs, myName] = await Promise.all([listMyOrganizations(db, actor), getMyName(db, actor)]);
+
+  const header = (
+    <SiteHeader>
+      <span className="hidden text-sm text-muted-foreground sm:inline">{actor.email}</span>
+      <span
+        aria-hidden
+        className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
+      >
+        {initials(myName ?? actor.email)}
+      </span>
+      <form action={signOut}>
+        <Button variant="outline" size="sm">
+          Sign out
+        </Button>
+      </form>
+    </SiteHeader>
+  );
+
+  // A new person: do they start a business or join one they were invited to?
+  if (orgs.length === 0) {
+    return (
+      <div className={SITE_BACKGROUND}>
+        {header}
+        <main className="mx-auto mt-14 grid w-full max-w-[860px] gap-6">
+          <div className="text-center">
+            <h1 className="text-3xl font-extrabold tracking-tight">
+              Welcome. How are you joining?
+            </h1>
+            <p className="mt-2 text-muted-foreground">
+              Pick the one that fits. You can do the other later.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Link
+              href="/onboarding"
+              className="group grid gap-3 rounded-lg border bg-card p-6 hover:border-primary"
+            >
+              <span className="flex size-11 items-center justify-center rounded-md bg-secondary text-primary">
+                <Building2 className="size-5" aria-hidden />
+              </span>
+              <span className="text-lg font-bold">I&apos;m setting up a business</span>
+              <span className="text-sm text-muted-foreground">
+                You&apos;ll be the Admin (Owner). Name it, add your team and start working.
+              </span>
+              <span className="flex items-center gap-1 text-sm font-semibold text-primary">
+                Create a business{" "}
+                <ArrowRight
+                  className="size-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </span>
+            </Link>
+            <Link
+              href="/invite"
+              className="group grid gap-3 rounded-lg border bg-card p-6 hover:border-primary"
+            >
+              <span className="flex size-11 items-center justify-center rounded-md bg-secondary text-primary">
+                <KeyRound className="size-5" aria-hidden />
+              </span>
+              <span className="text-lg font-bold">I&apos;m joining with an invitation</span>
+              <span className="text-sm text-muted-foreground">
+                Paste the link and the access code your admin gave you, as a team member.
+              </span>
+              <span className="flex items-center gap-1 text-sm font-semibold text-primary">
+                Join a business{" "}
+                <ArrowRight
+                  className="size-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden
+                />
+              </span>
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const previews = await Promise.all(orgs.map((o) => previewOf(actor, o.id)));
+
+  return (
+    <div className={SITE_BACKGROUND}>
+      {header}
+      <main className="mx-auto mt-10 grid w-full max-w-[1100px] gap-6">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Your businesses</h1>
+          <p className="mt-1.5 text-muted-foreground">Open one to start working.</p>
+        </div>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {orgs.map((o, i) => {
+            const preview = previews[i];
+            return (
+              <li
+                key={o.id}
+                className="group relative overflow-hidden rounded-lg border bg-card transition-shadow focus-within:ring-2 focus-within:ring-primary hover:border-primary"
+              >
+                <div className="aspect-[16/10] border-b bg-background">
+                  {preview ? (
+                    <ScaledPreview>
+                      <div className="bg-background p-6">
+                        <HomeView {...preview} actionsAllowed={[]} />
+                      </div>
+                    </ScaledPreview>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                      Preview not available
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-3 p-3.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-sm font-bold text-primary">
+                    {initials(o.name)}
+                  </span>
+                  <span className="grid min-w-0">
+                    <span className="truncate font-bold">{o.name}</span>
+                    <span className="text-xs text-muted-foreground">{roleLabel(o.roleKey)}</span>
+                  </span>
+                  <ArrowRight
+                    className="ml-auto size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                    aria-hidden
+                  />
+                </div>
+                {/* the whole tile is one button; the picture above is only a picture */}
+                <form action={switchOrganization} className="absolute inset-0">
+                  <input type="hidden" name="orgId" value={o.id} />
+                  <button
+                    type="submit"
+                    className="size-full cursor-pointer focus:outline-none"
+                    aria-label={`Open ${o.name}`}
+                  />
+                </form>
+              </li>
+            );
+          })}
+          <li>
+            <Link
+              href="/onboarding"
+              className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#aeb8f7] bg-card/60 text-primary transition-colors hover:border-primary hover:bg-card sm:aspect-auto sm:h-full sm:min-h-[200px]"
+            >
+              <span className="flex size-14 items-center justify-center rounded-full bg-secondary">
+                <Plus className="size-7" strokeWidth={2.2} aria-hidden />
+              </span>
+              <span className="font-bold">New business</span>
+            </Link>
+          </li>
+        </ul>
+        <p className="text-sm text-muted-foreground">
+          Invited to another business?{" "}
+          <Link href="/invite" className="font-semibold text-primary hover:underline">
+            Join with a link and code
+          </Link>
+        </p>
+      </main>
+    </div>
+  );
+}

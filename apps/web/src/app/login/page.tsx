@@ -6,6 +6,12 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { signIn, signUp } from "./actions";
 
+/** "/invite?token=abc" → "/join?token=abc" (the page for people with no account yet). */
+function joinHref(next?: string) {
+  const token = new URLSearchParams(next?.split("?")[1] ?? "").get("token");
+  return token ? `/join?token=${encodeURIComponent(token)}` : "/join";
+}
+
 export default async function LoginPage({
   searchParams,
 }: {
@@ -70,6 +76,16 @@ export default async function LoginPage({
           </Link>
         </nav>
 
+        {invited && (
+          <p className="rounded-md bg-muted p-3 text-sm">
+            New here, with an access code?{" "}
+            <Link href={joinHref(next)} className="font-semibold text-primary hover:underline">
+              Join with your invitation
+            </Link>
+            . Already have an account? Sign in below.
+          </p>
+        )}
+
         <form action={signingUp ? signUp : signIn} className="grid gap-4">
           <input type="hidden" name="next" value={next ?? ""} />
           <div className="grid gap-1.5">
@@ -117,7 +133,10 @@ export default async function LoginPage({
 
         {!invited && (
           <p className="text-center text-[13px] text-muted-foreground">
-            Invited by your team? Open the link in your invitation.
+            Invited by your team?{" "}
+            <Link href="/join" className="font-semibold text-primary hover:underline">
+              Join with your invitation
+            </Link>
           </p>
         )}
       </div>
