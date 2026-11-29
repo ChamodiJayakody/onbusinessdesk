@@ -1,0 +1,465 @@
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  check,
+  char,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+/** One row per business (tenant). */
+export const organizations = pgTable("organizations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  baseCurrency: char("base_currency", { length: 3 }).notNull().default("LKR"),
+  timezone: text("timezone").notNull().default("Asia/Colombo"),
+  // Pilot: plan and seat limit are set by the platform operator (Blueprint §7.1: Starter = 3 seats)
+  planKey: text("plan_key").notNull().default("starter"),
+  seatLimit: integer("seat_limit").notNull().default(3),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** App-level user profile. id = the Supabase Auth user id. One user can belong to many orgs. */
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  fullName: text("full_name"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Who belongs to which organisation, with which role. */
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    roleKey: text("role_key").notNull(), // owner | admin | finance_manager | project_manager | member | viewer
+    status: text("status").notNull().default("active"), // active | disabled
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("memberships_org_user_uq").on(t.orgId, t.userId),
+    index("memberships_user_idx").on(t.userId),
+    check(
+      "memberships_role_key_chk",
+      sql`${t.roleKey} in ('owner','admin','finance_manager','project_manager','member','viewer')`,
+    ),
+    check("memberships_status_chk", sql`${t.status} in ('active','disabled')`),
+  ],
+);
+
+/** Append-only log of important actions. The app role can insert and read, never update or delete. */
+export const auditEvents = pgTable(
+  "audit_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    actorType: text("actor_type").notNull(), // user | agent | system
+    actorUserId: uuid("actor_user_id"),
+    action: text("action").notNull(), // e.g. "org.created", "member.invited"
+    entityType: text("entity_type"),
+    entityId: uuid("entity_id"),
+    data: jsonb("data")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    createdAt: createdAt(),
+  },
+  (t) => [index("audit_events_org_created_idx").on(t.orgId, t.createdAt.desc())],
+);
+
+/**
+ * Extra permissions the Owner switched on for one person (the "GRANT" cells in the permission sheet),
+ * e.g. AI CFO access for a Finance Manager. A grant never adds anything the person's role template doesn't offer.
+ */
+export const memberPermissionGrants = pgTable(
+  "member_permission_grants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    permissionKey: text("permission_key").notNull(),
+    grantedBy: uuid("granted_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("member_grants_org_user_perm_uq").on(t.orgId, t.userId, t.permissionKey)],
+);
+
+/**
+ * An invitation to join a business. Only a SHA-256 hash of the secret is stored, never the secret itself.
+ * A pending, unexpired invitation holds a seat (Blueprint §7.3).
+ */
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    email: text("email").notNull(), // stored lower-case
+    roleKey: text("role_key").notNull(),
+    tokenHash: text("token_hash").notNull(),
+    // One-time access code the admin hands over separately from the link (sha256, never the code itself)
+    codeHash: text("code_hash"),
+    codeAttempts: integer("code_attempts").notNull().default(0), // wrong tries since the code was made
+    codeGeneratedAt: timestamp("code_generated_at", { withTimezone: true }),
+    status: text("status").notNull().default("pending"), // pending | accepted | revoked
+    invitedBy: uuid("invited_by").notNull(),
+    acceptedBy: uuid("accepted_by"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("invitations_one_pending_per_email_uq")
+      .on(t.orgId, t.email)
+      .where(sql`${t.status} = 'pending'`),
+    check("invitations_status_chk", sql`${t.status} in ('pending','accepted','revoked')`),
+    check(
+      "invitations_role_key_chk",
+      sql`${t.roleKey} in ('owner','admin','finance_manager','project_manager','member','viewer')`,
+    ),
+  ],
+);
+
+/** Clients and suppliers of a business. */
+export const contacts = pgTable(
+  "contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("client"), // client | supplier
+    name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    notes: text("notes"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("contacts_org_name_idx").on(t.orgId, t.name),
+    check("contacts_kind_chk", sql`${t.kind} in ('client','supplier')`),
+  ],
+);
+
+export const projects = pgTable(
+  "projects",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    // "restrict": a client that has projects can't be deleted
+    clientId: uuid("client_id").references(() => contacts.id, { onDelete: "restrict" }),
+    status: text("status").notNull().default("active"), // active | on_hold | completed | archived
+    startDate: date("start_date"),
+    dueDate: date("due_date"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("projects_org_status_idx").on(t.orgId, t.status),
+    index("projects_client_idx").on(t.clientId),
+    check("projects_status_chk", sql`${t.status} in ('active','on_hold','completed','archived')`),
+  ],
+);
+
+/** Who is on which project. This is what the PROJ scope in the permission sheet looks at. */
+export const projectMembers = pgTable(
+  "project_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("project_members_project_user_uq").on(t.projectId, t.userId),
+    index("project_members_org_user_idx").on(t.orgId, t.userId),
+  ],
+);
+
+/** A piece of work inside a project. */
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    status: text("status").notNull().default("todo"), // todo | in_progress | done
+    dueDate: date("due_date"),
+    assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("tasks_project_idx").on(t.projectId),
+    index("tasks_org_assignee_status_idx").on(t.orgId, t.assigneeId, t.status),
+    check("tasks_status_chk", sql`${t.status} in ('todo','in_progress','done')`),
+  ],
+);
+
+/** Income and expense categories, per business. Archived categories stay on old records. */
+export const financeCategories = pgTable(
+  "finance_categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // income | expense
+    name: text("name").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("finance_categories_org_kind_name_uq").on(t.orgId, t.kind, sql`lower(${t.name})`),
+    check("finance_categories_kind_chk", sql`${t.kind} in ('income','expense')`),
+  ],
+);
+
+/**
+ * Money records: income received outside invoices, and expenses (Blueprint FIN-01).
+ * Amounts are integer minor units (cents), always positive; `kind` says which way the money went.
+ * Records are never deleted: `deleted_at` hides them, so the history and audit trail stay complete.
+ */
+export const financeEntries = pgTable(
+  "finance_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // income | expense
+    entryDate: date("entry_date").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    categoryId: uuid("category_id").references(() => financeCategories.id, {
+      onDelete: "restrict",
+    }),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "restrict" }),
+    description: text("description").notNull(),
+    reference: text("reference"), // receipt or bill number
+    createdBy: uuid("created_by").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: uuid("deleted_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("finance_entries_org_kind_date_idx").on(t.orgId, t.kind, t.entryDate),
+    index("finance_entries_project_idx").on(t.projectId),
+    check("finance_entries_kind_chk", sql`${t.kind} in ('income','expense')`),
+    check("finance_entries_amount_chk", sql`${t.amountMinor} > 0`),
+  ],
+);
+
+/**
+ * Invoices (Blueprint FIN-01/02). Lifecycle: draft → issued → partly_paid → paid, or void.
+ * A draft has no number. Issuing assigns the next INV-0001 style number (no gaps) and locks
+ * the amounts: database triggers (migration 0013) refuse to change an invoice once it is issued.
+ * Totals are stored so lists don't recompute every line; they're always written from the lines.
+ */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    number: text("number"), // null while draft
+    status: text("status").notNull().default("draft"),
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "restrict" }),
+    issueDate: date("issue_date"), // set when issued
+    dueDate: date("due_date").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    notes: text("notes"),
+    subtotalMinor: bigint("subtotal_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    taxMinor: bigint("tax_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    totalMinor: bigint("total_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    paidMinor: bigint("paid_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    createdBy: uuid("created_by").notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }),
+    issuedBy: uuid("issued_by"),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: uuid("voided_by"),
+    voidReason: text("void_reason"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("invoices_org_number_uq").on(t.orgId, t.number),
+    index("invoices_org_status_idx").on(t.orgId, t.status),
+    index("invoices_contact_idx").on(t.contactId),
+    index("invoices_project_idx").on(t.projectId),
+    check(
+      "invoices_status_chk",
+      sql`${t.status} in ('draft','issued','partly_paid','paid','void')`,
+    ),
+    check("invoices_number_chk", sql`(${t.status} = 'draft') = (${t.number} is null)`),
+    check(
+      "invoices_amounts_chk",
+      sql`${t.subtotalMinor} >= 0 and ${t.taxMinor} >= 0 and ${t.totalMinor} = ${t.subtotalMinor} + ${t.taxMinor} and ${t.paidMinor} between 0 and ${t.totalMinor}`,
+    ),
+  ],
+);
+
+export const invoiceLines = pgTable(
+  "invoice_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    description: text("description").notNull(),
+    quantityHundredths: bigint("quantity_hundredths", { mode: "bigint" }).notNull(), // 1.5 → 150
+    unitPriceMinor: bigint("unit_price_minor", { mode: "bigint" }).notNull(),
+    taxRateBp: integer("tax_rate_bp").notNull().default(0), // 18 % → 1800
+    subtotalMinor: bigint("subtotal_minor", { mode: "bigint" }).notNull(),
+    taxMinor: bigint("tax_minor", { mode: "bigint" }).notNull(),
+  },
+  (t) => [
+    index("invoice_lines_invoice_idx").on(t.invoiceId, t.position),
+    check(
+      "invoice_lines_values_chk",
+      sql`${t.quantityHundredths} > 0 and ${t.unitPriceMinor} >= 0 and ${t.taxRateBp} between 0 and 10000 and ${t.subtotalMinor} >= 0 and ${t.taxMinor} >= 0`,
+    ),
+  ],
+);
+
+/** The last invoice number used by each business. Updated in the same transaction as the issue. */
+export const invoiceCounters = pgTable("invoice_counters", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  lastNumber: integer("last_number").notNull(),
+});
+
+/**
+ * Money received against an issued invoice (Blueprint FIN-03). Never edited or deleted:
+ * a mistake is undone by reversing the payment (reversed_at), which keeps the history.
+ * The invoice's paid_minor and status are updated in the same transaction.
+ */
+export const invoicePayments = pgTable(
+  "invoice_payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    paymentDate: date("payment_date").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    method: text("method").notNull(),
+    reference: text("reference"), // bank reference, cheque number…
+    recordedBy: uuid("recorded_by").notNull(),
+    reversedAt: timestamp("reversed_at", { withTimezone: true }),
+    reversedBy: uuid("reversed_by"),
+    reverseReason: text("reverse_reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("invoice_payments_invoice_idx").on(t.invoiceId),
+    index("invoice_payments_org_date_idx").on(t.orgId, t.paymentDate),
+    check("invoice_payments_amount_chk", sql`${t.amountMinor} > 0`),
+    check(
+      "invoice_payments_method_chk",
+      sql`${t.method} in ('bank_transfer','cash','card','cheque','online','other')`,
+    ),
+    check(
+      "invoice_payments_reversal_chk",
+      sql`(${t.reversedAt} is null) = (${t.reverseReason} is null)`,
+    ),
+  ],
+);
+
+/**
+ * Uploaded files (Blueprint: Files). The bytes live in object storage under `storage_key`;
+ * this row is the record of who may see them. A file belongs to one thing (its "owner"):
+ * a project, or an income/expense record. Files are added or removed, never edited.
+ */
+export const files = pgTable(
+  "files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    ownerType: text("owner_type").notNull(), // project | finance_entry
+    ownerId: uuid("owner_id").notNull(),
+    name: text("name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    uploadedBy: uuid("uploaded_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("files_owner_idx").on(t.orgId, t.ownerType, t.ownerId),
+    check("files_owner_type_chk", sql`${t.ownerType} in ('project','finance_entry')`),
+    check("files_size_chk", sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 10485760`),
+  ],
+);

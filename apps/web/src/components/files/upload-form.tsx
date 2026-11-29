@@ -5,7 +5,7 @@ import { useActionState, useRef, useState } from "react";
 import { uploadFileAction, type UploadState } from "@/app/dashboard/files/actions";
 import { Button } from "@/components/ui/button";
 
-const MAX = 10 * 1024 * 1024;
+const MAX = 4 * 1024 * 1024;
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv,.txt";
 
 /** Choose a file and upload it. Size is checked here first; the server checks everything again. */
@@ -59,9 +59,9 @@ export function UploadForm({
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        PDF, images, Word, Excel, CSV or text · up to 10 MB
+        PDF, images, Word, Excel, CSV or text · up to 4 MB
       </p>
-      {tooBig && <p className="text-sm text-destructive">That file is over 10 MB.</p>}
+      {tooBig && <p className="text-sm text-destructive">That file is over 4 MB.</p>}
       {state.error && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}

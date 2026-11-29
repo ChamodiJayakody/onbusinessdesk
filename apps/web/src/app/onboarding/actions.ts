@@ -10,7 +10,13 @@ export async function createOrganizationAction(formData: FormData) {
   const actor = await requireActor();
   let orgId: string;
   try {
-    const org = await createOrganization(getDb(), actor, { name: formData.get("name") });
+    const org = await createOrganization(getDb(), actor, {
+      name: formData.get("name"),
+      logoPng: formData.get("logoPng"),
+      primaryColor: formData.get("primaryColor"),
+      secondaryColor: formData.get("secondaryColor"),
+      departments: formData.getAll("departments"),
+    });
     orgId = org.id;
   } catch (e) {
     if (e instanceof AppError) redirect(`/onboarding?error=${encodeURIComponent(e.message)}`);

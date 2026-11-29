@@ -7,7 +7,8 @@
 
 import { planFor } from "./plans";
 
-export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+// 4 MB: uploads travel through one serverless request, which Netlify limits to about 6 MB
+export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 /** Storage per business comes from its plan (Blueprint §7.1: Starter 1 GB, Growth 5 GB, Business 20 GB). */
 export const storageLimitFor = (planKey: string) => planFor(planKey).storageBytes;
@@ -63,7 +64,7 @@ export function checkFile(
     );
   }
   if (bytes.length === 0) throw new FileRuleError("The file is empty.");
-  if (bytes.length > MAX_FILE_BYTES) throw new FileRuleError("Files can be at most 10 MB.");
+  if (bytes.length > MAX_FILE_BYTES) throw new FileRuleError("Files can be at most 4 MB.");
   const looksRight = rule.magic ? rule.magic(bytes) : !bytes.subarray(0, 4096).includes(0);
   if (!looksRight) throw new FileRuleError(`This file doesn't look like a real .${ext} file.`);
   return { mime: rule.mime, label: rule.label, ext };

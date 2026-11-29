@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronsUpDown, LogOut, Plus, Settings } from "lucide-react";
+import { Check, ChevronsUpDown, LayoutGrid, LogOut, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/login/actions";
@@ -9,7 +9,7 @@ import { roleLabel } from "@/lib/roles";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
-export type Business = { id: string; name: string; roleKey: string };
+export type Business = { id: string; name: string; roleKey: string; logoUrl?: string | null };
 
 /** Each business gets its own tile colour, always the same one for the same name. */
 const TILES = [
@@ -23,7 +23,26 @@ const tileFor = (name: string) =>
   TILES[[...name].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % TILES.length]!;
 
 /** A business's coloured tile with its initials. */
-export function BusinessTile({ name, className }: { name: string; className?: string }) {
+export function BusinessTile({
+  name,
+  logoUrl,
+  className,
+}: {
+  name: string;
+  logoUrl?: string | null;
+  className?: string;
+}) {
+  if (logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- a small private logo with a versioned URL
+      <img
+        src={logoUrl}
+        alt=""
+        aria-hidden
+        className={cn("size-9 shrink-0 rounded-md bg-white object-cover", className)}
+      />
+    );
+  }
   return (
     <span
       aria-hidden
@@ -123,7 +142,7 @@ export function AccountMenu({
                     isCurrent ? "bg-secondary" : "hover:bg-muted",
                   )}
                 >
-                  <BusinessTile name={b.name} />
+                  <BusinessTile name={b.name} logoUrl={b.logoUrl} />
                   <span className="grid min-w-0 flex-1">
                     <span className="truncate font-bold">{b.name}</span>
                     <span className="truncate text-xs text-muted-foreground">
@@ -135,6 +154,15 @@ export function AccountMenu({
               </form>
             );
           })}
+          <Link
+            href="/choose"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className={cn(item, "hover:bg-muted")}
+          >
+            <LayoutGrid className="size-[17px] text-muted-foreground" />
+            All businesses
+          </Link>
           <Link
             href="/onboarding"
             role="menuitem"
@@ -188,7 +216,11 @@ export function AccountMenu({
             : "border-frame-line bg-white/[0.04] hover:bg-white/[0.08]",
         )}
       >
-        <BusinessTile name={current.name} className="size-[34px] rounded-md" />
+        <BusinessTile
+          name={current.name}
+          logoUrl={current.logoUrl}
+          className="size-[34px] rounded-md"
+        />
         <span className={cn("grid min-w-0 flex-1", compact && "sr-only")}>
           <span className="truncate text-[13px] font-bold">{current.name}</span>
           <span className="truncate text-xs text-frame-foreground">

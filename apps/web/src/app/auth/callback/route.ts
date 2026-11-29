@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 /** The link in the sign-up confirmation email lands here with a one-time code. */
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
-  const next = safeNext(request.nextUrl.searchParams.get("next"), "/onboarding");
+  const next = safeNext(request.nextUrl.searchParams.get("next"), "/choose");
   const url = request.nextUrl.clone();
   url.search = "";
   if (code) {

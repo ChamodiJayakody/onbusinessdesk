@@ -26,7 +26,7 @@ export async function signIn(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) back("error", "Email or password is incorrect.", next);
-  redirect(next || "/dashboard");
+  redirect(next || "/choose");
 }
 
 export async function signUp(formData: FormData) {
@@ -44,7 +44,7 @@ export async function signUp(formData: FormData) {
   // With "Confirm email" on, there is no session yet: the person must click the email link first.
   if (!data.session)
     back("message", "Check your email and click the link to finish signing up.", next);
-  redirect(next || "/onboarding");
+  redirect(next || "/choose");
 }
 
 export async function signOut() {

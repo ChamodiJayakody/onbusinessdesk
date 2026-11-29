@@ -7,4 +7,9 @@ export function requireEnv(name: string): string {
 
 export const supabaseUrl = () => requireEnv("NEXT_PUBLIC_SUPABASE_URL");
 export const supabaseKey = () => requireEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-export const siteUrl = () => process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+/**
+ * The public address of the app, used in invitation links and sign-up emails. Set NEXT_PUBLIC_SITE_URL
+ * for a real domain; on Netlify its own address (URL) is used until then.
+ */
+export const siteUrl = () =>
+  process.env.NEXT_PUBLIC_SITE_URL ?? process.env.URL ?? "http://localhost:3000";

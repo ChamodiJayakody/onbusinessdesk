@@ -3,6 +3,7 @@
 import {
   AppError,
   changeMemberRole,
+  generateInvitationCode,
   inviteMember,
   revokeInvitation,
   setMemberStatus,
@@ -14,7 +15,14 @@ import { siteUrl } from "@/lib/env";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
-export type InviteState = { link?: string; email?: string; error?: string };
+export type InviteState = {
+  link?: string;
+  email?: string;
+  invitationId?: string;
+  error?: string;
+};
+
+export type CodeState = { code?: string; error?: string };
 
 export async function inviteMemberAction(
   _prev: InviteState,
@@ -23,13 +31,26 @@ export async function inviteMemberAction(
   const { actor, org } = await requireActiveOrg();
   try {
     const email = String(formData.get("email") ?? "");
-    const { token } = await inviteMember(getDb(), actor, org.id, {
+    const { token, invitationId } = await inviteMember(getDb(), actor, org.id, {
       email,
       roleKey: formData.get("roleKey"),
     });
     revalidatePath("/dashboard/members");
     // Email sending comes later (Resend). For now the inviter copies this link and sends it.
-    return { link: `${siteUrl()}/invite?token=${encodeURIComponent(token)}`, email };
+    return { link: `${siteUrl()}/invite?token=${encodeURIComponent(token)}`, email, invitationId };
+  } catch (e) {
+    if (e instanceof AppError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** The admin presses "Generate code": a new one-time code, shown once, replacing any earlier one. */
+export async function generateCodeAction(invitationId: string): Promise<CodeState> {
+  const { actor, org } = await requireActiveOrg();
+  try {
+    const { code } = await generateInvitationCode(getDb(), actor, org.id, String(invitationId));
+    revalidatePath("/dashboard/members");
+    return { code };
   } catch (e) {
     if (e instanceof AppError) return { error: e.message };
     throw e;
