@@ -143,27 +143,29 @@ describe.skipIf(!url)("files", () => {
 
   it("keeps the business under its storage limit, and leaves nothing behind if storage fails", async () => {
     const t = await setup();
-    // fill the business to just under 1 GB with records (10 MB each), without real bytes
-    const tenMb = 10 * 1024 * 1024;
+    // fill the business to 1022 MB with records, without real bytes: 255 of 4 MB (the file size limit)
+    // and one of 2 MB, so a full-size upload no longer fits but a small one does
+    const mb = 1024 * 1024;
+    const sizes = [...Array.from({ length: 255 }, () => 4 * mb), 2 * mb];
     await withTenant(db, { orgId: t.orgId, userId: t.owner.userId }, (tx) =>
       tx.insert(files).values(
-        Array.from({ length: 102 }, (_, i) => ({
+        sizes.map((size, i) => ({
           orgId: t.orgId,
           ownerType: "project",
           ownerId: t.project.id,
           name: `filler-${i}.pdf`,
           contentType: "application/pdf",
-          sizeBytes: tenMb,
+          sizeBytes: size,
           storageKey: `org/${t.orgId}/filler-${i}`,
           uploadedBy: t.owner.userId,
         })),
       ),
     );
     const usage = await getStorageUsage(db, t.owner, t.orgId);
-    expect([usage.usedBytes, usage.limitBytes]).toEqual([102 * tenMb, 2 ** 30]);
-    const nearlyFull = new Uint8Array(tenMb);
+    expect([usage.usedBytes, usage.limitBytes]).toEqual([1022 * mb, 2 ** 30]);
+    const nearlyFull = new Uint8Array(4 * mb);
     nearlyFull.set(pdf());
-    expect(await code(t.upload(t.owner, "big.pdf", nearlyFull))).toBe("CONFLICT"); // 1020 MB + 10 MB > 1024 MB
+    expect(await code(t.upload(t.owner, "big.pdf", nearlyFull))).toBe("CONFLICT"); // 1022 MB + 4 MB > 1024 MB
     expect(await code(t.upload(t.owner, "small.pdf"))).toBe("OK"); // a small one still fits
 
     const before = (await t.list(t.owner)).files.length;
