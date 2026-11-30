@@ -1,0 +1,107 @@
+import { randomUUID } from "node:crypto";
+import {
+  auditEvents,
+  financeCategories,
+  memberships,
+  organizations,
+  users,
+  withTenant,
+  type Db,
+} from "@obd/db";
+import { and, asc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { AppError } from "./errors";
+import { DEFAULT_CATEGORIES } from "./finance-defaults";
+
+/** Who is making the request. Comes from the verified login session, never from the browser form. */
+export type Actor = { userId: string; email: string };
+
+export const createOrganizationInput = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Business name is too short")
+    .max(100, "Business name is too long"),
+});
+
+export type OrgSummary = { id: string; name: string; roleKey: string };
+
+/**
+ * Creates a business with the actor as its Owner (Blueprint ORG-01).
+ * Profile, organisation, Owner membership and audit event are written in ONE transaction:
+ * either all of them exist afterwards, or none do.
+ */
+export async function createOrganization(
+  db: Db,
+  actor: Actor,
+  input: unknown,
+): Promise<OrgSummary> {
+  const parsed = createOrganizationInput.safeParse(input);
+  if (!parsed.success) {
+    throw new AppError("VALIDATION", parsed.error.issues[0]?.message ?? "Invalid input");
+  }
+  const orgId = randomUUID();
+
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await tx
+      .insert(users)
+      .values({ id: actor.userId, email: actor.email })
+      .onConflictDoUpdate({ target: users.id, set: { email: actor.email, updatedAt: new Date() } });
+
+    const [org] = await tx
+      .insert(organizations)
+      .values({ id: orgId, name: parsed.data.name })
+      .returning({ id: organizations.id, name: organizations.name });
+
+    await tx.insert(memberships).values({ orgId, userId: actor.userId, roleKey: "owner" });
+    await tx.insert(financeCategories).values(DEFAULT_CATEGORIES.map((c) => ({ orgId, ...c })));
+
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "org.created",
+      entityType: "organization",
+      entityId: orgId,
+      data: { name: parsed.data.name },
+    });
+
+    return { id: org!.id, name: org!.name, roleKey: "owner" };
+  });
+}
+
+/** The businesses this user belongs to (for picking the active one and the org switcher). */
+export async function listMyOrganizations(db: Db, actor: Actor): Promise<OrgSummary[]> {
+  return withTenant(db, { orgId: null, userId: actor.userId }, (tx) =>
+    tx
+      .select({ id: organizations.id, name: organizations.name, roleKey: memberships.roleKey })
+      .from(memberships)
+      .innerJoin(organizations, eq(organizations.id, memberships.orgId))
+      .where(and(eq(memberships.userId, actor.userId), eq(memberships.status, "active")))
+      .orderBy(asc(memberships.createdAt)),
+  );
+}
+
+/** Returns the org only if the actor is an active member of it; otherwise null. */
+export async function getOrganizationForMember(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+): Promise<OrgSummary | null> {
+  if (!z.uuid().safeParse(orgId).success) return null;
+  const rows = await withTenant(db, { orgId, userId: actor.userId }, (tx) =>
+    tx
+      .select({ id: organizations.id, name: organizations.name, roleKey: memberships.roleKey })
+      .from(memberships)
+      .innerJoin(organizations, eq(organizations.id, memberships.orgId))
+      .where(
+        and(
+          eq(memberships.orgId, orgId),
+          eq(memberships.userId, actor.userId),
+          eq(memberships.status, "active"),
+        ),
+      )
+      .limit(1),
+  );
+  return rows[0] ?? null;
+}

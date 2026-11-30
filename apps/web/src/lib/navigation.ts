@@ -1,5 +1,5 @@
 import type { Access } from "@obd/application";
-import type { PermissionKey } from "@obd/domain";
+import { ALL_DEPARTMENTS, type DepartmentKey, type PermissionKey } from "@obd/domain";
 
 /**
  * Sidebar sections follow the department templates in Blueprint §18.2 (decided at the 17 Nov 2026
@@ -31,7 +31,13 @@ export type NavIcon =
   | "dept-admin";
 export type NavLink = { href: string; label: string; icon: NavIcon; permission?: PermissionKey };
 /** `icon` is the department's icon in the collapsed sidebar (sections with a title only). */
-export type NavSection = { title: string | null; icon?: NavIcon; links: NavLink[] };
+export type NavSection = {
+  title: string | null;
+  icon?: NavIcon;
+  /** Which department switch (setup wizard) controls this section; none = always shown. */
+  department?: DepartmentKey;
+  links: NavLink[];
+};
 
 const SECTIONS: NavSection[] = [
   {
@@ -49,6 +55,7 @@ const SECTIONS: NavSection[] = [
   {
     title: "Projects & Delivery",
     icon: "dept-projects",
+    department: "projects",
     links: [
       {
         href: "/dashboard/projects",
@@ -68,6 +75,7 @@ const SECTIONS: NavSection[] = [
   {
     title: "Finance & Accounting",
     icon: "dept-finance",
+    department: "finance",
     links: [
       {
         href: "/dashboard/finance",
@@ -110,6 +118,7 @@ const SECTIONS: NavSection[] = [
   {
     title: "IT & Administration",
     icon: "dept-admin",
+    department: "admin",
     links: [
       { href: "/dashboard/members", label: "Team", icon: "team", permission: "iam.member.read" },
       {
@@ -128,9 +137,20 @@ const SECTIONS: NavSection[] = [
   },
 ];
 
-export function sidebarSections(access: Access): NavSection[] {
-  return SECTIONS.map((section) => ({
-    ...section,
-    links: section.links.filter((l) => !l.permission || Boolean(access.permissions[l.permission])),
-  })).filter((section) => section.links.length > 0);
+/**
+ * `departments` are the ones the business switched on in its setup wizard (all, if not given).
+ * Switching a department off only hides its links; every page still checks permissions itself.
+ */
+export function sidebarSections(
+  access: Access,
+  departments: readonly DepartmentKey[] = ALL_DEPARTMENTS,
+): NavSection[] {
+  return SECTIONS.filter((s) => !s.department || departments.includes(s.department))
+    .map((section) => ({
+      ...section,
+      links: section.links.filter(
+        (l) => !l.permission || Boolean(access.permissions[l.permission]),
+      ),
+    }))
+    .filter((section) => section.links.length > 0);
 }

@@ -11,6 +11,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "./errors";
+import { brandingFromRow, parseBranding, type OrgBranding } from "./branding";
 import { DEFAULT_CATEGORIES } from "./finance-defaults";
 
 /** Who is making the request. Comes from the verified login session, never from the browser form. */
@@ -24,7 +25,14 @@ export const createOrganizationInput = z.object({
     .max(100, "Business name is too long"),
 });
 
-export type OrgSummary = { id: string; name: string; roleKey: string };
+export type OrgSummary = { id: string; name: string; roleKey: string; branding: OrgBranding };
+
+const brandingColumns = {
+  logoPng: organizations.logoPng,
+  primaryColor: organizations.primaryColor,
+  secondaryColor: organizations.secondaryColor,
+  departments: organizations.departments,
+};
 
 /**
  * Creates a business with the actor as its Owner (Blueprint ORG-01).
@@ -40,6 +48,7 @@ export async function createOrganization(
   if (!parsed.success) {
     throw new AppError("VALIDATION", parsed.error.issues[0]?.message ?? "Invalid input");
   }
+  const branding = parseBranding(input);
   const orgId = randomUUID();
 
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
@@ -50,8 +59,8 @@ export async function createOrganization(
 
     const [org] = await tx
       .insert(organizations)
-      .values({ id: orgId, name: parsed.data.name })
-      .returning({ id: organizations.id, name: organizations.name });
+      .values({ id: orgId, name: parsed.data.name, ...branding })
+      .returning({ id: organizations.id, name: organizations.name, ...brandingColumns });
 
     await tx.insert(memberships).values({ orgId, userId: actor.userId, roleKey: "owner" });
     await tx.insert(financeCategories).values(DEFAULT_CATEGORIES.map((c) => ({ orgId, ...c })));
@@ -63,10 +72,10 @@ export async function createOrganization(
       action: "org.created",
       entityType: "organization",
       entityId: orgId,
-      data: { name: parsed.data.name },
+      data: { name: parsed.data.name, departments: branding.departments },
     });
 
-    return { id: org!.id, name: org!.name, roleKey: "owner" };
+    return { id: org!.id, name: org!.name, roleKey: "owner", branding: brandingFromRow(org!) };
   });
 }
 
@@ -74,11 +83,24 @@ export async function createOrganization(
 export async function listMyOrganizations(db: Db, actor: Actor): Promise<OrgSummary[]> {
   return withTenant(db, { orgId: null, userId: actor.userId }, (tx) =>
     tx
-      .select({ id: organizations.id, name: organizations.name, roleKey: memberships.roleKey })
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        roleKey: memberships.roleKey,
+        ...brandingColumns,
+      })
       .from(memberships)
       .innerJoin(organizations, eq(organizations.id, memberships.orgId))
       .where(and(eq(memberships.userId, actor.userId), eq(memberships.status, "active")))
-      .orderBy(asc(memberships.createdAt)),
+      .orderBy(asc(memberships.createdAt))
+      .then((rows) =>
+        rows.map(({ id, name, roleKey, ...b }) => ({
+          id,
+          name,
+          roleKey,
+          branding: brandingFromRow(b),
+        })),
+      ),
   );
 }
 
@@ -91,7 +113,12 @@ export async function getOrganizationForMember(
   if (!z.uuid().safeParse(orgId).success) return null;
   const rows = await withTenant(db, { orgId, userId: actor.userId }, (tx) =>
     tx
-      .select({ id: organizations.id, name: organizations.name, roleKey: memberships.roleKey })
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        roleKey: memberships.roleKey,
+        ...brandingColumns,
+      })
       .from(memberships)
       .innerJoin(organizations, eq(organizations.id, memberships.orgId))
       .where(
@@ -103,5 +130,8 @@ export async function getOrganizationForMember(
       )
       .limit(1),
   );
-  return rows[0] ?? null;
+  const row = rows[0];
+  if (!row) return null;
+  const { id, name, roleKey, ...b } = row;
+  return { id, name, roleKey, branding: brandingFromRow(b) };
 }

@@ -25,7 +25,7 @@ describe("file rules", () => {
     expect(bad("empty.pdf", new Uint8Array())).toThrow(/empty/);
     const big = new Uint8Array(MAX_FILE_BYTES + 1);
     big.set(text("%PDF-"));
-    expect(bad("big.pdf", big)).toThrow(/10 MB/);
+    expect(bad("big.pdf", big)).toThrow(/4 MB/);
   });
 
   it("cleans names, formats sizes and knows the plan limit", () => {

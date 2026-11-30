@@ -3,11 +3,14 @@ import { ArrowRight, Building2, KeyRound, Plus } from "lucide-react";
 import Link from "next/link";
 import { switchOrganization } from "@/app/dashboard/actions";
 import { signOut } from "@/app/login/actions";
+import { BusinessTile } from "@/components/account-menu";
 import { HomeView } from "@/components/home/home-view";
 import { SITE_BACKGROUND, SiteHeader } from "@/components/site/site-header";
 import { ScaledPreview } from "@/components/site/scaled-preview";
 import { Button } from "@/components/ui/button";
 import { initials } from "@/lib/initials";
+import { logoUrl } from "@/lib/logo-url";
+import { themeStyle } from "@/lib/theme";
 import { roleLabel } from "@/lib/roles";
 import { getDb } from "@/server/db";
 import { loadHomeData } from "@/server/home-data";
@@ -121,6 +124,7 @@ export default async function ChoosePage() {
             return (
               <li
                 key={o.id}
+                style={themeStyle(o.branding)}
                 className="group relative overflow-hidden rounded-lg border bg-card transition-shadow focus-within:ring-2 focus-within:ring-primary hover:border-primary"
               >
                 <div className="aspect-[16/10] border-b bg-background">
@@ -137,9 +141,7 @@ export default async function ChoosePage() {
                   )}
                 </div>
                 <div className="flex items-center gap-3 p-3.5">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary text-sm font-bold text-primary">
-                    {initials(o.name)}
-                  </span>
+                  <BusinessTile name={o.name} logoUrl={logoUrl(o.id, o.branding.logoPng)} />
                   <span className="grid min-w-0">
                     <span className="truncate font-bold">{o.name}</span>
                     <span className="text-xs text-muted-foreground">{roleLabel(o.roleKey)}</span>

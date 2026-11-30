@@ -18,17 +18,37 @@ const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull(
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
 /** One row per business (tenant). */
-export const organizations = pgTable("organizations", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  baseCurrency: char("base_currency", { length: 3 }).notNull().default("LKR"),
-  timezone: text("timezone").notNull().default("Asia/Colombo"),
-  // Pilot: plan and seat limit are set by the platform operator (Blueprint §7.1: Starter = 3 seats)
-  planKey: text("plan_key").notNull().default("starter"),
-  seatLimit: integer("seat_limit").notNull().default(3),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const organizations = pgTable(
+  "organizations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    baseCurrency: char("base_currency", { length: 3 }).notNull().default("LKR"),
+    timezone: text("timezone").notNull().default("Asia/Colombo"),
+    // Pilot: plan and seat limit are set by the platform operator (Blueprint §7.1: Starter = 3 seats)
+    planKey: text("plan_key").notNull().default("starter"),
+    seatLimit: integer("seat_limit").notNull().default(3),
+    // Branding from the setup wizard. Null colours/logo mean "use the onbusinessdesk look".
+    logoPng: text("logo_png"), // data URL of a 256 x 256 PNG, checked by @obd/domain checkLogoDataUrl
+    primaryColor: text("primary_color"), // #rrggbb
+    secondaryColor: text("secondary_color"), // #rrggbb
+    departments: text("departments")
+      .array()
+      .notNull()
+      .default(sql`ARRAY['projects','finance','admin']::text[]`),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check("organizations_primary_color_chk", sql`${t.primaryColor} ~ '^#[0-9a-fA-F]{6}$'`),
+    check("organizations_secondary_color_chk", sql`${t.secondaryColor} ~ '^#[0-9a-fA-F]{6}$'`),
+    check(
+      "organizations_departments_chk",
+      sql`${t.departments} <@ ARRAY['projects','finance','admin']::text[] AND 'admin' = ANY(${t.departments})`,
+    ),
+    check("organizations_logo_size_chk", sql`length(${t.logoPng}) <= 170000`),
+  ],
+);
 
 /** App-level user profile. id = the Supabase Auth user id. One user can belong to many orgs. */
 export const users = pgTable("users", {

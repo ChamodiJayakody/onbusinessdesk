@@ -238,7 +238,10 @@ export function AppShell({
         )}
       >
         <Link href="/dashboard" aria-label="onbusinessdesk home">
-          <Logo compact={compact} />
+          <Logo
+            compact={compact}
+            business={{ name: current.name, logoUrl: current.logoUrl ?? null }}
+          />
         </Link>
         <button
           type="button"
@@ -468,7 +471,7 @@ export function AppShell({
             <Menu className="size-5" />
           </button>
           <span className="md:hidden">
-            <Logo />
+            <Logo business={{ name: current.name, logoUrl: current.logoUrl ?? null }} />
           </span>
           <p className="hidden min-w-0 items-center gap-2 text-sm md:flex">
             <span className="truncate font-bold text-white">{current.name}</span>

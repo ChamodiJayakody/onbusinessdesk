@@ -1,0 +1,10 @@
+# Netlify settings for onbusinessdesk (the Next.js app lives in apps/web).
+# Secrets (database address, Supabase keys) are NOT here: add them in Netlify under
+# Site configuration > Environment variables, with the scopes "Builds" and "Functions".
+# Netlify detects Next.js by itself, so no publish folder and no plugin are set here.
+[build]
+  base = "apps/web"
+  command = "pnpm run build"
+
+[build.environment]
+  NODE_VERSION = "22"
