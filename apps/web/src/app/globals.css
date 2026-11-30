@@ -165,3 +165,89 @@
     animation: none;
   }
 }
+
+/* Landing-page product tour: a small cursor that moves, clicks and lets things appear. */
+@keyframes tour-cursor {
+  0% {
+    transform: translate(var(--x0), var(--y0));
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  34% {
+    transform: translate(var(--x1), var(--y1)) scale(1);
+  }
+  40% {
+    transform: translate(var(--x1), var(--y1)) scale(0.85);
+  }
+  46% {
+    transform: translate(var(--x1), var(--y1)) scale(1);
+  }
+  78%,
+  100% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 1;
+  }
+}
+@keyframes tour-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tour-hide {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@keyframes tour-ripple {
+  0% {
+    transform: scale(0.3);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+.tour-cursor {
+  animation: tour-cursor 6s ease-in-out forwards;
+}
+.tour-pop {
+  opacity: 0;
+  animation: tour-pop 0.45s ease-out forwards;
+  animation-delay: var(--d, 0s);
+}
+.tour-hide {
+  animation: tour-hide 0.01s forwards;
+  animation-delay: var(--d, 0s);
+}
+.tour-ripple {
+  opacity: 0;
+  animation: tour-ripple 0.7s ease-out forwards;
+  animation-delay: var(--d, 2.4s);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-cursor {
+    animation: none;
+    transform: translate(var(--x2), var(--y2));
+  }
+  .tour-pop {
+    animation: none;
+    opacity: 1;
+  }
+  .tour-hide {
+    animation: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+  .tour-ripple {
+    animation: none;
+  }
+}

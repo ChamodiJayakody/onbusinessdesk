@@ -1,0 +1,41 @@
+# Render Blueprint: Render > New > Blueprint > pick this repository. It reads this file.
+# Free plan: sleeps after 15 minutes without visitors and takes about a minute to wake up.
+# Secrets are marked "sync: false": Render asks for them once and keeps them on the service,
+# they are never stored in this file.
+services:
+  - type: web
+    name: onbusinessdesk
+    runtime: node
+    plan: free
+    region: singapore # closest Render region to the Mumbai database
+    branch: main
+    autoDeploy: false # deploy by hand (Manual Deploy) so a merge doesn't redeploy every time
+    healthCheckPath: /api/health
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter web build &&
+      cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static &&
+      cp -r apps/web/public apps/web/.next/standalone/apps/web/public
+    startCommand: node apps/web/.next/standalone/apps/web/server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: HOSTNAME # the server must listen on all addresses, not just localhost
+        value: 0.0.0.0
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: DATABASE_URL_APP # obd_app, Supabase transaction pooler (port 6543)
+        sync: false
+      - key: STORAGE_S3_ENDPOINT
+        sync: false
+      - key: STORAGE_S3_REGION
+        value: ap-south-1
+      - key: STORAGE_S3_ACCESS_KEY_ID
+        sync: false
+      - key: STORAGE_S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: STORAGE_BUCKET
+        value: obd-files
