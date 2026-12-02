@@ -9,8 +9,8 @@ export const LOGO_SIZE = 256;
 export const LOGO_MAX_BYTES = 120_000;
 
 /** Defaults used until a business picks its own colours (the original onbusinessdesk look). */
-export const DEFAULT_PRIMARY = "#4255f5";
-export const DEFAULT_SECONDARY = "#0e1424";
+export const DEFAULT_PRIMARY = "#1e3a5f";
+export const DEFAULT_SECONDARY = "#111827";
 
 export const DEPARTMENT_KEYS = ["projects", "finance", "admin"] as const;
 export type DepartmentKey = (typeof DEPARTMENT_KEYS)[number];

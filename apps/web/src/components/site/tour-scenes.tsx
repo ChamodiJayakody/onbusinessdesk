@@ -300,10 +300,10 @@ export function InvoiceScene() {
 type Chip = { day: number; label: string; className: string; delay?: string };
 
 const CHIPS: Chip[] = [
-  { day: 3, label: "Team stand-up", className: "bg-[#e6ecff] text-[#2f46c4]" },
+  { day: 3, label: "Team stand-up", className: "bg-[#e6ecf4] text-[#1e3a5f]" },
   { day: 11, label: "INV-0006 due", className: "bg-[#fff3dc] text-[#9a5b00]" },
-  { day: 19, label: "Review expenses", className: "bg-[#e6ecff] text-[#2f46c4]" },
-  { day: 27, label: "Pilot demo", className: "bg-[#efe6ff] text-[#6a35c9]" },
+  { day: 19, label: "Review expenses", className: "bg-[#e6ecf4] text-[#1e3a5f]" },
+  { day: 27, label: "Pilot demo", className: "bg-[#e9ecf1] text-[#475569]" },
   { day: 30, label: "INV-0007 due", className: "bg-[#fff3dc] text-[#9a5b00]" },
   { day: 24, label: "Client call 3 pm", className: "bg-[#e3f7ec] text-[#13703f]", delay: "2.6s" },
 ];

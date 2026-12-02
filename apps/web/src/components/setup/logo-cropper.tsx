@@ -122,7 +122,7 @@ export function LogoCropper({
       {!loaded ? (
         <label
           htmlFor="logo-file"
-          className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-[#aeb8f7] bg-card px-4 py-9 text-center transition-colors hover:border-primary focus-within:border-primary"
+          className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed border-[#b7bfcc] bg-card px-4 py-9 text-center transition-colors hover:border-primary focus-within:border-primary"
         >
           <span className="flex size-12 items-center justify-center rounded-full bg-secondary text-primary">
             <ImageUp className="size-6" aria-hidden />

@@ -11,7 +11,7 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
           background: `conic-gradient(#ffffff 0 ${pct}%, rgb(255 255 255 / 0.25) ${pct}% 100%)`,
         }}
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-[#5050f0] text-[11px] font-bold">
+        <span className="flex size-8 items-center justify-center rounded-full bg-[#1e3a5f] text-[11px] font-bold">
           {total ? `${done}/${total}` : "—"}
         </span>
       </div>

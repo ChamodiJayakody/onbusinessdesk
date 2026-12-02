@@ -37,7 +37,7 @@ export function brandingFromRow(row: {
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" || v === undefined ? null : v), schema.nullable());
 
-const colour = optional(z.string().refine(isHexColor, "Pick a colour like #4255f5"));
+const colour = optional(z.string().refine(isHexColor, "Pick a colour like #1e3a5f"));
 const logo = optional(
   z.string().superRefine((v, ctx) => {
     const r = checkLogoDataUrl(v);

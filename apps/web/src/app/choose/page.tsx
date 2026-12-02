@@ -166,7 +166,7 @@ export default async function ChoosePage() {
           <li>
             <Link
               href="/onboarding"
-              className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#aeb8f7] bg-card/60 text-primary transition-colors hover:border-primary hover:bg-card sm:aspect-auto sm:h-full sm:min-h-[200px]"
+              className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#b7bfcc] bg-card/60 text-primary transition-colors hover:border-primary hover:bg-card sm:aspect-auto sm:h-full sm:min-h-[200px]"
             >
               <span className="flex size-14 items-center justify-center rounded-full bg-secondary">
                 <Plus className="size-7" strokeWidth={2.2} aria-hidden />

@@ -22,6 +22,7 @@ const STEPS = ["Name", "Logo", "Colours", "Departments"] as const;
 
 /** Ready-made colour pairs: the first is the buttons and links, the second the sidebar. */
 const PRESETS = [
+  { label: "Navy", primary: "#1e3a5f", secondary: "#111827" },
   { label: "Indigo", primary: "#4255f5", secondary: "#0e1424" },
   { label: "Emerald", primary: "#0a7d5a", secondary: "#10231c" },
   { label: "Crimson", primary: "#c4314b", secondary: "#2a1218" },
@@ -66,7 +67,7 @@ function ColourField({
         />
       </div>
       <p className={cn("text-xs", valid ? "text-muted-foreground" : "text-destructive")}>
-        {valid ? hint : "Use a colour like #4255f5"}
+        {valid ? hint : "Use a colour like #1e3a5f"}
       </p>
     </div>
   );

@@ -93,13 +93,13 @@ function PlanCard({ plan, current }: { plan: Plan; current: boolean }) {
     <article
       className={cn(
         "flex flex-col gap-4 rounded-lg border bg-card p-4",
-        current && "border-2 border-[#3d5afe] shadow-[0_8px_24px_rgb(61_90_254/0.15)]",
+        current && "border-2 border-[#1e3a5f] shadow-[0_8px_24px_rgb(30_58_95/0.15)]",
       )}
     >
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-lg font-extrabold">{plan.name}</h2>
         {current && (
-          <span className="rounded-full bg-[#d8e2ff] px-2.5 py-0.5 text-xs font-bold text-[#3d5afe]">
+          <span className="rounded-full bg-[#dde6f1] px-2.5 py-0.5 text-xs font-bold text-[#1e3a5f]">
             Current plan
           </span>
         )}

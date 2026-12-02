@@ -300,7 +300,7 @@ export function HomeView({
                 label="In (month)"
                 value={Number(finance.moneyIn)}
                 max={flowMax}
-                color="#4255f5"
+                color="#1e3a5f"
                 money={formatMoney(finance.moneyIn, "").trim()}
               />
               <Bar

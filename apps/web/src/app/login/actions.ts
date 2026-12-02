@@ -13,12 +13,11 @@ function readForm(formData: FormData) {
   };
 }
 
-/** Back to the login page with a message, on the same tab (sign in or create account). */
+/** Back to the sign-in or create-account page with a message. */
 function back(key: "error" | "message", text: string, next: string, signup = false): never {
   const q = new URLSearchParams({ [key]: text });
   if (next) q.set("next", next);
-  if (signup) q.set("mode", "signup");
-  redirect(`/login?${q.toString()}`);
+  redirect(`${signup ? "/signup" : "/login"}?${q.toString()}`);
 }
 
 export async function signIn(formData: FormData) {
@@ -43,12 +42,12 @@ export async function signUp(formData: FormData) {
   if (error) back("error", error.message, next, true);
   // With "Confirm email" on, there is no session yet: the person must click the email link first.
   if (!data.session)
-    back("message", "Check your email and click the link to finish signing up.", next);
+    back("message", "Check your email and click the link to finish signing up.", next, true);
   redirect(next || "/choose");
 }
 
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect("/"); // back to the public home page
 }
