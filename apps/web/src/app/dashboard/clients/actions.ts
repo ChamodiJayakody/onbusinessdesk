@@ -17,7 +17,7 @@ export async function createContactAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
   await submit(async () => void (await createContact(getDb(), actor, org.id, fields(formData))), {
     ok: "/dashboard/clients",
-    error: "/dashboard/clients",
+    error: "/dashboard/clients?tab=new",
   });
 }
 

@@ -1,3 +1,5 @@
+import { siteUrl } from "./env";
+
 /**
  * The join page accepts the whole invitation link or just the token part of it.
  * Anything else is passed on as-is and the server says it's not valid.
@@ -13,4 +15,9 @@ export function tokenFromInput(input: string): string {
   const m = v.match(/token=([^&\s]+)/);
   if (m?.[1]) return decodeURIComponent(m[1]);
   return v;
+}
+
+/** The full link an invited person opens. */
+export function inviteLink(token: string): string {
+  return `${siteUrl()}/invite?token=${encodeURIComponent(token)}`;
 }

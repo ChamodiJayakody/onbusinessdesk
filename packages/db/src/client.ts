@@ -30,3 +30,11 @@ export async function withTenant<T>(db: Db, ctx: TenantContext, fn: (tx: Tx) => 
     return fn(tx);
   });
 }
+
+/**
+ * Switches the business (org) for the rest of the current transaction. Used when one transaction
+ * first reads the person's own businesses (no org yet) and then works inside the chosen one.
+ */
+export async function setTenantOrg(tx: Tx, orgId: string) {
+  await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
+}

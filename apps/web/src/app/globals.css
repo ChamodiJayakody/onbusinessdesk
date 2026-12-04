@@ -4,32 +4,32 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * onbusinessdesk theme. A dark navy frame (sidebar and top bar) around a light content sheet.
+ * onbusinessdesk theme. A dark graphite frame (sidebar and top bar) around a light content sheet.
  * Font: Plus Jakarta Sans (self-hosted from @fontsource, so no request to Google).
  * Components only use these tokens, so a colour changes here, once.
  */
 :root {
   --radius: 0.5rem;
-  --background: #f3f5fa; /* the content sheet */
-  --foreground: #121733;
+  --background: #f4f5f7; /* the content sheet */
+  --foreground: #151a24;
   --card: #ffffff;
-  --card-foreground: #121733;
-  --primary: #4255f5;
+  --card-foreground: #151a24;
+  --primary: #1e3a5f;
   --primary-foreground: #ffffff;
-  --secondary: #eef0ff;
-  --secondary-foreground: #3346d8;
-  --muted: #f0f2f7;
-  --muted-foreground: #5f6780; /* 5:1 on the sheet */
-  --accent: #eef0ff;
-  --accent-foreground: #121733;
+  --secondary: #e9eef5;
+  --secondary-foreground: #1e3a5f;
+  --muted: #eef0f3;
+  --muted-foreground: #5a6372; /* 5.5:1 on the sheet */
+  --accent: #e9eef5;
+  --accent-foreground: #151a24;
   --destructive: #c42b2f;
-  --border: #e3e6ef;
-  --input: #dde1ec;
-  --ring: #4255f5;
+  --border: #e1e4e9;
+  --input: #d8dce2;
+  --ring: #1e3a5f;
   /* the dark frame */
-  --frame: #0e1424;
-  --frame-foreground: #c3c8d6;
-  --frame-muted: #8a92aa; /* section labels: 5.8:1 on the frame */
+  --frame: #111827;
+  --frame-foreground: #c8cdd6;
+  --frame-muted: #8d95a3; /* section labels: 5.8:1 on the frame */
   --frame-line: rgb(255 255 255 / 0.08);
 }
 
@@ -74,96 +74,10 @@
 @utility bg-brand-gradient {
   background-image: linear-gradient(
     100deg,
-    var(--brand-from, #3d5afe) 0%,
-    var(--brand-via, #5b4cf2) 55%,
-    var(--brand-to, #8e4df0) 100%
+    var(--brand-from, #1b365d) 0%,
+    var(--brand-via, #1f4070) 55%,
+    var(--brand-to, #27517f) 100%
   );
-}
-
-/* Landing-page product tour: a small cursor that moves, clicks and lets things appear. */
-@keyframes tour-cursor {
-  0% {
-    transform: translate(var(--x0), var(--y0));
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  34% {
-    transform: translate(var(--x1), var(--y1)) scale(1);
-  }
-  40% {
-    transform: translate(var(--x1), var(--y1)) scale(0.85);
-  }
-  46% {
-    transform: translate(var(--x1), var(--y1)) scale(1);
-  }
-  78%,
-  100% {
-    transform: translate(var(--x2), var(--y2));
-    opacity: 1;
-  }
-}
-@keyframes tour-pop {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes tour-hide {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-@keyframes tour-ripple {
-  0% {
-    transform: scale(0.3);
-    opacity: 0.55;
-  }
-  100% {
-    transform: scale(1.8);
-    opacity: 0;
-  }
-}
-.tour-cursor {
-  animation: tour-cursor 6s ease-in-out forwards;
-}
-.tour-pop {
-  opacity: 0;
-  animation: tour-pop 0.45s ease-out forwards;
-  animation-delay: var(--d, 0s);
-}
-.tour-hide {
-  animation: tour-hide 0.01s forwards;
-  animation-delay: var(--d, 0s);
-}
-.tour-ripple {
-  opacity: 0;
-  animation: tour-ripple 0.7s ease-out forwards;
-  animation-delay: var(--d, 2.4s);
-}
-@media (prefers-reduced-motion: reduce) {
-  .tour-cursor {
-    animation: none;
-    transform: translate(var(--x2), var(--y2));
-  }
-  .tour-pop {
-    animation: none;
-    opacity: 1;
-  }
-  .tour-hide {
-    animation: none;
-    opacity: 0;
-    visibility: hidden;
-  }
-  .tour-ripple {
-    animation: none;
-  }
 }
 
 /* Landing-page product tour: a small cursor that moves, clicks and lets things appear. */

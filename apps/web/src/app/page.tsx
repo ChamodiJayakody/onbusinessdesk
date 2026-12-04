@@ -32,13 +32,13 @@ export default function LandingPage() {
           <Link href="/login">Sign in</Link>
         </Button>
         <Button asChild size="sm">
-          <Link href="/login?mode=signup">Sign up</Link>
+          <Link href="/signup">Sign up</Link>
         </Button>
       </SiteHeader>
 
       <main className="mx-auto grid w-full max-w-[1100px] gap-12 pt-14">
         <section className="mx-auto grid max-w-[680px] justify-items-center gap-5 text-center">
-          <span className="rounded-md border border-[#c9d2fb] bg-[#e4e9ff] px-2.5 py-1 text-xs font-bold tracking-[0.08em] text-[#3d4fd1] uppercase">
+          <span className="rounded-md border border-[#cfd6e0] bg-[#e6ebf2] px-2.5 py-1 text-xs font-bold tracking-[0.08em] text-[#1e3a5f] uppercase">
             Business OS for small teams
           </span>
           <h1 className="text-[40px] leading-[1.1] font-extrabold tracking-tight sm:text-5xl">
@@ -52,7 +52,7 @@ export default function LandingPage() {
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Button asChild size="lg">
-              <Link href="/login?mode=signup">Sign up free</Link>
+              <Link href="/signup">Sign up free</Link>
             </Button>
             <Button asChild size="lg" variant="outline">
               <Link href="/login">Sign in</Link>

@@ -13,12 +13,11 @@ function readForm(formData: FormData) {
   };
 }
 
-/** Back to the login page with a message, on the same tab (sign in or create account). */
+/** Back to the sign-in or create-account page with a message. */
 function back(key: "error" | "message", text: string, next: string, signup = false): never {
   const q = new URLSearchParams({ [key]: text });
   if (next) q.set("next", next);
-  if (signup) q.set("mode", "signup");
-  redirect(`/login?${q.toString()}`);
+  redirect(`${signup ? "/signup" : "/login"}?${q.toString()}`);
 }
 
 export async function signIn(formData: FormData) {
@@ -31,6 +30,10 @@ export async function signIn(formData: FormData) {
 
 export async function signUp(formData: FormData) {
   const { email, password, next } = readForm(formData);
+  const fullName = String(formData.get("fullName") ?? "").trim();
+  if (fullName.length < 2 || fullName.length > 80) {
+    back("error", "Enter your full name (2 to 80 characters).", next, true);
+  }
   if (password.length < 8) back("error", "Use a password of at least 8 characters.", next, true);
   const supabase = await createClient();
   const callback = new URL("/auth/callback", siteUrl());
@@ -38,17 +41,18 @@ export async function signUp(formData: FormData) {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: callback.toString() },
+    // saved with the account, then copied to the app's own user row on first use
+    options: { emailRedirectTo: callback.toString(), data: { full_name: fullName } },
   });
   if (error) back("error", error.message, next, true);
   // With "Confirm email" on, there is no session yet: the person must click the email link first.
   if (!data.session)
-    back("message", "Check your email and click the link to finish signing up.", next);
+    back("message", "Check your email and click the link to finish signing up.", next, true);
   redirect(next || "/choose");
 }
 
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect("/login");
+  redirect("/"); // back to the public home page
 }

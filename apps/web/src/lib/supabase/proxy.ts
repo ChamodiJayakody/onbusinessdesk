@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseKey, supabaseUrl } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/login", "/auth", "/join", "/api/health"];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/join", "/api/health"];
 // "/" is the public landing page: exact match only (a prefix match would make every path public)
 const isLanding = (path: string) => path === "/";
 
@@ -40,7 +40,7 @@ export async function updateSession(request: NextRequest) {
     url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
-  if (loggedIn && (path === "/login" || path === "/")) {
+  if (loggedIn && (path === "/login" || path === "/signup" || path === "/")) {
     const url = request.nextUrl.clone();
     url.pathname = "/choose";
     url.search = "";

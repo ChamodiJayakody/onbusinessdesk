@@ -68,8 +68,8 @@ describe("colours", () => {
     expect(contrastRatio(t.frame, "#ffffff")).toBeGreaterThanOrEqual(7);
   });
   it("falls back to the defaults for missing or bad colours", () => {
-    expect(buildTheme(null, null).primary).toBe("#4255f5");
-    expect(buildTheme("nope", "also nope").frame).toBe("#0e1424");
+    expect(buildTheme(null, null).primary).toBe("#1e3a5f");
+    expect(buildTheme("nope", "also nope").frame).toBe("#111827");
   });
 });
 

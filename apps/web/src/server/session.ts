@@ -1,27 +1,33 @@
 import "server-only";
-import {
-  getMyAccess,
-  getOrganizationForMember,
-  listMyOrganizations,
-  type Access,
-  type Actor,
-  type OrgSummary,
-} from "@obd/application";
+import { loadWorkspace, type Access, type Actor, type WorkspaceOrg } from "@obd/application";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getDb } from "./db";
 
 export const ACTIVE_ORG_COOKIE = "obd_org_id";
 
-/** The logged-in person, verified by Supabase. Redirects to /login if not logged in. */
-export async function requireActor(): Promise<Actor> {
+/**
+ * The logged-in person, verified by Supabase. Redirects to /login if not logged in.
+ * `cache` makes it run once per request, however many layouts and pages ask for it.
+ */
+export const requireActor = cache(async (): Promise<Actor> => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub || typeof claims.email !== "string") redirect("/login");
-  return { userId: claims.sub, email: claims.email };
-}
+  const meta = claims.user_metadata as { full_name?: unknown } | undefined;
+  const name = typeof meta?.full_name === "string" ? meta.full_name.trim() : "";
+  return { userId: claims.sub, email: claims.email, name: name || null };
+});
+
+/** My name and businesses, read once per request (one database transaction). */
+const workspace = cache(async () => {
+  const actor = await requireActor();
+  const wanted = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value ?? null;
+  return { actor, ...(await loadWorkspace(getDb(), actor, wanted)) };
+});
 
 /**
  * The business the person is working in. The cookie only *suggests* an org;
@@ -29,18 +35,19 @@ export async function requireActor(): Promise<Actor> {
  */
 export async function requireActiveOrg(): Promise<{
   actor: Actor;
-  org: OrgSummary;
-  orgs: OrgSummary[];
+  org: WorkspaceOrg;
+  orgs: WorkspaceOrg[];
   access: Access;
+  myName: string | null;
+  myAvatarVersion: string | null;
 }> {
-  const actor = await requireActor();
-  const db = getDb();
-  const orgs = await listMyOrganizations(db, actor);
-  if (orgs.length === 0) redirect("/choose");
+  const { actor, org, orgs, access, myName, myAvatarVersion } = await workspace();
+  if (!org || !access) redirect("/choose");
+  return { actor, org, orgs, access, myName, myAvatarVersion };
+}
 
-  const wanted = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
-  const org = (wanted && (await getOrganizationForMember(db, actor, wanted))) || orgs[0]!;
-  const access = await getMyAccess(db, actor, org.id);
-  if (!access) redirect("/choose");
-  return { actor, org, orgs, access };
+/** For pages outside a business (the picker, setup): my name and businesses, without choosing one. */
+export async function loadMyWorkspace() {
+  const { actor, orgs, myName, myAvatarVersion } = await workspace();
+  return { actor, orgs, myName, myAvatarVersion };
 }

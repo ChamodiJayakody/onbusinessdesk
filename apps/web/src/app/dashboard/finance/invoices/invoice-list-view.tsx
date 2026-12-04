@@ -107,7 +107,7 @@ export function InvoiceListView({
           label="Clients owe you"
           value={money(list.outstanding)}
           icon={Wallet}
-          tile="text-[#3d5afe]"
+          tile="text-[#1e3a5f]"
         />
         <Stat
           label="Overdue"

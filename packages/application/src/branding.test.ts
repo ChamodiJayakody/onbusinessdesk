@@ -99,4 +99,21 @@ describe.skipIf(!url)("business branding", () => {
     const got = await getOrganizationForMember(db, owner, org.id);
     expect(got?.branding.primaryColor).toBeNull();
   });
+  it("changes only what is sent: departments later keep the logo and colours", async () => {
+    const org = await createOrganization(db, owner, {
+      name: "Grow Co",
+      logoPng: logo(256, 256),
+      primaryColor: "#0a7d5a",
+      departments: ["finance"],
+    });
+    await updateBranding(db, owner, org.id, { departments: ["finance", "projects"] });
+    const got = await getOrganizationForMember(db, owner, org.id);
+    expect(got?.branding.departments).toEqual(["projects", "finance", "admin"]);
+    expect(got?.branding.logoPng).toBe(logo(256, 256));
+    expect(got?.branding.primaryColor).toBe("#0a7d5a");
+    await updateBranding(db, owner, org.id, { logoPng: null, primaryColor: "#aa3355" });
+    const after = await getOrganizationForMember(db, owner, org.id);
+    expect(after?.branding.logoPng).toBeNull();
+    expect(after?.branding.departments).toEqual(["projects", "finance", "admin"]);
+  });
 });

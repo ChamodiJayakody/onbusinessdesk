@@ -13,8 +13,16 @@ export const selectClass = `h-10 ${fieldClass}`;
 export const TASK_STATUS_LABELS: Record<string, string> = {
   todo: "To do",
   in_progress: "In progress",
+  in_review: "In review",
   done: "Done",
 };
+export const TASK_PRIORITY_LABELS: Record<string, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
+};
+export const TASK_TAG_LABELS: Record<string, string> = { dev: "Dev", qa: "QA" };
 export const taskStatusLabel = (s: string) => TASK_STATUS_LABELS[s] ?? s;
 
 /** Today's date (YYYY-MM-DD) in the business's timezone. All pilot businesses use Asia/Colombo. */

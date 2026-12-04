@@ -169,7 +169,7 @@ export function AccountMenu({
             onClick={() => setOpen(false)}
             className={cn(item, "font-bold text-primary hover:bg-muted")}
           >
-            <span className="flex size-9 items-center justify-center rounded-md border-[1.5px] border-dashed border-[#aeb8f7]">
+            <span className="flex size-9 items-center justify-center rounded-md border-[1.5px] border-dashed border-[#b7bfcc]">
               <Plus className="size-4" strokeWidth={2.4} />
             </span>
             Add a business

@@ -41,7 +41,7 @@ export function InviteForm({ roles }: { roles: { key: string; label: string }[] 
         <div className="grid gap-2 rounded-md border bg-muted/40 p-3 text-sm">
           <p>
             Invitation created for <strong>{state.email}</strong>. Send them this link (valid for 7
-            days, shown only once):
+            days; you can copy it again later under Pending invitations):
           </p>
           <Input readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} />
           {state.invitationId && (

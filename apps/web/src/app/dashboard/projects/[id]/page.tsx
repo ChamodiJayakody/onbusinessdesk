@@ -1,3 +1,4 @@
+import { displayName } from "@obd/domain";
 import {
   AppError,
   getProject,
@@ -20,7 +21,12 @@ import {
   updateProjectAction,
 } from "../actions";
 import { ProjectFields } from "../project-fields";
-import { TaskList } from "../task-list";
+import { TaskList } from "@/components/tasks/task-list";
+import { EmptyState } from "@/components/section/empty-state";
+import { listView } from "@/server/list-view";
+import { ViewToggle } from "@/components/section/view-toggle";
+import { todayIn } from "@/lib/labels";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { BackLink } from "@/components/page-header";
 import { Attachments } from "@/components/files/attachments";
@@ -30,11 +36,12 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; view?: string }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, view: viewParam } = await searchParams;
+  const view = await listView(viewParam);
   const db = getDb();
   const project = await getProject(db, actor, org.id, id).catch((e) => {
     if (e instanceof AppError) notFound();
@@ -56,10 +63,39 @@ export default async function ProjectPage({
     : [];
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-4">
+    <div className="grid w-full max-w-6xl gap-4">
       <BackLink href="/dashboard/projects">Projects</BackLink>
       <PageHeader eyebrow="Project" title={project.name} />
       <FormError message={error} />
+
+      {tasks.can.read && (
+        <section className="grid gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold">Tasks ({tasks.tasks.length})</h2>
+            <div className="flex items-center gap-2">
+              <ViewToggle view={view} />
+              {tasks.can.create && (
+                <Button asChild size="sm">
+                  <Link href={`/dashboard/tasks?tab=new&project=${project.id}`}>New task</Link>
+                </Button>
+              )}
+            </div>
+          </div>
+          {tasks.tasks.length === 0 ? (
+            <EmptyState
+              title="No tasks yet"
+              text="Break the project into tasks and put people on them."
+              action={
+                tasks.can.create
+                  ? { label: "New task", href: `/dashboard/tasks?tab=new&project=${project.id}` }
+                  : undefined
+              }
+            />
+          ) : (
+            <TaskList tasks={tasks.tasks} view={view} today={todayIn()} showProject={false} />
+          )}
+        </section>
+      )}
 
       <Card>
         <CardHeader>
@@ -109,13 +145,6 @@ export default async function ProjectPage({
         </CardContent>
       </Card>
 
-      <TaskList
-        projectId={project.id}
-        data={tasks}
-        members={project.members.map((m) => ({ userId: m.userId, name: m.fullName ?? m.email }))}
-        actorId={actor.userId}
-      />
-
       <Card>
         <CardHeader>
           <CardTitle>People on this project</CardTitle>
@@ -128,7 +157,7 @@ export default async function ProjectPage({
             {project.members.map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-2 py-2">
                 <span>
-                  {m.fullName ?? m.email}
+                  {displayName(m.fullName, m.email)}
                   {m.userId === actor.userId && (
                     <span className="text-muted-foreground"> (you)</span>
                   )}
@@ -153,7 +182,7 @@ export default async function ProjectPage({
                 <select id="userId" name="userId" className={`${selectClass} min-w-56`}>
                   {addable.map((m) => (
                     <option key={m.userId} value={m.userId}>
-                      {m.fullName ?? m.email}
+                      {displayName(m.fullName, m.email)}
                     </option>
                   ))}
                 </select>

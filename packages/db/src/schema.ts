@@ -55,6 +55,8 @@ export const users = pgTable("users", {
   id: uuid("id").primaryKey(),
   email: text("email").notNull().unique(),
   fullName: text("full_name"),
+  // profile photo: data URL of a 256 x 256 PNG, checked like business logos (checkLogoDataUrl)
+  avatarPng: text("avatar_png"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -142,6 +144,9 @@ export const invitations = pgTable(
     email: text("email").notNull(), // stored lower-case
     roleKey: text("role_key").notNull(),
     tokenHash: text("token_hash").notNull(),
+    // The link's secret, kept so admins can copy the link again later. Joining also needs the
+    // one-time access code (codeHash), which is never stored readable.
+    linkSecret: text("link_secret"),
     // One-time access code the admin hands over separately from the link (sha256, never the code itself)
     codeHash: text("code_hash"),
     codeAttempts: integer("code_attempts").notNull().default(0), // wrong tries since the code was made
@@ -246,11 +251,18 @@ export const tasks = pgTable(
     projectId: uuid("project_id")
       .notNull()
       .references(() => projects.id, { onDelete: "cascade" }),
+    /** Task ID shown to people ("T-12"): counts up per business and is never reused. */
+    number: integer("number").notNull(),
     title: text("title").notNull(),
     description: text("description"),
-    status: text("status").notNull().default("todo"), // todo | in_progress | done
+    status: text("status").notNull().default("todo"), // todo | in_progress | in_review | done
+    priority: text("priority").notNull().default("medium"), // low | medium | high | urgent
+    tag: text("tag"), // dev | qa
+    progress: integer("progress").notNull().default(0), // 0..100
+    estimateMinutes: integer("estimate_minutes"),
     dueDate: date("due_date"),
-    assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+    /** Who asked for the work and checks it is done (defaults to whoever created the task). */
+    reporterId: uuid("reporter_id").references(() => users.id, { onDelete: "set null" }),
     createdBy: uuid("created_by").notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -258,8 +270,55 @@ export const tasks = pgTable(
   },
   (t) => [
     index("tasks_project_idx").on(t.projectId),
-    index("tasks_org_assignee_status_idx").on(t.orgId, t.assigneeId, t.status),
-    check("tasks_status_chk", sql`${t.status} in ('todo','in_progress','done')`),
+    uniqueIndex("tasks_org_number_uq").on(t.orgId, t.number),
+    check("tasks_status_chk", sql`${t.status} in ('todo','in_progress','in_review','done')`),
+    check("tasks_priority_chk", sql`${t.priority} in ('low','medium','high','urgent')`),
+    check("tasks_tag_chk", sql`${t.tag} in ('dev','qa')`),
+    check("tasks_progress_chk", sql`${t.progress} between 0 and 100`),
+    check("tasks_estimate_chk", sql`${t.estimateMinutes} between 0 and 100000`),
+  ],
+);
+
+/** The people working on a task (a task can have several). */
+export const taskAssignees = pgTable(
+  "task_assignees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("task_assignees_task_user_uq").on(t.taskId, t.userId),
+    index("task_assignees_org_user_idx").on(t.orgId, t.userId),
+  ],
+);
+
+/** Comments on a task, oldest first. */
+export const taskComments = pgTable(
+  "task_comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("task_comments_task_idx").on(t.taskId),
+    check("task_comments_body_chk", sql`length(${t.body}) between 1 and 4000`),
   ],
 );
 

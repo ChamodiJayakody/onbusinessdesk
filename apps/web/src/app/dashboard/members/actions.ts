@@ -4,6 +4,7 @@ import {
   AppError,
   changeMemberRole,
   generateInvitationCode,
+  renewInvitationLink,
   inviteMember,
   revokeInvitation,
   setMemberStatus,
@@ -11,7 +12,7 @@ import {
 } from "@obd/application";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { siteUrl } from "@/lib/env";
+import { inviteLink } from "@/lib/invite-link";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
@@ -37,7 +38,7 @@ export async function inviteMemberAction(
     });
     revalidatePath("/dashboard/members");
     // Email sending comes later (Resend). For now the inviter copies this link and sends it.
-    return { link: `${siteUrl()}/invite?token=${encodeURIComponent(token)}`, email, invitationId };
+    return { link: inviteLink(token), email, invitationId };
   } catch (e) {
     if (e instanceof AppError) return { error: e.message };
     throw e;
@@ -51,6 +52,21 @@ export async function generateCodeAction(invitationId: string): Promise<CodeStat
     const { code } = await generateInvitationCode(getDb(), actor, org.id, String(invitationId));
     revalidatePath("/dashboard/members");
     return { code };
+  } catch (e) {
+    if (e instanceof AppError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** "New link" on a pending invitation: replaces the link (the old one stops working). */
+export async function renewLinkAction(
+  invitationId: string,
+): Promise<{ link?: string; error?: string }> {
+  const { actor, org } = await requireActiveOrg();
+  try {
+    const { token } = await renewInvitationLink(getDb(), actor, org.id, String(invitationId));
+    revalidatePath("/dashboard/members");
+    return { link: inviteLink(token) };
   } catch (e) {
     if (e instanceof AppError) return { error: e.message };
     throw e;

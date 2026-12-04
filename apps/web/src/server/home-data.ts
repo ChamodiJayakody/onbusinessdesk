@@ -1,14 +1,7 @@
 import "server-only";
-import {
-  getFinanceDashboard,
-  getHomeSummary,
-  listPayments,
-  type Access,
-  type Actor,
-} from "@obd/application";
+import { getFinanceDashboard, getHomeSummary, type Access, type Actor } from "@obd/application";
 import { greeting, type QuickAction } from "@/components/home/home-view";
 import { todayIn } from "@/lib/labels";
-import { monthRange } from "@/lib/money";
 import { getDb } from "./db";
 
 /**
@@ -21,10 +14,9 @@ export async function loadHomeData(actor: Actor, orgId: string, access: Access) 
   const db = getDb();
   const may = (p: keyof typeof access.permissions) => Boolean(access.permissions[p]);
 
-  const [s, finance, payments] = await Promise.all([
+  const [s, finance] = await Promise.all([
     getHomeSummary(db, actor, orgId, today),
     may("finance.dashboard.read") ? getFinanceDashboard(db, actor, orgId, { month, today }) : null,
-    may("finance.payment.read") ? listPayments(db, actor, orgId, monthRange(month)) : null,
   ]);
   const actionsAllowed = (
     [
@@ -40,8 +32,6 @@ export async function loadHomeData(actor: Actor, orgId: string, access: Access) 
   return {
     s,
     finance,
-    recent: payments?.payments.filter((p) => !p.reversed).slice(0, 3) ?? [],
-    hasPayments: payments !== null,
     actionsAllowed,
     today,
     hello: greeting(),

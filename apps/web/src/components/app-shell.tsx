@@ -19,7 +19,6 @@ import {
   Tags,
   Users,
   UsersRound,
-  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -28,8 +27,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/lib/roles";
 import type { NavIcon, NavSection } from "@/lib/navigation";
-import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
+import { ProfileMenu } from "@/components/profile/profile-menu";
 import { AccountMenu, type Business } from "./account-menu";
 import { Logo } from "./logo";
 
@@ -49,7 +48,6 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   categories: Tags,
   team: UsersRound,
   settings: Settings,
-  billing: Wallet,
   "dept-projects": Briefcase,
   "dept-finance": Landmark,
   "dept-admin": ServerCog,
@@ -144,6 +142,8 @@ export function AppShell({
   sections,
   email,
   myName,
+  avatar,
+  showBilling,
   current,
   businesses,
   canOpenSettings,
@@ -152,7 +152,9 @@ export function AppShell({
 }: {
   sections: NavSection[];
   email: string;
-  myName: string | null;
+  myName: string;
+  avatar: string | null;
+  showBilling: boolean;
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
@@ -234,10 +236,10 @@ export function AppShell({
       <div
         className={cn(
           "flex pb-4",
-          compact ? "flex-col items-center gap-3" : "items-center justify-between px-1",
+          compact ? "flex-col items-center gap-3" : "items-center justify-between gap-2 px-1",
         )}
       >
-        <Link href="/dashboard" aria-label="onbusinessdesk home">
+        <Link href="/dashboard" aria-label="Home" className="min-w-0">
           <Logo
             compact={compact}
             business={{ name: current.name, logoUrl: current.logoUrl ?? null }}
@@ -461,7 +463,9 @@ export function AppShell({
       )}
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-3 px-4 py-2.5 md:px-2 md:pr-6 print:hidden">
+        <ProfileMenu name={myName} email={email} avatar={avatar} showBilling={showBilling} />
+        {/* phones only: the menu button and the business (on wider screens the sidebar shows it) */}
+        <header className="flex items-center gap-3 px-4 py-2.5 pr-16 md:hidden print:hidden">
           <button
             type="button"
             aria-label="Open menu"
@@ -470,26 +474,9 @@ export function AppShell({
           >
             <Menu className="size-5" />
           </button>
-          <span className="md:hidden">
-            <Logo business={{ name: current.name, logoUrl: current.logoUrl ?? null }} />
-          </span>
-          <p className="hidden min-w-0 items-center gap-2 text-sm md:flex">
-            <span className="truncate font-bold text-white">{current.name}</span>
-            <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 text-xs font-semibold text-frame-foreground">
-              {roleLabel(current.roleKey)}
-            </span>
-          </p>
-          <Link
-            href="/dashboard/profile"
-            aria-label="Your profile"
-            title="Your profile"
-            aria-current={pathname === "/dashboard/profile" ? "page" : undefined}
-            className="ml-auto flex size-10 items-center justify-center rounded-full bg-primary text-sm font-bold text-white ring-white/30 transition hover:ring-4 aria-[current=page]:ring-4"
-          >
-            {initials(myName ?? email)}
-          </Link>
+          <Logo business={{ name: current.name, logoUrl: current.logoUrl ?? null }} />
         </header>
-        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:rounded-tl-xl md:p-6 print:rounded-none print:bg-white print:p-0">
+        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:my-2 md:mr-2 md:rounded-xl md:p-6 md:pr-20 print:m-0 print:rounded-none print:bg-white print:p-0">
           {children}
         </main>
       </div>

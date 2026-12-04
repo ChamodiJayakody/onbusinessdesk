@@ -4,6 +4,7 @@ import {
   organizations,
   projectMembers,
   projects,
+  taskAssignees,
   tasks,
   users,
   withTenant,
@@ -76,7 +77,10 @@ export type HomeSummary = {
 const BUSINESS_TIMEZONE = "Asia/Colombo";
 
 const OPEN_PROJECT = notInArray(projects.status, ["completed", "archived"]);
-const assigneeName = sql<string | null>`coalesce(${users.fullName}, ${users.email})`;
+/** The task's people, by name ("Nimali Perera, Kasun"), or null when nobody is on it. */
+const assigneeName = sql<
+  string | null
+>`(select string_agg(coalesce(nullif(trim(u.full_name), ''), split_part(u.email, '@', 1)), ', ' order by ta.created_at) from ${taskAssignees} ta join ${users} u on u.id = ta.user_id where ta.task_id = ${tasks.id})`;
 
 /** "today" is passed in (YYYY-MM-DD in the business's timezone), which also keeps this testable. */
 export async function getHomeSummary(
@@ -126,7 +130,7 @@ export async function getHomeSummary(
     if (scope("project.task.read")) {
       const mine = and(
         eq(tasks.orgId, orgId),
-        eq(tasks.assigneeId, actor.userId),
+        sql`exists (select 1 from ${taskAssignees} ta where ta.task_id = ${tasks.id} and ta.user_id = ${actor.userId})`,
         ne(tasks.status, "done"),
         ne(projects.status, "archived"),
       );
@@ -160,7 +164,7 @@ export async function getHomeSummary(
         .where(
           and(
             eq(tasks.orgId, orgId),
-            eq(tasks.assigneeId, actor.userId),
+            sql`exists (select 1 from ${taskAssignees} ta where ta.task_id = ${tasks.id} and ta.user_id = ${actor.userId})`,
             eq(tasks.status, "done"),
             sql`(${tasks.completedAt} at time zone ${BUSINESS_TIMEZONE})::date = ${today}`,
           ),
@@ -246,7 +250,6 @@ export async function getHomeSummary(
           })
           .from(tasks)
           .innerJoin(projects, eq(projects.id, tasks.projectId))
-          .leftJoin(users, eq(users.id, tasks.assigneeId))
           .where(overdue)
           .orderBy(asc(tasks.dueDate))
           .limit(LIST_LIMIT);
@@ -263,7 +266,7 @@ export async function getHomeSummary(
             and(
               assignFilter,
               eq(tasks.orgId, orgId),
-              isNull(tasks.assigneeId),
+              sql`not exists (select 1 from ${taskAssignees} ta where ta.task_id = ${tasks.id})`,
               ne(tasks.status, "done"),
               ne(projects.status, "archived"),
             ),

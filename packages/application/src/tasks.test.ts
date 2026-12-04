@@ -7,9 +7,13 @@ import {
   setProjectArchived,
 } from "./projects";
 import {
+  addTaskComment,
   createTask,
   deleteTask,
+  getTask,
   listMyTasks,
+  listTaskProjects,
+  listTasks,
   listProjectTasks,
   setTaskStatus,
   updateTask,
@@ -45,16 +49,16 @@ describe.skipIf(!url)("tasks", () => {
     const { id } = await createTask(db, t.owner, t.orgId, t.projectId, {
       title: "Write copy",
       dueDate: "2026-11-20",
-      assigneeId: t.member.userId,
+      assigneeIds: [t.member.userId],
     });
     await createTask(db, t.owner, t.orgId, t.projectId, {
       title: "No date",
-      assigneeId: t.member.userId,
+      assigneeIds: [t.member.userId],
     });
     await createTask(db, t.owner, t.orgId, t.projectId, {
       title: "Sooner",
       dueDate: "2026-11-18",
-      assigneeId: t.member.userId,
+      assigneeIds: [t.member.userId],
     });
 
     expect((await listMyTasks(db, t.member, t.orgId)).map((x) => x.title)).toEqual([
@@ -80,11 +84,11 @@ describe.skipIf(!url)("tasks", () => {
     const pm = t.project_manager;
     const theirs = await createTask(db, pm, t.orgId, t.projectId, {
       title: "PM's task",
-      assigneeId: pm.userId,
+      assigneeIds: [pm.userId],
     });
     const assigned = await createTask(db, pm, t.orgId, t.projectId, {
       title: "For member",
-      assigneeId: t.member.userId,
+      assigneeIds: [t.member.userId],
     });
 
     // create: may take a task themselves, but not hand one to someone else
@@ -92,7 +96,7 @@ describe.skipIf(!url)("tasks", () => {
       await code(
         createTask(db, t.member, t.orgId, t.projectId, {
           title: "Mine",
-          assigneeId: t.member.userId,
+          assigneeIds: [t.member.userId],
         }),
       ),
     ).toBe("OK");
@@ -101,15 +105,15 @@ describe.skipIf(!url)("tasks", () => {
     ).toBe("OK");
     expect(
       await code(
-        createTask(db, t.member, t.orgId, t.projectId, { title: "Push", assigneeId: pm.userId }),
+        createTask(db, t.member, t.orgId, t.projectId, { title: "Push", assigneeIds: [pm.userId] }),
       ),
     ).toBe("FORBIDDEN");
 
     // update: own tasks yes, other people's no, and no re-assigning to others
-    const edit = (assigneeId: string | null) => ({
+    const edit = (assignee: string) => ({
       title: "For member",
       status: "in_progress",
-      assigneeId,
+      assigneeIds: [assignee],
     });
     expect(await code(updateTask(db, t.member, t.orgId, assigned.id, edit(t.member.userId)))).toBe(
       "OK",
@@ -144,9 +148,13 @@ describe.skipIf(!url)("tasks", () => {
 
     await addProjectMember(db, t.owner, t.orgId, t.projectId, pm.userId);
     // the assignee must be on the project
-    const give = (assigneeId: string) =>
+    const give = (assignee: string) =>
       code(
-        updateTask(db, pm, t.orgId, task.id, { title: "Owner's task", status: "todo", assigneeId }),
+        updateTask(db, pm, t.orgId, task.id, {
+          title: "Owner's task",
+          status: "todo",
+          assigneeIds: [assignee],
+        }),
       );
     expect(await give(t.member.userId)).toBe("VALIDATION");
     await addProjectMember(db, pm, t.orgId, t.projectId, t.member.userId);
@@ -187,18 +195,20 @@ describe.skipIf(!url)("tasks", () => {
     const t = await setup(["member"], ["member"]);
     const open = await createTask(db, t.owner, t.orgId, t.projectId, {
       title: "Open",
-      assigneeId: t.member.userId,
+      assigneeIds: [t.member.userId],
     });
     const done = await createTask(db, t.owner, t.orgId, t.projectId, {
       title: "Done",
-      assigneeId: t.member.userId,
+      assigneeIds: [t.member.userId],
     });
     await setTaskStatus(db, t.member, t.orgId, done.id, "done");
 
     await removeProjectMember(db, t.owner, t.orgId, t.projectId, t.member.userId);
     const after = (await listProjectTasks(db, t.owner, t.orgId, t.projectId)).tasks;
-    expect(after.find((x) => x.id === open.id)?.assigneeId).toBeNull();
-    expect(after.find((x) => x.id === done.id)?.assigneeId).toBe(t.member.userId); // history kept
+    expect(after.find((x) => x.id === open.id)?.assignees).toEqual([]);
+    expect(after.find((x) => x.id === done.id)?.assignees.map((a) => a.userId)).toEqual([
+      t.member.userId,
+    ]); // history kept
     expect(await listMyTasks(db, t.member, t.orgId)).toEqual([]);
 
     await setProjectArchived(db, t.owner, t.orgId, t.projectId, true);
@@ -214,7 +224,82 @@ describe.skipIf(!url)("tasks", () => {
     const make = (input: object) => code(createTask(db, t.owner, t.orgId, t.projectId, input));
     expect(await make({ title: "x" })).toBe("VALIDATION");
     expect(await make({ title: "Bad date", dueDate: "soon" })).toBe("VALIDATION");
-    expect(await make({ title: "Bad person", assigneeId: "nobody" })).toBe("VALIDATION");
+    expect(await make({ title: "Bad person", assigneeIds: ["nobody"] })).toBe("VALIDATION");
+    expect(await make({ title: "Bad estimate", estimate: "soon" })).toBe("VALIDATION");
+    expect(await make({ title: "Bad progress", progress: "150" })).toBe("VALIDATION");
+    expect(await make({ title: "Bad tag", tag: "ops" })).toBe("VALIDATION");
     expect(await code(deleteTask(db, t.owner, t.orgId, "not-a-uuid"))).toBe("NOT_FOUND");
+  });
+  it("keeps the full task: number, people, priority, tag, progress, estimate and comments", async () => {
+    const t = await setup(["member", "project_manager"], ["member", "project_manager"]);
+    const a = await createTask(db, t.owner, t.orgId, t.projectId, {
+      title: "Build login page",
+      description: "Long text\n".repeat(500),
+      priority: "high",
+      tag: "dev",
+      progress: "40",
+      estimate: "2h 30m",
+      dueDate: "2026-12-20",
+      reporterId: t.project_manager.userId,
+      assigneeIds: [t.member.userId, t.project_manager.userId, t.member.userId],
+    });
+    const b = await createTask(db, t.owner, t.orgId, t.projectId, {
+      title: "Test login page",
+      tag: "qa",
+    });
+    expect(b.number).toBe(a.number + 1);
+
+    const got = await getTask(db, t.member, t.orgId, a.id);
+    expect(got).toMatchObject({
+      number: a.number,
+      priority: "high",
+      tag: "dev",
+      progress: 40,
+      estimateMinutes: 150,
+      dueDate: "2026-12-20",
+      reporter: { userId: t.project_manager.userId },
+    });
+    expect(got.assignees.map((p) => p.userId).sort()).toEqual(
+      [t.member.userId, t.project_manager.userId].sort(),
+    );
+    expect(got.projectPeople.length).toBe(3);
+
+    // anyone on the task can comment; the comment shows with the author's name
+    await addTaskComment(db, t.member, t.orgId, a.id, "Started on the form.");
+    await expect(addTaskComment(db, t.member, t.orgId, a.id, "   ")).rejects.toThrow();
+    const withComment = await getTask(db, t.owner, t.orgId, a.id);
+    expect(withComment.comments.map((c) => c.body)).toEqual(["Started on the form."]);
+    expect(withComment.commentCount).toBe(1);
+
+    // done fills the progress bar; the lists filter by mine / open / done
+    await setTaskStatus(db, t.member, t.orgId, a.id, "done");
+    expect((await getTask(db, t.owner, t.orgId, a.id)).progress).toBe(100);
+    expect((await listTasks(db, t.member, t.orgId, "done")).map((x) => x.id)).toEqual([a.id]);
+    expect((await listTasks(db, t.owner, t.orgId, "open")).map((x) => x.id)).toEqual([b.id]);
+    expect(await listTasks(db, t.member, t.orgId, "mine")).toEqual([]);
+
+    // a member can't put someone else on a task, and people must be on the project
+    expect(
+      await code(
+        updateTask(db, t.member, t.orgId, b.id, {
+          title: "Test login page",
+          assigneeIds: [t.project_manager.userId],
+        }),
+      ),
+    ).toBe("FORBIDDEN");
+    const outsider = await makeTeam(db, "member");
+    expect(
+      await code(
+        createTask(db, t.owner, t.orgId, t.projectId, {
+          title: "Wrong person",
+          assigneeIds: [outsider.member.userId],
+        }),
+      ),
+    ).toBe("VALIDATION");
+
+    // the new-task form only offers projects I can add tasks to, with their people
+    const options = await listTaskProjects(db, t.member, t.orgId);
+    expect(options.map((o) => o.id)).toEqual([t.projectId]);
+    expect(options[0]?.canAssign).toBe(false);
   });
 });

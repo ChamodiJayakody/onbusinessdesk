@@ -28,6 +28,19 @@ export function JoinForm({ initialLink }: { initialLink: string }) {
           <Input id="email" value={s.email ?? ""} readOnly />
         </div>
         <div className="grid gap-1.5">
+          <Label htmlFor="fullName">Full name</Label>
+          <Input
+            id="fullName"
+            name="fullName"
+            autoComplete="name"
+            placeholder="e.g. Nimali Perera"
+            required
+            minLength={2}
+            maxLength={80}
+          />
+          <p className="text-xs text-muted-foreground">Your team will see this name.</p>
+        </div>
+        <div className="grid gap-1.5">
           <Label htmlFor="password">Create your password</Label>
           <Input
             id="password"

@@ -15,4 +15,4 @@ export function SiteHeader({ children }: { children?: React.ReactNode }) {
 
 /** The light grid background shared by the landing page and the business picker. */
 export const SITE_BACKGROUND =
-  "min-h-screen bg-[#eef0fa] bg-[linear-gradient(rgb(66_85_245/0.06)_1px,transparent_1px),linear-gradient(90deg,rgb(66_85_245/0.06)_1px,transparent_1px)] bg-[size:40px_40px] px-4 pt-4 pb-12 text-foreground sm:px-8";
+  "min-h-screen bg-[#f1f3f6] bg-[linear-gradient(rgb(30_58_95/0.05)_1px,transparent_1px),linear-gradient(90deg,rgb(30_58_95/0.05)_1px,transparent_1px)] bg-[size:40px_40px] px-4 pt-4 pb-12 text-foreground sm:px-8";
