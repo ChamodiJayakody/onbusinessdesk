@@ -17,6 +17,8 @@ import {
   organizations,
   projectMembers,
   projects,
+  taskAssignees,
+  taskComments,
   tasks,
   users,
 } from "./schema";
@@ -64,12 +66,20 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       await tx
         .insert(projectMembers)
         .values({ orgId: t.orgId, projectId: project!.id, userId: t.userId });
-      await tx.insert(tasks).values({
-        orgId: t.orgId,
-        projectId: project!.id,
-        title: `${name} task`,
-        createdBy: t.userId,
-      });
+      const [task] = await tx
+        .insert(tasks)
+        .values({
+          orgId: t.orgId,
+          projectId: project!.id,
+          number: 1,
+          title: `${name} task`,
+          createdBy: t.userId,
+        })
+        .returning({ id: tasks.id });
+      await tx.insert(taskAssignees).values({ orgId: t.orgId, taskId: task!.id, userId: t.userId });
+      await tx
+        .insert(taskComments)
+        .values({ orgId: t.orgId, taskId: task!.id, authorId: t.userId, body: "Hello" });
       const [category] = await tx
         .insert(financeCategories)
         .values({ orgId: t.orgId, kind: "expense", name: `${name} costs` })
@@ -155,6 +165,8 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       expect((await tx.select().from(projects)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(projectMembers)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(tasks)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(taskAssignees)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(taskComments)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(financeCategories)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(financeEntries)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(invoices)).map((r) => r.orgId)).toEqual([a.orgId, a.orgId]);

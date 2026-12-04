@@ -1,4 +1,4 @@
-import { getMyAccess, listMyOrganizations, getMyName } from "@obd/application";
+import { getMyAccess } from "@obd/application";
 import { ArrowRight, Building2, KeyRound, Plus } from "lucide-react";
 import Link from "next/link";
 import { switchOrganization } from "@/app/dashboard/actions";
@@ -14,7 +14,7 @@ import { themeStyle } from "@/lib/theme";
 import { roleLabel } from "@/lib/roles";
 import { getDb } from "@/server/db";
 import { loadHomeData } from "@/server/home-data";
-import { requireActor } from "@/server/session";
+import { loadMyWorkspace, requireActor } from "@/server/session";
 
 /** What a tile shows: the business's own home page, small. If it can't be loaded, just the name. */
 async function previewOf(actor: Awaited<ReturnType<typeof requireActor>>, orgId: string) {
@@ -28,9 +28,7 @@ async function previewOf(actor: Awaited<ReturnType<typeof requireActor>>, orgId:
 }
 
 export default async function ChoosePage() {
-  const actor = await requireActor();
-  const db = getDb();
-  const [orgs, myName] = await Promise.all([listMyOrganizations(db, actor), getMyName(db, actor)]);
+  const { actor, orgs, myName } = await loadMyWorkspace();
 
   const header = (
     <SiteHeader>
@@ -124,7 +122,7 @@ export default async function ChoosePage() {
             return (
               <li
                 key={o.id}
-                style={themeStyle(o.branding)}
+                style={themeStyle(o)}
                 className="group relative overflow-hidden rounded-lg border bg-card transition-shadow focus-within:ring-2 focus-within:ring-primary hover:border-primary"
               >
                 <div className="aspect-[16/10] border-b bg-background">
@@ -141,7 +139,7 @@ export default async function ChoosePage() {
                   )}
                 </div>
                 <div className="flex items-center gap-3 p-3.5">
-                  <BusinessTile name={o.name} logoUrl={logoUrl(o.id, o.branding.logoPng)} />
+                  <BusinessTile name={o.name} logoUrl={logoUrl(o.id, o.logoVersion)} />
                   <span className="grid min-w-0">
                     <span className="truncate font-bold">{o.name}</span>
                     <span className="text-xs text-muted-foreground">{roleLabel(o.roleKey)}</span>
@@ -166,7 +164,7 @@ export default async function ChoosePage() {
           <li>
             <Link
               href="/onboarding"
-              className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#aeb8f7] bg-card/60 text-primary transition-colors hover:border-primary hover:bg-card sm:aspect-auto sm:h-full sm:min-h-[200px]"
+              className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#b7bfcc] bg-card/60 text-primary transition-colors hover:border-primary hover:bg-card sm:aspect-auto sm:h-full sm:min-h-[200px]"
             >
               <span className="flex size-14 items-center justify-center rounded-full bg-secondary">
                 <Plus className="size-7" strokeWidth={2.2} aria-hidden />

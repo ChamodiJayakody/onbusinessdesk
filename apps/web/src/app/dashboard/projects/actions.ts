@@ -26,7 +26,7 @@ export async function createProjectAction(formData: FormData) {
     async () => page((await createProject(getDb(), actor, org.id, fields(formData))).id),
     {
       ok: "/dashboard/projects",
-      error: "/dashboard/projects",
+      error: "/dashboard/projects?tab=new",
     },
   );
 }

@@ -191,7 +191,7 @@ export async function inviteMember(db: Db, actor: Actor, orgId: string, input: u
       // an old expired invitation: retire it so a new one can be sent
       await tx
         .update(invitations)
-        .set({ status: "revoked", updatedAt: new Date() })
+        .set({ status: "revoked", linkSecret: null, updatedAt: new Date() })
         .where(eq(invitations.id, pending.id));
     }
 
@@ -212,6 +212,7 @@ export async function inviteMember(db: Db, actor: Actor, orgId: string, input: u
       email,
       roleKey,
       tokenHash: sha256(secret),
+      linkSecret: secret,
       invitedBy: actor.userId,
       expiresAt,
     });
@@ -225,7 +226,8 @@ export async function inviteMember(db: Db, actor: Actor, orgId: string, input: u
       data: { email, roleKey },
     });
 
-    // The raw token is returned ONCE so it can be put in a link. It is never stored.
+    // The token goes in the link. Its secret is kept so the link can be copied again from the Team
+    // page; joining still needs the one-time access code, which is only stored hashed.
     return { invitationId, token: `${orgId}.${invitationId}.${secret}`, expiresAt };
   });
 }
@@ -290,6 +292,7 @@ export async function listPendingInvitations(db: Db, actor: Actor, orgId: string
         email: invitations.email,
         roleKey: invitations.roleKey,
         expiresAt: invitations.expiresAt,
+        linkSecret: invitations.linkSecret,
         hasCode: sql<boolean>`${invitations.codeHash} is not null`,
         codeLocked: sql<boolean>`${invitations.codeAttempts} >= ${MAX_CODE_TRIES}`,
       })
@@ -301,7 +304,14 @@ export async function listPendingInvitations(db: Db, actor: Actor, orgId: string
           gt(invitations.expiresAt, sql`now()`),
         ),
       )
-      .orderBy(invitations.createdAt);
+      .orderBy(invitations.createdAt)
+      .then((rows) =>
+        rows.map(({ linkSecret, ...r }) => ({
+          ...r,
+          // null for invitations made before links were kept: the admin can make a new link
+          token: linkSecret ? `${orgId}.${r.id}.${linkSecret}` : null,
+        })),
+      );
     return { pending, seatsUsed: await seatsUsed(tx, orgId), seatLimit: org?.seatLimit ?? 0 };
   });
 }
@@ -313,7 +323,7 @@ export async function revokeInvitation(db: Db, actor: Actor, orgId: string, invi
       throw new AppError("NOT_FOUND", "Invitation not found.");
     const done = await tx
       .update(invitations)
-      .set({ status: "revoked", updatedAt: new Date() })
+      .set({ status: "revoked", linkSecret: null, updatedAt: new Date() })
       .where(
         and(
           eq(invitations.id, invitationId),
@@ -389,6 +399,44 @@ export async function generateInvitationCode(
       data: { email: inv.email },
     });
     return { code, email: inv.email };
+  });
+}
+
+/**
+ * Makes a new link for a pending invitation (the old link stops working). For invitations made
+ * before links were kept, or when a link was sent to the wrong place.
+ */
+export async function renewInvitationLink(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  invitationId: string,
+): Promise<{ token: string }> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await authorize(tx, actor, orgId, "iam.member.invite");
+    const secret = randomBytes(32).toString("base64url");
+    const [inv] = await tx
+      .update(invitations)
+      .set({ tokenHash: sha256(secret), linkSecret: secret, updatedAt: new Date() })
+      .where(
+        and(
+          eq(invitations.id, invitationId),
+          eq(invitations.orgId, orgId),
+          eq(invitations.status, "pending"),
+        ),
+      )
+      .returning({ id: invitations.id });
+    if (!inv) throw new AppError("NOT_FOUND", "That invitation is no longer pending.");
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "member.invitation_link_renewed",
+      entityType: "invitation",
+      entityId: invitationId,
+      data: {},
+    });
+    return { token: `${orgId}.${invitationId}.${secret}` };
   });
 }
 
@@ -489,10 +537,14 @@ export async function acceptInvitation(
 
       await tx
         .insert(users)
-        .values({ id: actor.userId, email: actor.email })
+        .values({ id: actor.userId, email: actor.email, fullName: actor.name ?? null })
         .onConflictDoUpdate({
           target: users.id,
-          set: { email: actor.email, updatedAt: new Date() },
+          set: {
+            email: actor.email,
+            fullName: sql`coalesce(${users.fullName}, excluded.full_name)`,
+            updatedAt: new Date(),
+          },
         });
 
       const [existing] = await tx
@@ -508,7 +560,12 @@ export async function acceptInvitation(
 
       await tx
         .update(invitations)
-        .set({ status: "accepted", acceptedBy: actor.userId, updatedAt: new Date() })
+        .set({
+          status: "accepted",
+          acceptedBy: actor.userId,
+          linkSecret: null,
+          updatedAt: new Date(),
+        })
         .where(eq(invitations.id, inv.id));
       await tx.insert(auditEvents).values({
         orgId,

@@ -1,14 +1,16 @@
 import type { MyProfile } from "@obd/application";
-import { Building2, LogOut, Mail, Plus, UserRound } from "lucide-react";
+import { displayName } from "@obd/domain";
+import { Building2, Camera, LogOut, Mail, Plus, UserRound } from "lucide-react";
 import Link from "next/link";
 import { BusinessTile } from "@/components/account-menu";
 import { FormError } from "@/components/form-error";
+import { Avatar } from "@/components/profile/avatar";
+import { AvatarForm } from "@/components/profile/avatar-form";
 import { PageHeader } from "@/components/page-header";
 import { TintCard } from "@/components/home/tint-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { initials } from "@/lib/initials";
 import { roleLabel } from "@/lib/roles";
 import { switchOrganization } from "../actions";
 import { signOut } from "../../login/actions";
@@ -25,11 +27,13 @@ const longDate = (d: Date) =>
 /** The profile page drawn from data; page.tsx fetches it. */
 export function ProfileView({
   me,
+  avatar,
   currentOrgId,
   error,
   saved,
 }: {
   me: MyProfile;
+  avatar: string | null;
   currentOrgId: string;
   error?: string;
   saved?: boolean;
@@ -40,9 +44,11 @@ export function ProfileView({
 
       {/* identity banner */}
       <section className="bg-brand-gradient flex flex-wrap items-center gap-4 rounded-lg px-4 py-4 text-white">
-        <span className="flex size-[72px] shrink-0 items-center justify-center rounded-full bg-white/20 text-2xl font-extrabold ring-4 ring-white/25">
-          {initials(me.fullName ?? me.email)}
-        </span>
+        <Avatar
+          name={displayName(me.fullName, me.email)}
+          src={avatar}
+          className="size-[72px] shrink-0 bg-white/20 text-2xl font-extrabold ring-4 ring-white/25"
+        />
         <div className="min-w-0">
           <p className="truncate text-2xl font-extrabold tracking-tight">
             {me.fullName ?? "Add your name"}
@@ -55,6 +61,10 @@ export function ProfileView({
           )}
         </div>
       </section>
+
+      <TintCard tint="blue" icon={Camera} title="Profile photo">
+        <AvatarForm name={displayName(me.fullName, me.email)} current={avatar} />
+      </TintCard>
 
       <TintCard tint="blue" icon={UserRound} title="Your details">
         <form action={updateProfileAction} className="grid gap-4">

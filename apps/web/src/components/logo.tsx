@@ -15,7 +15,7 @@ export function Logo({
   className?: string;
 }) {
   return (
-    <span className={cn("flex items-center gap-2", className)}>
+    <span className={cn("flex min-w-0 items-center gap-2", className)}>
       {business?.logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small private logo with a versioned URL
         <img src={business.logoUrl} alt="" className="size-8 rounded-md bg-white object-cover" />

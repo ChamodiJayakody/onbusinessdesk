@@ -24,7 +24,6 @@ export type NavIcon =
   | "categories"
   | "team"
   | "settings"
-  | "billing"
   // department icons for the collapsed sidebar
   | "dept-projects"
   | "dept-finance"
@@ -42,18 +41,10 @@ export type NavSection = {
 const SECTIONS: NavSection[] = [
   {
     title: null, // personal items, not part of any department
-    links: [
-      { href: "/dashboard", label: "Home", icon: "home" },
-      {
-        href: "/dashboard/my-work",
-        label: "My work",
-        icon: "my-work",
-        permission: "project.task.read",
-      },
-    ],
+    links: [{ href: "/dashboard", label: "Home", icon: "home" }],
   },
   {
-    title: "Projects & Delivery",
+    title: "Operations",
     icon: "dept-projects",
     department: "projects",
     links: [
@@ -69,6 +60,12 @@ const SECTIONS: NavSection[] = [
         label: "Clients",
         icon: "clients",
         permission: "crm.contact.read",
+      },
+      {
+        href: "/dashboard/tasks",
+        label: "Tasks",
+        icon: "my-work",
+        permission: "project.task.read",
       },
     ],
   },
@@ -126,12 +123,6 @@ const SECTIONS: NavSection[] = [
         label: "Settings",
         icon: "settings",
         permission: "org.settings.read",
-      },
-      {
-        href: "/dashboard/billing",
-        label: "Billing",
-        icon: "billing",
-        permission: "billing.plan.read",
       },
     ],
   },

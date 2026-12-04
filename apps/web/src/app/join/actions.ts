@@ -66,6 +66,10 @@ async function join(_prev: JoinState, formData: FormData): Promise<JoinState> {
     email: r.email,
   };
 
+  const fullName = text(formData, "fullName").trim();
+  if (fullName.length < 2 || fullName.length > 80) {
+    return { ...again, error: "Enter your full name (2 to 80 characters)." };
+  }
   if (password.length < 8) return { ...again, error: "Use a password of at least 8 characters." };
   if (password !== text(formData, "confirm")) {
     return { ...again, error: "The two passwords don't match." };
@@ -77,7 +81,7 @@ async function join(_prev: JoinState, formData: FormData): Promise<JoinState> {
   const { data, error } = await supabase.auth.signUp({
     email: r.email,
     password,
-    options: { emailRedirectTo: callback.toString() },
+    options: { emailRedirectTo: callback.toString(), data: { full_name: fullName } },
   });
   const signInHref = `/login?next=${encodeURIComponent(`/invite?token=${token}`)}`;
   if (error) {

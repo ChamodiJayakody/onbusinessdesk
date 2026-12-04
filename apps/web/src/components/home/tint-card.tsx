@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 
 /** Card colours by topic: the soft tint fades into white under the heading. */
 export const TINTS = {
-  blue: { wash: "from-[#eaf0ff]", tile: "bg-[#d8e2ff] text-[#3d5afe]" },
+  blue: { wash: "from-[#edf1f6]", tile: "bg-[#dde6f1] text-[#1e3a5f]" },
   amber: { wash: "from-[#fff4e3]", tile: "bg-[#ffe7c2] text-[#9a5b00]" },
   green: { wash: "from-[#e6f7ee]", tile: "bg-[#cdefdc] text-[#13703f]" },
-  purple: { wash: "from-[#f0ebff]", tile: "bg-[#e1d8ff] text-[#6b45e0]" },
+  purple: { wash: "from-[#eef0f4]", tile: "bg-[#dfe3ea] text-[#475569]" },
   teal: { wash: "from-[#e3f6f4]", tile: "bg-[#c9eeea] text-[#0f6e65]" },
 } as const;
 

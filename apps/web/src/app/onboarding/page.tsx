@@ -1,8 +1,6 @@
-import { listMyOrganizations } from "@obd/application";
 import { SITE_BACKGROUND, SiteHeader } from "@/components/site/site-header";
 import { SetupWizard } from "@/components/setup/setup-wizard";
-import { getDb } from "@/server/db";
-import { requireActor } from "@/server/session";
+import { loadMyWorkspace } from "@/server/session";
 import { createOrganizationAction } from "./actions";
 
 export default async function OnboardingPage({
@@ -10,9 +8,9 @@ export default async function OnboardingPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  const actor = await requireActor();
+  const { actor, orgs } = await loadMyWorkspace();
   const { error } = await searchParams;
-  const hasBusiness = (await listMyOrganizations(getDb(), actor)).length > 0;
+  const hasBusiness = orgs.length > 0;
   return (
     <div className={SITE_BACKGROUND}>
       <SiteHeader />

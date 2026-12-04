@@ -1,28 +1,31 @@
-import { getMyName } from "@obd/application";
+import { displayName } from "@obd/domain";
+import type { WorkspaceOrg } from "@obd/application";
 import { cookies } from "next/headers";
 import { AppShell, SIDEBAR_COOKIE } from "@/components/app-shell";
 import { sidebarSections } from "@/lib/navigation";
+import { avatarUrl } from "@/lib/avatar-url";
 import { logoUrl } from "@/lib/logo-url";
 import { themeStyle } from "@/lib/theme";
-import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { actor, org, orgs, access } = await requireActiveOrg();
-  const [cookieStore, myName] = await Promise.all([cookies(), getMyName(getDb(), actor)]);
+  const { actor, org, orgs, access, myName, myAvatarVersion } = await requireActiveOrg();
+  const cookieStore = await cookies();
   const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
-  const toBusiness = (o: typeof org) => ({
+  const toBusiness = (o: WorkspaceOrg) => ({
     id: o.id,
     name: o.name,
     roleKey: o.roleKey,
-    logoUrl: logoUrl(o.id, o.branding.logoPng),
+    logoUrl: logoUrl(o.id, o.logoVersion),
   });
   return (
-    <div style={themeStyle(org.branding)} className="contents">
+    <div style={themeStyle(org)} className="contents">
       <AppShell
-        sections={sidebarSections(access, org.branding.departments)}
+        sections={sidebarSections(access, org.departments)}
         email={actor.email}
-        myName={myName}
+        myName={displayName(myName, actor.email)}
+        avatar={avatarUrl(myAvatarVersion)}
+        showBilling={Boolean(access.permissions["billing.plan.read"])}
         current={toBusiness(org)}
         businesses={orgs.map(toBusiness)}
         canOpenSettings={Boolean(access.permissions["org.settings.read"])}

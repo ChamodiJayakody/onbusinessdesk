@@ -8,14 +8,15 @@ import {
   withTenant,
   type Db,
 } from "@obd/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "./errors";
 import { brandingFromRow, parseBranding, type OrgBranding } from "./branding";
 import { DEFAULT_CATEGORIES } from "./finance-defaults";
 
 /** Who is making the request. Comes from the verified login session, never from the browser form. */
-export type Actor = { userId: string; email: string };
+/** The signed-in person. `name` is the name they gave when signing up (null if none). */
+export type Actor = { userId: string; email: string; name?: string | null };
 
 export const createOrganizationInput = z.object({
   name: z
@@ -54,8 +55,16 @@ export async function createOrganization(
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     await tx
       .insert(users)
-      .values({ id: actor.userId, email: actor.email })
-      .onConflictDoUpdate({ target: users.id, set: { email: actor.email, updatedAt: new Date() } });
+      .values({ id: actor.userId, email: actor.email, fullName: actor.name ?? null })
+      .onConflictDoUpdate({
+        target: users.id,
+        // keep a name the person already set; fill it from sign-up if there was none
+        set: {
+          email: actor.email,
+          fullName: sql`coalesce(${users.fullName}, excluded.full_name)`,
+          updatedAt: new Date(),
+        },
+      });
 
     const [org] = await tx
       .insert(organizations)

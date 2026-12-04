@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:demo": "tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@obd/db": "workspace:*",
@@ -20,6 +21,8 @@
   "devDependencies": {
     "@types/node": "22.20.5",
     "dotenv": "17.4.2",
+    "postgres": "3.4.9",
+    "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.0"
   }

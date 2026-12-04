@@ -4,13 +4,14 @@ import {
   memberships,
   projectMembers,
   projects,
+  taskAssignees,
   tasks,
   users,
   withTenant,
   type Db,
   type Tx,
 } from "@obd/db";
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
@@ -156,8 +157,12 @@ export type ProjectSummary = {
   id: string;
   name: string;
   status: string;
+  startDate: string | null;
   dueDate: string | null;
   clientName: string | null;
+  taskCount: number;
+  doneCount: number;
+  memberCount: number;
 };
 
 /** ALL scope: every project. PROJ scope (Members, Viewers): only projects they are on. */
@@ -189,8 +194,12 @@ export async function listProjects(
         id: projects.id,
         name: projects.name,
         status: projects.status,
+        startDate: projects.startDate,
         dueDate: projects.dueDate,
         clientName: contacts.name,
+        taskCount: sql<number>`(select count(*)::int from ${tasks} t where t.project_id = ${projects.id})`,
+        doneCount: sql<number>`(select count(*)::int from ${tasks} t where t.project_id = ${projects.id} and t.status = 'done')`,
+        memberCount: sql<number>`(select count(*)::int from ${projectMembers} pm where pm.project_id = ${projects.id})`,
       })
       .from(projects)
       .leftJoin(contacts, eq(contacts.id, projects.clientId))
@@ -324,12 +333,18 @@ export async function removeProjectMember(
       : [];
     if (removed.length === 0) return;
     // They can no longer see this project, so hand back their unfinished tasks.
-    await tx
-      .update(tasks)
-      .set({ assigneeId: null, updatedAt: new Date() })
-      .where(
-        and(eq(tasks.projectId, projectId), eq(tasks.assigneeId, userId), ne(tasks.status, "done")),
-      );
+    await tx.delete(taskAssignees).where(
+      and(
+        eq(taskAssignees.userId, userId),
+        inArray(
+          taskAssignees.taskId,
+          tx
+            .select({ id: tasks.id })
+            .from(tasks)
+            .where(and(eq(tasks.projectId, projectId), ne(tasks.status, "done"))),
+        ),
+      ),
+    );
     await tx.insert(auditEvents).values({
       orgId,
       actorType: "user",

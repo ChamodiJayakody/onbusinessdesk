@@ -37,7 +37,7 @@ export function brandingFromRow(row: {
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" || v === undefined ? null : v), schema.nullable());
 
-const colour = optional(z.string().refine(isHexColor, "Pick a colour like #4255f5"));
+const colour = optional(z.string().refine(isHexColor, "Pick a colour like #1e3a5f"));
 const logo = optional(
   z.string().superRefine((v, ctx) => {
     const r = checkLogoDataUrl(v);
@@ -64,8 +64,20 @@ export function parseBranding(input: unknown): z.output<typeof brandingInput> {
   return parsed.data;
 }
 
+/** For changes after setup: only the fields that are sent are changed. */
+const brandingPatch = z.object({
+  logoPng: logo.optional(),
+  primaryColor: colour.optional(),
+  secondaryColor: colour.optional(),
+  departments: z
+    .array(z.string())
+    .optional()
+    .transform((d) => (d === undefined ? undefined : normalizeDepartments(d))),
+});
+
 /**
- * Changes a business's logo, colours and departments (Settings). Same shape as every use case:
+ * Changes a business's logo, colours and/or departments (Settings). Fields left out stay as they
+ * are, so turning on a department never touches the logo, and the other way round. Same shape as every use case:
  * tenant transaction → authorize → validate → change → audit. The logo itself is not written to the
  * audit log (it is large); only whether it changed.
  */
@@ -77,7 +89,13 @@ export async function updateBranding(
 ): Promise<OrgBranding> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     await authorize(tx, actor, orgId, "org.settings.update");
-    const next = parseBranding(input);
+    const parsed = brandingPatch.safeParse(input ?? {});
+    if (!parsed.success) {
+      throw new AppError("VALIDATION", parsed.error.issues[0]?.message ?? "Invalid branding");
+    }
+    const patch = Object.fromEntries(
+      Object.entries(parsed.data).filter(([, v]) => v !== undefined),
+    ) as Partial<OrgBranding>;
 
     const [before] = await tx
       .select({
@@ -89,9 +107,10 @@ export async function updateBranding(
       .from(organizations)
       .where(eq(organizations.id, orgId));
 
+    const next = brandingFromRow({ ...before!, ...patch });
     await tx
       .update(organizations)
-      .set({ ...next, updatedAt: new Date() })
+      .set({ ...patch, updatedAt: new Date() })
       .where(eq(organizations.id, orgId));
 
     await tx.insert(auditEvents).values({

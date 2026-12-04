@@ -5,3 +5,5 @@ export * from "./invoice";
 export * from "./files";
 export * from "./plans";
 export * from "./branding";
+export * from "./names";
+export * from "./tasks";

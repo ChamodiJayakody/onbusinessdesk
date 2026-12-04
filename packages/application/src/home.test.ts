@@ -47,7 +47,7 @@ describe.skipIf(!url)("home summary", () => {
       createTask(db, t.owner, t.orgId, projectId, {
         title,
         dueDate: days === null ? null : addDays(TODAY, days),
-        assigneeId: assigneeId ?? null,
+        assigneeIds: assigneeId ? [assigneeId] : [],
       });
     await task(a.id, "Member late", -1, t.member.userId);
     await task(a.id, "Member soon", 2, t.member.userId);
@@ -130,7 +130,7 @@ describe.skipIf(!url)("home summary", () => {
       createTask(db, t.owner, t.orgId, p.id, {
         title,
         dueDate: addDays(today, days),
-        assigneeId: t.owner.userId,
+        assigneeIds: [t.owner.userId],
       });
     const late = await task("Late", -1);
     await task("Due today", 0);

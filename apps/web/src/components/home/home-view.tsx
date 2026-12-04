@@ -1,14 +1,11 @@
-import type { FinanceDashboard, HomeSummary, HomeTask, PaymentRow } from "@obd/application";
+import type { FinanceDashboard, HomeSummary, HomeTask } from "@obd/application";
 import {
-  ArrowDownLeft,
   ArrowUpRight,
   CircleAlert,
-  CreditCard,
   FileText,
   FolderKanban,
   ListChecks,
   UserPlus,
-  UsersRound,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -48,14 +45,6 @@ function dueLabel(due: string, today: string) {
     late: false,
   };
 }
-
-/** "2026-12-02" → "2 Dec" */
-const shortDate = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
 
 function TaskRow({ task, today }: { task: HomeTask; today: string }) {
   const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
@@ -149,25 +138,25 @@ export type QuickAction = "invoice" | "project" | "expense" | "client";
 export function HomeView({
   s,
   finance,
-  recent,
-  hasPayments,
   actionsAllowed,
   today,
   hello,
 }: {
   s: HomeSummary;
   finance: FinanceDashboard | null;
-  recent: PaymentRow[];
-  hasPayments: boolean;
   actionsAllowed: QuickAction[];
   today: string;
   hello: string;
 }) {
   const ALL: Record<QuickAction, { label: string; href: string; icon: LucideIcon }> = {
     invoice: { label: "New invoice", href: "/dashboard/finance/invoices/new", icon: FileText },
-    project: { label: "New project", href: "/dashboard/projects", icon: FolderKanban },
-    expense: { label: "Add expense", href: "/dashboard/finance/expenses", icon: ArrowUpRight },
-    client: { label: "Add client", href: "/dashboard/clients", icon: UserPlus },
+    project: { label: "New project", href: "/dashboard/projects?tab=new", icon: FolderKanban },
+    expense: {
+      label: "Add expense",
+      href: "/dashboard/finance/expenses?tab=new",
+      icon: ArrowUpRight,
+    },
+    client: { label: "Add client", href: "/dashboard/clients?tab=new", icon: UserPlus },
   };
   const actions = actionsAllowed.map((a) => ALL[a]);
   const done = s.myTasks?.doneToday ?? 0;
@@ -181,10 +170,29 @@ export function HomeView({
   });
   const attention = [
     s.unassignedTasks
-      ? { label: "Unassigned tasks", n: s.unassignedTasks, href: "/dashboard/projects" }
+      ? { label: "Unassigned tasks", n: s.unassignedTasks, href: "/dashboard/tasks?tab=open" }
       : null,
     s.overdueTasks?.count
-      ? { label: "Overdue tasks in projects", n: s.overdueTasks.count, href: "/dashboard/projects" }
+      ? {
+          label: "Overdue tasks in projects",
+          n: s.overdueTasks.count,
+          href: "/dashboard/tasks?tab=open",
+        }
+      : null,
+    s.projects?.dueSoon.some((p) => p.overdue)
+      ? {
+          label: "Projects past their due date",
+          n: s.projects.dueSoon.filter((p) => p.overdue).length,
+          href: "/dashboard/projects",
+          red: true,
+        }
+      : null,
+    s.projects?.dueSoon.some((p) => !p.overdue)
+      ? {
+          label: "Projects due in the next two weeks",
+          n: s.projects.dueSoon.filter((p) => !p.overdue).length,
+          href: "/dashboard/projects",
+        }
       : null,
     finance?.overdueCount
       ? {
@@ -200,7 +208,7 @@ export function HomeView({
     : 0;
 
   return (
-    <div className="mx-auto grid max-w-[1180px] gap-4">
+    <div className="grid max-w-[1180px] gap-4">
       {/* banner */}
       <section className="bg-brand-gradient flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg px-4 py-3 text-white">
         {s.myTasks && <ProgressRing done={done} total={ringTotal} />}
@@ -236,7 +244,7 @@ export function HomeView({
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {s.myTasks && (
-          <TintCard tint="blue" icon={ListChecks} title="My next tasks" href="/dashboard/my-work">
+          <TintCard tint="blue" icon={ListChecks} title="My next tasks" href="/dashboard/tasks">
             {s.myTasks.upcoming.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">
                 Nothing due this week.
@@ -262,17 +270,6 @@ export function HomeView({
                 <AttentionRow key={a.label} {...a} />
               ))}
             </div>
-          )}
-          {s.team && (
-            <Link
-              href="/dashboard/members"
-              className="mt-3 flex justify-between border-t border-muted pt-3 text-[13px] text-muted-foreground hover:text-foreground"
-            >
-              <span>Seats used</span>
-              <span className="tabular-nums">
-                {s.team.seatsUsed} of {s.team.seatLimit}
-              </span>
-            </Link>
           )}
         </TintCard>
 
@@ -300,7 +297,7 @@ export function HomeView({
                 label="In (month)"
                 value={Number(finance.moneyIn)}
                 max={flowMax}
-                color="#4255f5"
+                color="#1e3a5f"
                 money={formatMoney(finance.moneyIn, "").trim()}
               />
               <Bar
@@ -312,110 +309,6 @@ export function HomeView({
               />
             </div>
           </TintCard>
-        )}
-
-        {s.projects && (
-          <TintCard
-            tint="purple"
-            icon={FolderKanban}
-            title="Projects due soon"
-            href="/dashboard/projects"
-            linkLabel="All projects"
-            className="md:col-span-2"
-          >
-            {s.projects.dueSoon.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                No project deadlines in the next two weeks.
-              </p>
-            ) : (
-              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {s.projects.dueSoon.slice(0, 6).map((p) => {
-                  const pct = p.tasksTotal ? Math.round((p.tasksDone / p.tasksTotal) * 100) : 0;
-                  return (
-                    <Link
-                      key={p.id}
-                      href={`/dashboard/projects/${p.id}`}
-                      className="grid gap-2 rounded-lg border bg-[#f7f8fc] p-3.5 hover:border-primary/40"
-                    >
-                      <span className="truncate text-sm font-bold">{p.name}</span>
-                      <span
-                        className={cn(
-                          "text-xs",
-                          p.overdue ? "font-semibold text-destructive" : "text-muted-foreground",
-                        )}
-                      >
-                        {p.clientName ? `${p.clientName} · ` : ""}
-                        {p.overdue
-                          ? `overdue since ${shortDate(p.dueDate)}`
-                          : `due ${shortDate(p.dueDate)}`}
-                      </span>
-                      <span className="h-1.5 rounded bg-[#e4e7f0]">
-                        <span
-                          className="bg-brand-gradient block h-1.5 rounded"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {p.tasksTotal
-                          ? `${p.tasksDone} of ${p.tasksTotal} tasks done`
-                          : "No tasks yet"}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </TintCard>
-        )}
-
-        {hasPayments ? (
-          <TintCard
-            tint="teal"
-            icon={CreditCard}
-            title="Recent payments"
-            href="/dashboard/finance/payments"
-          >
-            {recent.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                No payments received this month yet.
-              </p>
-            ) : (
-              <ul>
-                {recent.map((p) => (
-                  <li
-                    key={p.id}
-                    className="flex items-center gap-2.5 border-b border-muted py-2.5 text-[13px] last:border-0"
-                  >
-                    <span className="flex size-[30px] shrink-0 items-center justify-center rounded-md bg-[#e3f6f4] text-[#0f6e65]">
-                      <ArrowDownLeft className="size-[15px]" aria-hidden />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{p.contactName}</span>
-                      <Link
-                        href={`/dashboard/finance/invoices/${p.invoiceId}`}
-                        className="text-xs text-muted-foreground hover:underline"
-                      >
-                        {p.invoiceNumber} · {shortDate(p.paymentDate)}
-                      </Link>
-                    </span>
-                    <strong className="text-[#13703f] tabular-nums">
-                      +{formatMoney(p.amount, "").trim()}
-                    </strong>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </TintCard>
-        ) : (
-          s.team && (
-            <TintCard tint="teal" icon={UsersRound} title="Team" href="/dashboard/members">
-              <p className="text-[28px] font-extrabold tracking-tight">{s.team.members}</p>
-              <p className="text-sm text-muted-foreground">
-                {s.team.members === 1 ? "person" : "people"} · {s.team.seatsUsed} of{" "}
-                {s.team.seatLimit} seats used
-              </p>
-            </TintCard>
-          )
         )}
       </div>
     </div>

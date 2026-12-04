@@ -19,14 +19,14 @@ export function AuthFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col gap-9 bg-[#eef0fa] bg-[linear-gradient(rgb(66_85_245/0.06)_1px,transparent_1px),linear-gradient(90deg,rgb(66_85_245/0.06)_1px,transparent_1px)] bg-[size:40px_40px] px-4 pt-5 pb-12 text-foreground sm:px-8">
+    <div className="flex min-h-screen flex-col gap-9 bg-[#f1f3f6] bg-[linear-gradient(rgb(30_58_95/0.05)_1px,transparent_1px),linear-gradient(90deg,rgb(30_58_95/0.05)_1px,transparent_1px)] bg-[size:40px_40px] px-4 pt-5 pb-12 text-foreground sm:px-8">
       <header className="mx-auto flex w-full max-w-[1040px] items-center rounded-full bg-card py-2.5 pr-3 pl-5 shadow-[0_10px_30px_rgb(18_23_51/0.08)]">
         <Logo tone="light" />
       </header>
       <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-wrap items-center justify-center gap-12">
         {hero && (
           <section className="hidden max-w-[560px] flex-[1_1_460px] flex-col gap-5 lg:flex">
-            <span className="inline-flex items-center gap-2 self-start rounded-full border border-[#c9d0fb] bg-[#e3e7ff] px-3.5 py-2 text-xs font-bold tracking-[0.08em] text-[#3346d8] uppercase">
+            <span className="inline-flex items-center gap-2 self-start rounded-full border border-[#cfd6e0] bg-[#e6ebf2] px-3.5 py-2 text-xs font-bold tracking-[0.08em] text-[#1e3a5f] uppercase">
               <span aria-hidden className="size-[7px] rounded-full bg-primary" />
               Business OS for small teams
             </span>

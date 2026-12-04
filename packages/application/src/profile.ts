@@ -1,6 +1,8 @@
 import { memberships, organizations, users, withTenant, type Db } from "@obd/db";
 import { and, asc, eq } from "drizzle-orm";
+import { checkLogoDataUrl } from "@obd/domain";
 import { z } from "zod";
+import { AppError } from "./errors";
 import { parseInput } from "./input";
 import type { Actor } from "./organizations";
 
@@ -79,5 +81,39 @@ export async function getMyName(db: Db, actor: Actor): Promise<string | null> {
       .from(users)
       .where(eq(users.id, actor.userId));
     return me?.fullName ?? null;
+  });
+}
+
+/**
+ * Sets or removes my profile photo: a 256 x 256 PNG made by the cropper in the browser.
+ * The size and type are checked again here, from the bytes, like business logos.
+ */
+export async function setMyAvatar(db: Db, actor: Actor, avatarPng: string | null): Promise<void> {
+  const value = avatarPng?.trim() || null;
+  if (value) {
+    const check = checkLogoDataUrl(value);
+    if (!check.ok) throw new AppError("VALIDATION", check.reason.replace("logo", "photo"));
+  }
+  await withTenant(db, { orgId: null, userId: actor.userId }, (tx) =>
+    tx
+      .insert(users)
+      .values({
+        id: actor.userId,
+        email: actor.email,
+        fullName: actor.name ?? null,
+        avatarPng: value,
+      })
+      .onConflictDoUpdate({ target: users.id, set: { avatarPng: value, updatedAt: new Date() } }),
+  );
+}
+
+/** My profile photo (a PNG data URL), or null. */
+export async function getMyAvatar(db: Db, actor: Actor): Promise<string | null> {
+  return withTenant(db, { orgId: null, userId: actor.userId }, async (tx) => {
+    const [me] = await tx
+      .select({ avatarPng: users.avatarPng })
+      .from(users)
+      .where(eq(users.id, actor.userId));
+    return me?.avatarPng ?? null;
   });
 }

@@ -1,5 +1,0 @@
-pnpm-lock.yaml
-.next
-dist
-.turbo
-packages/db/migrations/meta

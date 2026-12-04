@@ -31,7 +31,7 @@ export async function createEntryAction(formData: FormData) {
     async () => void (await createEntry(getDb(), actor, org.id, k.kind, fields(formData))),
     {
       ok: back,
-      error: back,
+      error: `/dashboard/finance/${k.segment}?tab=new`,
     },
   );
 }
