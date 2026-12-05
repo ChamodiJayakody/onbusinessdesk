@@ -29,6 +29,7 @@ export function TaskFields({
   projects,
   projectId: fixedProjectId,
   people: fixedPeople,
+  otherPeople: fixedOthers,
   canAssign: fixedCanAssign,
   value,
   meId,
@@ -38,6 +39,8 @@ export function TaskFields({
   /** Existing task: its project and people. */
   projectId?: string;
   people?: Person[];
+  /** Others in the business who can be added to the project by assigning them. */
+  otherPeople?: Person[];
   canAssign?: boolean;
   value?: TaskFormValues;
   meId: string;
@@ -45,6 +48,7 @@ export function TaskFields({
   const [projectId, setProjectId] = useState(fixedProjectId ?? projects?.[0]?.id ?? "");
   const chosen = projects?.find((p) => p.id === projectId);
   const people = fixedPeople ?? chosen?.people ?? [];
+  const others = fixedOthers ?? chosen?.otherPeople ?? [];
   const canAssign = fixedCanAssign ?? chosen?.canAssign ?? false;
   const [assignees, setAssignees] = useState<string[]>(value?.assigneeIds ?? []);
   const [progress, setProgress] = useState(value?.progress ?? 0);
@@ -54,6 +58,31 @@ export function TaskFields({
     setAssignees((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   // without the assign permission, people may only add or remove themselves
   const mayToggle = (id: string) => canAssign || id === meId;
+
+  const pill = (p: Person) => {
+    const on = assignees.includes(p.userId);
+    const allowed = mayToggle(p.userId);
+    return (
+      <label
+        key={p.userId}
+        className={cn(
+          "flex h-9 items-center gap-2 rounded-full border px-3 text-sm",
+          on ? "border-primary bg-secondary font-semibold" : "bg-card",
+          allowed ? "cursor-pointer" : "opacity-60",
+        )}
+      >
+        <input
+          type="checkbox"
+          className="size-3.5 accent-primary"
+          checked={on}
+          disabled={!allowed}
+          onChange={() => toggle(p.userId)}
+        />
+        {p.name}
+        {p.userId === meId && <span className="text-muted-foreground">(you)</span>}
+      </label>
+    );
+  };
 
   return (
     <div className="grid gap-5">
@@ -183,37 +212,19 @@ export function TaskFields({
       <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
         <fieldset className="grid gap-2">
           <legend className="mb-2 text-sm font-medium">Assignees</legend>
+          <p className="text-xs font-semibold text-muted-foreground">On this project</p>
           {people.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Nobody is on this project yet. Add people on the project page first.
-            </p>
+            <p className="text-sm text-muted-foreground">Nobody is on this project yet.</p>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              {people.map((p) => {
-                const on = assignees.includes(p.userId);
-                const allowed = mayToggle(p.userId);
-                return (
-                  <label
-                    key={p.userId}
-                    className={cn(
-                      "flex h-9 items-center gap-2 rounded-full border px-3 text-sm",
-                      on ? "border-primary bg-secondary font-semibold" : "bg-card",
-                      allowed ? "cursor-pointer" : "opacity-60",
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      className="size-3.5 accent-primary"
-                      checked={on}
-                      disabled={!allowed}
-                      onChange={() => toggle(p.userId)}
-                    />
-                    {p.name}
-                    {p.userId === meId && <span className="text-muted-foreground">(you)</span>}
-                  </label>
-                );
-              })}
-            </div>
+            <div className="flex flex-wrap gap-2">{people.map(pill)}</div>
+          )}
+          {others.length > 0 && (
+            <>
+              <p className="mt-2 text-xs font-semibold text-muted-foreground">
+                Others in your team (picking someone adds them to this project)
+              </p>
+              <div className="flex flex-wrap gap-2">{others.map(pill)}</div>
+            </>
           )}
           {assignees.map((id) => (
             <input key={id} type="hidden" name="assigneeIds" value={id} />
@@ -230,12 +241,12 @@ export function TaskFields({
             defaultValue={value?.reporterId ?? meId}
             className={selectClass}
           >
-            {!people.some((p) => p.userId === (value?.reporterId ?? meId)) && (
+            {![...people, ...others].some((p) => p.userId === (value?.reporterId ?? meId)) && (
               <option value={value?.reporterId ?? meId}>
                 {value ? "Current reporter" : "You"}
               </option>
             )}
-            {people.map((p) => (
+            {[...people, ...others].map((p) => (
               <option key={p.userId} value={p.userId}>
                 {p.name}
               </option>

@@ -89,7 +89,7 @@ async function main() {
       secondaryColor: "#111827",
     });
     // the demo needs more than the Starter plan's 3 seats
-    await admin`update organizations set plan_key = 'growth', seat_limit = 10 where id = ${org.id}`;
+    await admin`update organizations set plan_key = 'growth', seat_limit = 15 where id = ${org.id}`;
     const o = org.id;
 
     // ---------- people ----------
@@ -123,45 +123,68 @@ async function main() {
       phone: string,
       notes?: string,
     ) => createContact(db, owner, o, { kind, name, email: mail, phone, notes });
-    const islandFoods = await contact(
-      "client",
-      "Island Foods (Pvt) Ltd",
-      "accounts@islandfoods.lk",
-      "+94 11 234 5678",
-      "Pays within 30 days.",
-    );
-    const ceylonTea = await contact(
-      "client",
-      "Ceylon Tea Exports",
-      "finance@ceylontea.lk",
-      "+94 81 222 3344",
-    );
-    const greenMart = await contact(
-      "client",
-      "Green Mart Supermarkets",
-      "ap@greenmart.lk",
-      "+94 11 555 0101",
-      "Prefers invoices in PDF by email.",
-    );
-    const harbour = await contact(
-      "client",
-      "Harbour Logistics",
-      "billing@harbourlog.lk",
-      "+94 91 223 4455",
-    );
-    await contact("client", "Kandy Crafts", "hello@kandycrafts.lk", "+94 81 777 8899");
-    const printHouse = await contact(
-      "supplier",
-      "Colombo Print House",
-      "orders@cmbprint.lk",
-      "+94 11 432 1000",
-    );
-    const cloudHost = await contact(
-      "supplier",
-      "LankaCloud Hosting",
-      "billing@lankacloud.lk",
-      "+94 11 600 6000",
-    );
+    const clientList: [string, string, string, string?][] = [
+      [
+        "Island Foods (Pvt) Ltd",
+        "accounts@islandfoods.lk",
+        "+94 11 234 5678",
+        "Pays within 30 days.",
+      ],
+      ["Ceylon Tea Exports", "finance@ceylontea.lk", "+94 81 222 3344"],
+      [
+        "Green Mart Supermarkets",
+        "ap@greenmart.lk",
+        "+94 11 555 0101",
+        "Prefers invoices in PDF by email.",
+      ],
+      ["Harbour Logistics", "billing@harbourlog.lk", "+94 91 223 4455"],
+      ["Kandy Crafts", "hello@kandycrafts.lk", "+94 81 777 8899"],
+      [
+        "Sunrise Hotels Group",
+        "procurement@sunrisehotels.lk",
+        "+94 11 288 9900",
+        "Three hotels: Galle, Kandy, Ella.",
+      ],
+      ["Lotus Pharmacy Chain", "it@lotuspharmacy.lk", "+94 11 470 1212"],
+      ["Ruhuna Fisheries Co-op", "office@ruhunafish.lk", "+94 41 222 7788", "Call before 11am."],
+      ["Pearl Bay Resorts", "gm@pearlbay.lk", "+94 91 438 0000"],
+      ["Colombo Dental Care", "admin@cmbdental.lk", "+94 11 259 3030"],
+    ];
+    const supplierList: [string, string, string, string?][] = [
+      ["Colombo Print House", "orders@cmbprint.lk", "+94 11 432 1000"],
+      [
+        "LankaCloud Hosting",
+        "billing@lankacloud.lk",
+        "+94 11 600 6000",
+        "Monthly invoice on the 1st.",
+      ],
+      ["Metro Office Supplies", "sales@metrooffice.lk", "+94 11 268 4040"],
+      ["Speedy Couriers", "accounts@speedy.lk", "+94 77 300 3000"],
+      ["Bright Ads Media", "billing@brightads.lk", "+94 11 455 9090"],
+    ];
+    const clients = [];
+    for (const [n, m, ph, no] of clientList) clients.push(await contact("client", n, m, ph, no));
+    const suppliers = [];
+    for (const [n, m, ph, no] of supplierList)
+      suppliers.push(await contact("supplier", n, m, ph, no));
+    const [islandFoods, ceylonTea, greenMart, harbour, kandyCrafts, sunrise, lotus, ruhuna] =
+      clients as [
+        (typeof clients)[0],
+        (typeof clients)[0],
+        (typeof clients)[0],
+        (typeof clients)[0],
+        (typeof clients)[0],
+        (typeof clients)[0],
+        (typeof clients)[0],
+        (typeof clients)[0],
+      ];
+    const [printHouse, cloudHost, officeSupplies, couriers, brightAds] = suppliers as [
+      (typeof suppliers)[0],
+      (typeof suppliers)[0],
+      (typeof suppliers)[0],
+      (typeof suppliers)[0],
+      (typeof suppliers)[0],
+    ];
 
     // ---------- projects ----------
     const project = async (
@@ -171,6 +194,7 @@ async function main() {
       dueDate: string,
       description: string,
       members: Actor[],
+      status?: "on_hold" | "completed" | "archived",
     ) => {
       const p = await createProject(db, owner, o, {
         name,
@@ -180,6 +204,16 @@ async function main() {
         description,
       });
       for (const m of members) await addProjectMember(db, owner, o, p.id, m.userId);
+      if (status === "archived") await setProjectArchived(db, owner, o, p.id, true);
+      else if (status)
+        await updateProject(db, owner, o, p.id, {
+          name,
+          clientId,
+          startDate,
+          dueDate,
+          description,
+          status,
+        });
       return p.id;
     };
     const website = await project(
@@ -206,6 +240,31 @@ async function main() {
       "New logo, packaging labels and a brand guide for export markets.",
       [Nimali, Dilini],
     );
+    const booking = await project(
+      "Hotel booking system",
+      sunrise.id,
+      day(-15),
+      day(60),
+      "Room booking and payments for three Sunrise hotels, with a front-desk view.",
+      [Kasun, Tharindu, Dilini],
+    );
+    const pos = await project(
+      "Pharmacy stock and POS",
+      lotus.id,
+      day(-30),
+      day(30),
+      "Point of sale and stock control for 12 Lotus Pharmacy branches.",
+      [Kasun, Tharindu],
+    );
+    const ruhunaSite = await project(
+      "Co-op catch tracker",
+      ruhuna.id,
+      day(-10),
+      day(40),
+      "Simple app for recording daily catches and payments to members.",
+      [Dilini],
+      "on_hold",
+    );
     const tracking = await project(
       "Shipment tracking portal",
       harbour.id,
@@ -213,24 +272,26 @@ async function main() {
       day(-20),
       "A portal where Harbour Logistics customers track their containers.",
       [Kasun, Tharindu],
+      "completed",
     );
-    await updateProject(db, owner, o, tracking, {
-      name: "Shipment tracking portal",
-      clientId: harbour.id,
-      startDate: day(-90),
-      dueDate: day(-20),
-      description: "A portal where Harbour Logistics customers track their containers.",
-      status: "completed",
-    });
-    const old = await project(
+    await project(
+      "Online shop setup",
+      kandyCrafts.id,
+      day(-120),
+      day(-70),
+      "Online shop with card payments and island-wide delivery.",
+      [Dilini, Tharindu],
+      "completed",
+    );
+    await project(
       "2025 catalogue print",
       islandFoods.id,
       day(-200),
       day(-150),
       "Printed product catalogue for 2025.",
       [Nimali],
+      "archived",
     );
-    await setProjectArchived(db, owner, o, old, true);
 
     // ---------- tasks ----------
     type T = {
@@ -284,7 +345,6 @@ async function main() {
       {
         p: website,
         title: "Store finder with Google Maps",
-        status: "todo",
         priority: "medium",
         tag: "dev",
         estimate: "8h",
@@ -295,7 +355,6 @@ async function main() {
       {
         p: website,
         title: "Test the order form on phones",
-        status: "todo",
         priority: "high",
         tag: "qa",
         estimate: "4h",
@@ -307,7 +366,6 @@ async function main() {
         p: website,
         title: "Write product descriptions (Sinhala and Tamil)",
         status: "in_review",
-        priority: "medium",
         progress: 90,
         estimate: "10h",
         due: 1,
@@ -317,13 +375,28 @@ async function main() {
       {
         p: website,
         title: "Set up hosting and SSL",
-        status: "todo",
         priority: "low",
         tag: "dev",
         estimate: "2h",
         due: 11,
         reporter: Kasun,
-        who: [],
+      },
+      {
+        p: website,
+        title: "Approve the home page design",
+        priority: "high",
+        estimate: "30m",
+        due: 0,
+        reporter: Nimali,
+        who: [owner],
+      },
+      {
+        p: website,
+        title: "Send the client the staging link",
+        estimate: "15m",
+        due: 2,
+        reporter: Kasun,
+        who: [owner],
       },
       {
         p: app,
@@ -352,7 +425,6 @@ async function main() {
       {
         p: app,
         title: "Cart and checkout",
-        status: "todo",
         priority: "high",
         tag: "dev",
         estimate: "20h",
@@ -363,24 +435,29 @@ async function main() {
       {
         p: app,
         title: "Test checkout with card payments",
-        status: "todo",
-        priority: "medium",
         tag: "qa",
         estimate: "6h",
         due: 25,
         reporter: Kasun,
-        who: [],
       },
       {
         p: app,
         title: "Push notifications for order status",
-        status: "todo",
         priority: "low",
         tag: "dev",
         estimate: "8h",
         due: 30,
         reporter: Kasun,
         who: [Tharindu],
+      },
+      {
+        p: app,
+        title: "App store listing and screenshots",
+        priority: "low",
+        estimate: "4h",
+        due: 40,
+        reporter: Kasun,
+        who: [Dilini],
       },
       {
         p: brand,
@@ -406,6 +483,133 @@ async function main() {
         who: [Dilini],
       },
       {
+        p: brand,
+        title: "Packaging label templates",
+        status: "done",
+        progress: 100,
+        estimate: "6h",
+        due: -12,
+        reporter: Nimali,
+        who: [Dilini],
+      },
+      {
+        p: booking,
+        title: "Room types and rates setup",
+        status: "in_progress",
+        priority: "high",
+        tag: "dev",
+        progress: 40,
+        estimate: "10h",
+        due: 5,
+        reporter: Kasun,
+        who: [Tharindu],
+      },
+      {
+        p: booking,
+        title: "Online payment with PayHere",
+        priority: "urgent",
+        tag: "dev",
+        estimate: "14h",
+        due: 14,
+        reporter: Kasun,
+        who: [Tharindu, Dilini],
+        description:
+          "Card and mobile wallet payments. Refunds from the front desk.\n\nNeeds the merchant ID from Sunrise finance.",
+      },
+      {
+        p: booking,
+        title: "Front-desk check-in screen",
+        tag: "dev",
+        estimate: "12h",
+        due: 21,
+        reporter: Kasun,
+        who: [Dilini],
+      },
+      {
+        p: booking,
+        title: "Test double bookings",
+        priority: "high",
+        tag: "qa",
+        estimate: "5h",
+        due: 24,
+        reporter: Kasun,
+        who: [Kasun],
+      },
+      {
+        p: booking,
+        title: "Train hotel staff",
+        priority: "low",
+        estimate: "6h",
+        due: 55,
+        reporter: Nimali,
+      },
+      {
+        p: pos,
+        title: "Barcode scanning at the till",
+        status: "done",
+        priority: "high",
+        tag: "dev",
+        progress: 100,
+        estimate: "8h",
+        due: -6,
+        reporter: Kasun,
+        who: [Tharindu],
+      },
+      {
+        p: pos,
+        title: "Stock transfers between branches",
+        status: "in_progress",
+        tag: "dev",
+        progress: 25,
+        estimate: "16h",
+        due: 10,
+        reporter: Kasun,
+        who: [Tharindu],
+        comments: [
+          [Kasun, "Lotus asked for a print-out for each transfer."],
+          [Tharindu, "Added to the scope, will show a PDF slip."],
+        ],
+      },
+      {
+        p: pos,
+        title: "Expiry date alerts",
+        priority: "high",
+        tag: "dev",
+        estimate: "6h",
+        due: 15,
+        reporter: Kasun,
+      },
+      {
+        p: pos,
+        title: "Test end-of-day cash report",
+        status: "in_review",
+        tag: "qa",
+        progress: 80,
+        estimate: "3h",
+        due: 4,
+        reporter: Kasun,
+        who: [Kasun],
+      },
+      {
+        p: ruhunaSite,
+        title: "Interview co-op members",
+        status: "done",
+        progress: 100,
+        estimate: "4h",
+        due: -5,
+        reporter: Nimali,
+        who: [Dilini],
+      },
+      {
+        p: ruhunaSite,
+        title: "Paper form to app screens",
+        priority: "low",
+        estimate: "6h",
+        due: 20,
+        reporter: Nimali,
+        who: [Dilini],
+      },
+      {
         p: tracking,
         title: "Container status API",
         status: "done",
@@ -421,7 +625,6 @@ async function main() {
         p: tracking,
         title: "End-to-end testing",
         status: "done",
-        priority: "medium",
         tag: "qa",
         progress: 100,
         estimate: "8h",
@@ -430,30 +633,7 @@ async function main() {
         who: [Kasun],
       },
     ];
-    // the business owner gets a couple of their own tasks too
     await addProjectMember(db, owner, o, website, owner.userId).catch(() => undefined);
-    tasks.push(
-      {
-        p: website,
-        title: "Approve the home page design",
-        status: "todo",
-        priority: "high",
-        estimate: "30m",
-        due: 0,
-        reporter: Nimali,
-        who: [owner],
-      },
-      {
-        p: website,
-        title: "Send the client the staging link",
-        status: "todo",
-        priority: "medium",
-        estimate: "15m",
-        due: 2,
-        reporter: Kasun,
-        who: [owner],
-      },
-    );
     for (const t of tasks) {
       const created = await createTask(db, owner, o, t.p, {
         title: t.title,
@@ -472,38 +652,61 @@ async function main() {
       }
     }
 
-    // ---------- money ----------
+    // ---------- income and expenses (three months) ----------
     const cats = async (kind: "income" | "expense") =>
       Object.fromEntries((await listCategories(db, owner, o, kind)).map((c) => [c.name, c.id]));
     const inc = await cats("income");
     const exp = await cats("expense");
     const pick = (m: Record<string, string>, i: number) =>
       Object.values(m)[i % Object.keys(m).length];
-    const entries: [string, string, string, number, (string | undefined)?, string?][] = [
+    type E = [
+      kind: "income" | "expense",
+      description: string,
+      amount: string,
+      offset: number,
+      contactId?: string | undefined,
+      projectId?: string,
+    ];
+    const entries: E[] = [];
+    for (const month of [0, 30, 60]) {
+      entries.push(
+        ["expense", "Cloud hosting (monthly)", "12900.00", -month - 3, cloudHost.id],
+        ["expense", "Office rent", "85000.00", -month - 1],
+        ["expense", "Office internet", "8990.00", -month - 4],
+        ["expense", "Electricity bill", String(14000 + month * 37) + ".00", -month - 6],
+        ["expense", "Courier charges", String(3200 + month * 11) + ".00", -month - 9, couriers.id],
+        ["expense", "Stationery and printer ink", "6450.00", -month - 12, officeSupplies.id],
+        ["income", "Website maintenance retainer", "45000.00", -month - 15, islandFoods.id],
+        ["income", "Hosting resale", "18000.00", -month - 2, kandyCrafts.id],
+      );
+    }
+    entries.push(
       ["expense", "Printing: brand guide proofs", "18500.00", -12, printHouse.id, brand],
-      ["expense", "Cloud hosting (monthly)", "12900.00", -6, cloudHost.id],
-      ["expense", "Office internet", "8990.00", -4],
       ["expense", "Taxi to client meeting", "2350.00", -2, undefined, website],
       ["expense", "Stock photos", "6400.00", -20, undefined, website],
-      ["expense", "Cloud hosting (monthly)", "12900.00", -36, cloudHost.id],
+      ["expense", "Facebook ads for Kandy Crafts launch", "25000.00", -75, brightAds.id],
+      ["expense", "Test phones for the app", "64000.00", -18, undefined, app],
+      ["expense", "Team lunch after launch", "11800.00", -21],
       ["income", "Consulting session", "35000.00", -9, ceylonTea.id],
-      ["income", "Website maintenance retainer", "45000.00", -15, islandFoods.id],
-      ["income", "Website maintenance retainer", "45000.00", -45, islandFoods.id],
-    ];
+      ["income", "Logo design for Pearl Bay", "40000.00", -27],
+      ["income", "Workshop: digital marketing basics", "22500.00", -44],
+    );
     for (const [
       i,
       [kind, description, amount, offset, contactId, projectId],
     ] of entries.entries()) {
-      await createEntry(db, owner, o, kind as "income" | "expense", {
+      await createEntry(db, owner, o, kind, {
         entryDate: day(offset),
         amount,
         description,
         categoryId: pick(kind === "income" ? inc : exp, i),
         contactId,
         projectId,
+        reference: kind === "expense" && i % 3 === 0 ? `R-${1000 + i}` : undefined,
       });
     }
 
+    // ---------- invoices and payments ----------
     const invoice = async (
       contactId: string,
       projectId: string | undefined,
@@ -516,7 +719,7 @@ async function main() {
         contactId,
         projectId,
         dueDate: day(due),
-        notes: "Thank you for your business.",
+        notes: "Thank you for your business. Bank: Commercial Bank, A/C 1234567890 (demo).",
         lines: lines.map(([description, quantity, unitPrice]) => ({
           description,
           quantity,
@@ -530,10 +733,11 @@ async function main() {
           paymentDate: day(offset),
           amount,
           method: "bank_transfer",
-          reference: "SLIPS",
+          reference: `SLIP-${Math.abs(offset)}`,
         });
       }
     };
+    // paid in full
     await invoice(
       islandFoods.id,
       website,
@@ -545,6 +749,24 @@ async function main() {
       -16,
       [["156400", -3]],
     );
+    await invoice(harbour.id, tracking, -40, [["Tracking portal: phase 2", "1", "220000"]], -70, [
+      ["220000", -45],
+    ]);
+    await invoice(
+      kandyCrafts.id,
+      undefined,
+      -60,
+      [
+        ["Online shop setup", "1", "175000"],
+        ["Product photography", "30", "1500"],
+      ],
+      -90,
+      [
+        ["100000", -80],
+        ["120000", -62],
+      ],
+    );
+    // partly paid
     await invoice(
       islandFoods.id,
       website,
@@ -553,6 +775,10 @@ async function main() {
       -10,
       [["90000", -1]],
     );
+    await invoice(lotus.id, pos, 10, [["POS: first 6 branches", "6", "35000"]], -20, [
+      ["105000", -8],
+    ]);
+    // issued and overdue
     await invoice(
       ceylonTea.id,
       brand,
@@ -563,8 +789,32 @@ async function main() {
       ],
       -35,
     );
+    await invoice(
+      sunrise.id,
+      booking,
+      -2,
+      [["Booking system: discovery and design", "1", "95000"]],
+      -32,
+    );
+    // issued, not yet due
     await invoice(greenMart.id, app, 30, [["Mobile app: discovery workshop", "2", "45000"]], 0);
+    await invoice(lotus.id, pos, 25, [["Hosting and support (3 months)", "3", "15000"]], -5);
+    // drafts
     await invoice(harbour.id, tracking, 15, [["Tracking portal: final handover", "1", "95000"]]);
+    await invoice(sunrise.id, booking, 30, [
+      ["Booking system: build phase", "1", "240000"],
+      ["PayHere setup", "1", "15000"],
+    ]);
+
+    // ---------- people waiting to join ----------
+    await inviteMember(db, owner, o, {
+      email: `sanduni.${o.slice(0, 6)}@demo.onbusinessdesk.local`,
+      roleKey: "member",
+    });
+    await inviteMember(db, owner, o, {
+      email: `ravi.accounts.${o.slice(0, 6)}@demo.onbusinessdesk.local`,
+      roleKey: "viewer",
+    });
 
     console.log(`Done. Sign in as ${owner.email} and pick "Lanka Traders (demo)".`);
   } finally {

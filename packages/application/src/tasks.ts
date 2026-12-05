@@ -1,5 +1,6 @@
 import {
   auditEvents,
+  memberships,
   projectMembers,
   projects,
   taskAssignees,
@@ -104,30 +105,71 @@ function assertAssigneeChangeAllowed(
   }
 }
 
-/** Assignees and the reporter must be on the project, otherwise they couldn't see the task. */
-async function assertPeopleOnProject(
+/**
+ * Assignees and the reporter must be on the project, otherwise they couldn't see the task.
+ * People who manage the project's people (`canAddPeople`) can pick anyone active in the business:
+ * whoever isn't on the project yet is added to it, and that is recorded in the audit log.
+ */
+async function ensurePeopleOnProject(
   tx: Tx,
+  actor: Actor,
   orgId: string,
   projectId: string,
   userIds: readonly string[],
+  canAddPeople: boolean,
 ) {
-  if (userIds.length === 0) return;
-  const rows = await tx
-    .select({ userId: projectMembers.userId })
-    .from(projectMembers)
-    .where(
-      and(
-        eq(projectMembers.orgId, orgId),
-        eq(projectMembers.projectId, projectId),
-        inArray(projectMembers.userId, [...userIds]),
-      ),
-    );
-  if (rows.length !== new Set(userIds).size) {
+  const wanted = [...new Set(userIds)];
+  if (wanted.length === 0) return;
+  const onProject = new Set(
+    (
+      await tx
+        .select({ userId: projectMembers.userId })
+        .from(projectMembers)
+        .where(
+          and(
+            eq(projectMembers.orgId, orgId),
+            eq(projectMembers.projectId, projectId),
+            inArray(projectMembers.userId, wanted),
+          ),
+        )
+    ).map((r) => r.userId),
+  );
+  const missing = wanted.filter((id) => !onProject.has(id));
+  if (missing.length === 0) return;
+  if (!canAddPeople) {
     throw new AppError(
       "VALIDATION",
       "Add that person to the project before putting them on a task.",
     );
   }
+  const active = await tx
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.orgId, orgId),
+        inArray(memberships.userId, missing),
+        eq(memberships.status, "active"),
+      ),
+    );
+  if (active.length !== missing.length) {
+    throw new AppError("VALIDATION", "Choose active members of this business.");
+  }
+  await tx
+    .insert(projectMembers)
+    .values(missing.map((userId) => ({ orgId, projectId, userId })))
+    .onConflictDoNothing();
+  await tx.insert(auditEvents).values(
+    missing.map((userId) => ({
+      orgId,
+      actorType: "user" as const,
+      actorUserId: actor.userId,
+      action: "project.member_added",
+      entityType: "project",
+      entityId: projectId,
+      data: { userId, reason: "assigned to a task" },
+    })),
+  );
 }
 
 function assertProjectOpen(project: { status: string }) {
@@ -210,10 +252,14 @@ export async function createTask(
     assertProjectOpen(project);
     assertAssigneeChangeAllowed(can("project.task.assign"), actor, [], data.assigneeIds);
     const reporterId = data.reporterId ?? actor.userId;
-    await assertPeopleOnProject(tx, orgId, projectId, [
-      ...data.assigneeIds,
-      ...(data.reporterId ? [data.reporterId] : []),
-    ]);
+    await ensurePeopleOnProject(
+      tx,
+      actor,
+      orgId,
+      projectId,
+      [...data.assigneeIds, ...(data.reporterId ? [data.reporterId] : [])],
+      can("project.member.manage"),
+    );
 
     const number = await nextTaskNumber(tx, orgId);
     const { assigneeIds, estimate, ...fields } = data;
@@ -269,10 +315,14 @@ export async function updateTask(
     assertAssigneeChangeAllowed(can("project.task.assign"), actor, before, data.assigneeIds);
     const added = data.assigneeIds.filter((id) => !before.includes(id));
     const reporterChanged = (data.reporterId ?? task.reporterId) !== task.reporterId;
-    await assertPeopleOnProject(tx, orgId, task.projectId, [
-      ...added,
-      ...(reporterChanged && data.reporterId ? [data.reporterId] : []),
-    ]);
+    await ensurePeopleOnProject(
+      tx,
+      actor,
+      orgId,
+      task.projectId,
+      [...added, ...(reporterChanged && data.reporterId ? [data.reporterId] : [])],
+      can("project.member.manage"),
+    );
 
     const { assigneeIds, estimate, reporterId, ...fields } = data;
     await tx
@@ -428,8 +478,10 @@ export type TaskDetail = TaskRow & {
   comments: { id: string; author: Person | null; body: string; createdAt: Date }[];
   canDelete: boolean;
   canAssign: boolean;
-  /** People who can be put on the task (the project's members). */
+  /** People on the project. */
   projectPeople: Person[];
+  /** Everyone else active in the business, when I may add people to the project (else empty). */
+  otherPeople: Person[];
 };
 
 const personName = sql<string>`coalesce(nullif(trim(${users.fullName}), ''), ${users.email})`;
@@ -660,8 +712,12 @@ export async function getTask(
       .from(users)
       .where(eq(users.id, task.createdBy));
     const open = row!.projectStatus !== "archived";
+    const otherPeople = can("project.member.manage")
+      ? (await activeTeam(tx, orgId)).filter((p) => !people.some((x) => x.userId === p.userId))
+      : [];
     return {
       ...decorated!,
+      otherPeople,
       description: task.description,
       completedAt: task.completedAt,
       createdBy: creator
@@ -685,7 +741,26 @@ export async function getTask(
   });
 }
 
-export type TaskProjectOption = { id: string; name: string; people: Person[]; canAssign: boolean };
+export type TaskProjectOption = {
+  id: string;
+  name: string;
+  /** People on the project. */
+  people: Person[];
+  /** Everyone else active in the business, when I may add people to this project (else empty). */
+  otherPeople: Person[];
+  canAssign: boolean;
+};
+
+/** Everyone active in the business, by name. */
+async function activeTeam(tx: Tx, orgId: string): Promise<Person[]> {
+  const rows = await tx
+    .select({ userId: users.id, fullName: users.fullName, email: users.email })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(eq(memberships.orgId, orgId), eq(memberships.status, "active")))
+    .orderBy(asc(personName));
+  return rows.map((r) => ({ userId: r.userId, name: displayName(r.fullName, r.email) }));
+}
 
 /** Projects I may add tasks to, with the people who can be put on tasks there (the new-task form). */
 export async function listTaskProjects(
@@ -697,6 +772,10 @@ export async function listTaskProjects(
     const createScope = await authorize(tx, actor, orgId, "project.task.create").catch(() => null);
     if (!createScope) return [];
     const assignScope = await authorize(tx, actor, orgId, "project.task.assign").catch(() => null);
+    const manageScope = await authorize(tx, actor, orgId, "project.member.manage").catch(
+      () => null,
+    );
+    const team = manageScope ? await activeTeam(tx, orgId) : [];
     const open = await tx
       .select({ id: projects.id, name: projects.name })
       .from(projects)
@@ -717,13 +796,20 @@ export async function listTaskProjects(
       members.some((m) => m.projectId === pid && m.userId === actor.userId);
     return open
       .filter((p) => createScope === "ALL" || onIt(p.id))
-      .map((p) => ({
-        ...p,
-        canAssign: assignScope === "ALL" || (assignScope === "PROJ" && onIt(p.id)),
-        people: members
+      .map((p) => {
+        const people = members
           .filter((m) => m.projectId === p.id)
-          .map((m) => ({ userId: m.userId, name: displayName(m.fullName, m.email) })),
-      }));
+          .map((m) => ({ userId: m.userId, name: displayName(m.fullName, m.email) }));
+        const canManage = manageScope === "ALL" || (manageScope === "PROJ" && onIt(p.id));
+        return {
+          ...p,
+          canAssign: assignScope === "ALL" || (assignScope === "PROJ" && onIt(p.id)),
+          people,
+          otherPeople: canManage
+            ? team.filter((t) => !people.some((x) => x.userId === t.userId))
+            : [],
+        };
+      });
   });
 }
 
