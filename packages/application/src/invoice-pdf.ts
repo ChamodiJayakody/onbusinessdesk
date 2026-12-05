@@ -1,6 +1,7 @@
 import { formatMoney } from "@obd/domain";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import type { InvoiceDetail } from "./invoices";
+import type { QuoteDetail } from "./quotes";
 
 /**
  * The invoice as a PDF file (A4). Two steps, so each can be tested on its own:
@@ -17,6 +18,7 @@ export type InvoicePdfModel = {
   number: string | null;
   business: string;
   billTo: string[]; // client name, then email and phone if known
+  billToLabel?: string; // "BILL TO" unless set
   project: string | null;
   dates: [label: string, value: string][];
   rows: { description: string; quantity: string; unitPrice: string; tax: string; amount: string }[];
@@ -121,7 +123,54 @@ export function wrapText(text: string, font: PDFFont, size: number, width: numbe
 }
 
 export async function renderInvoicePdf(inv: InvoiceDetail): Promise<Uint8Array> {
-  const model = invoicePdfModel(inv);
+  return renderDocumentPdf(invoicePdfModel(inv));
+}
+
+/** The quote as a PDF: the same layout as an invoice, titled QUOTATION. */
+export function quotePdfModel(q: QuoteDetail): InvoicePdfModel {
+  const money = (amount: string) => formatMoney(amount, q.currency);
+  return {
+    fileName: q.number ? `${q.number}.pdf` : "draft-quote.pdf",
+    heading: q.status === "draft" ? "DRAFT QUOTATION" : "QUOTATION",
+    number: q.number,
+    business: q.business,
+    billToLabel: "PREPARED FOR",
+    billTo: [q.contactName, q.contactEmail, q.contactPhone].filter((v): v is string => Boolean(v)),
+    project: q.projectName,
+    dates: [
+      ["Date", q.issueDate ?? "Not sent yet"],
+      ["Valid until", q.validUntil],
+    ],
+    rows: q.lines.map((l) => ({
+      description: l.description,
+      quantity: l.quantity,
+      unitPrice: money(l.unitPrice),
+      tax: l.taxRate === "0" ? "-" : `${l.taxRate} %`,
+      amount: money(l.subtotal),
+    })),
+    totals: [
+      { label: "Subtotal", value: money(q.subtotal), bold: false },
+      { label: "Tax", value: money(q.tax), bold: false },
+      { label: "Total", value: money(q.total), bold: true },
+    ],
+    notes: q.notes,
+    banner:
+      q.status === "draft"
+        ? "DRAFT - not sent to the client yet"
+        : q.status === "declined"
+          ? "DECLINED"
+          : q.expired
+            ? "EXPIRED"
+            : null,
+  };
+}
+
+export async function renderQuotePdf(q: QuoteDetail): Promise<Uint8Array> {
+  return renderDocumentPdf(quotePdfModel(q));
+}
+
+/** Draws an invoice or quote model on A4 pages. */
+export async function renderDocumentPdf(model: InvoicePdfModel): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(
     toPdfText(
@@ -193,7 +242,7 @@ export async function renderInvoicePdf(inv: InvoiceDetail): Promise<Uint8Array> 
 
   // ---- bill to + dates ----
   const top = y;
-  text("BILL TO", MARGIN, { size: 8, font: bold, color: MUTED });
+  text(model.billToLabel ?? "BILL TO", MARGIN, { size: 8, font: bold, color: MUTED });
   y -= 14;
   for (const [i, line] of model.billTo.entries()) {
     text(line, MARGIN, { size: 10, font: i === 0 ? bold : regular });

@@ -51,7 +51,7 @@ const MAX_LINES = 100;
 
 // ---------- input ----------
 
-const lineInput = z.object({
+export const lineInput = z.object({
   description: z
     .string()
     .trim()
@@ -75,7 +75,7 @@ export const invoiceInput = z.object({
 export type InvoiceInput = z.input<typeof invoiceInput>;
 
 /** Turns the typed lines into exact amounts. Line numbers in messages start at 1. */
-function priceLines(lines: z.infer<typeof lineInput>[]) {
+export function priceLines(lines: z.infer<typeof lineInput>[]) {
   return lines.map((l, i) => {
     try {
       const quantityHundredths = parseQuantity(l.quantity);
@@ -102,7 +102,7 @@ function priceLines(lines: z.infer<typeof lineInput>[]) {
 
 // ---------- access ----------
 
-async function myProjectIds(tx: Tx, orgId: string, userId: string) {
+export async function myProjectIds(tx: Tx, orgId: string, userId: string) {
   const rows = await tx
     .select({ id: projectMembers.projectId })
     .from(projectMembers)
@@ -110,13 +110,13 @@ async function myProjectIds(tx: Tx, orgId: string, userId: string) {
   return rows.map((r) => r.id);
 }
 
-async function scopeOf(tx: Tx, actor: Actor, orgId: string, permission: PermissionKey) {
+export async function scopeOf(tx: Tx, actor: Actor, orgId: string, permission: PermissionKey) {
   const member = await loadMember(tx, actor, orgId);
   return member ? resolveScope(member.roleKey, permission, member.grants, AUTHZ_OPTIONS) : null;
 }
 
 /** Can someone with this scope act on an invoice of this project? */
-const covers = (scope: string | null, projectId: string | null, mine: string[]) =>
+export const covers = (scope: string | null, projectId: string | null, mine: string[]) =>
   scope === "ALL" || (scope !== null && projectId !== null && mine.includes(projectId));
 
 /** Loads an invoice the person may see, or "not found" (we don't reveal that it exists). */
@@ -136,7 +136,7 @@ async function loadInvoice(tx: Tx, actor: Actor, orgId: string, invoiceId: strin
 }
 
 /** The client must be in this business; the project too. PROJ scope: one of the person's projects. */
-async function checkLinks(
+export async function checkLinks(
   tx: Tx,
   actor: Actor,
   orgId: string,
@@ -158,12 +158,12 @@ async function checkLinks(
   if (scope !== "ALL") {
     const mine = await myProjectIds(tx, orgId, actor.userId);
     if (!data.projectId || !mine.includes(data.projectId)) {
-      throw new AppError("FORBIDDEN", "You can only invoice for a project you're on.");
+      throw new AppError("FORBIDDEN", "You can only do this for a project you're on.");
     }
   }
 }
 
-async function baseCurrency(tx: Tx, orgId: string) {
+export async function baseCurrency(tx: Tx, orgId: string) {
   const [org] = await tx
     .select({ currency: organizations.baseCurrency })
     .from(organizations)
@@ -171,7 +171,8 @@ async function baseCurrency(tx: Tx, orgId: string) {
   return org?.currency ?? "LKR";
 }
 
-const decimal = (minor: bigint, currency: string) => Money.of(minor, currency).toDecimalString();
+export const decimal = (minor: bigint, currency: string) =>
+  Money.of(minor, currency).toDecimalString();
 
 // ---------- drafts ----------
 

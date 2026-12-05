@@ -1,0 +1,43 @@
+"use server";
+
+import { createItem, setItemArchived, updateItem } from "@obd/application";
+import { submit } from "@/server/action";
+import { getDb } from "@/server/db";
+import { requireActiveOrg } from "@/server/session";
+
+const BASE = "/dashboard/finance/items";
+const fields = (f: FormData) => ({
+  kind: f.get("kind"),
+  name: f.get("name"),
+  description: f.get("description"),
+  unit: f.get("unit"),
+  unitPrice: f.get("unitPrice"),
+  taxRate: f.get("taxRate"),
+});
+
+export async function createItemAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await submit(async () => void (await createItem(getDb(), actor, org.id, fields(formData))), {
+    ok: BASE,
+    error: `${BASE}?tab=new`,
+  });
+}
+
+export async function updateItemAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  await submit(() => updateItem(getDb(), actor, org.id, id, fields(formData)), {
+    ok: BASE,
+    error: `${BASE}/${id}`,
+  });
+}
+
+export async function archiveItemAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  const archived = formData.get("archived") === "true";
+  await submit(() => setItemArchived(getDb(), actor, org.id, id, archived), {
+    ok: archived ? BASE : `${BASE}?tab=archived`,
+    error: BASE,
+  });
+}
