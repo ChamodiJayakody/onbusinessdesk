@@ -25,6 +25,8 @@ export type WorkspaceOrg = {
   id: string;
   name: string;
   roleKey: string;
+  /** The plan the business is on (starter, growth, business). */
+  planKey: string;
   primaryColor: string | null;
   secondaryColor: string | null;
   departments: DepartmentKey[];
@@ -62,6 +64,7 @@ export async function loadWorkspace(
         id: organizations.id,
         name: organizations.name,
         roleKey: memberships.roleKey,
+        planKey: organizations.planKey,
         primaryColor: organizations.primaryColor,
         secondaryColor: organizations.secondaryColor,
         departments: organizations.departments,
@@ -82,12 +85,13 @@ export async function loadWorkspace(
     const myName = rows[0]?.myName ?? actor.name ?? null;
     const myAvatarVersion = rows[0]?.myAvatarVersion ?? null;
     const orgs: WorkspaceOrg[] = rows.flatMap((r) =>
-      r.id && r.name && r.roleKey && r.departments
+      r.id && r.name && r.roleKey && r.departments && r.planKey
         ? [
             {
               id: r.id,
               name: r.name,
               roleKey: r.roleKey,
+              planKey: r.planKey,
               primaryColor: r.primaryColor,
               secondaryColor: r.secondaryColor,
               departments: normalizeDepartments(r.departments),

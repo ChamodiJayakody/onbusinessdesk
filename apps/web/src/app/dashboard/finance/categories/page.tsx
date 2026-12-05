@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { archiveCategoryAction, createCategoryAction, renameCategoryAction } from "../actions";
-import { PageHeader } from "@/components/page-header";
+import { BackLink, PageHeader } from "@/components/page-header";
 
 export default async function CategoriesPage({
   searchParams,
@@ -28,7 +28,12 @@ export default async function CategoriesPage({
 
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-4">
-      <PageHeader eyebrow="Finance & Accounting" title={"Categories"} />
+      <BackLink href="/dashboard/settings?tab=categories">Settings</BackLink>
+      <PageHeader
+        eyebrow="Finance & Accounting"
+        title="Categories"
+        description="Labels for income and expenses, so the Finance overview can show where money comes from and goes."
+      />
       <FormError message={error} />
       {groups.map((g, i) => (
         <Card key={g.kind}>

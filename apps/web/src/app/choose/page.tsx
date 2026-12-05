@@ -1,5 +1,6 @@
+import { planFor } from "@obd/domain";
 import { getMyAccess } from "@obd/application";
-import { ArrowRight, Building2, KeyRound, Plus } from "lucide-react";
+import { ArrowRight, Building2, KeyRound, Plus, CreditCard } from "lucide-react";
 import Link from "next/link";
 import { switchOrganization } from "@/app/dashboard/actions";
 import { signOut } from "@/app/login/actions";
@@ -142,13 +143,28 @@ export default async function ChoosePage() {
                   <BusinessTile name={o.name} logoUrl={logoUrl(o.id, o.logoVersion)} />
                   <span className="grid min-w-0">
                     <span className="truncate font-bold">{o.name}</span>
-                    <span className="text-xs text-muted-foreground">{roleLabel(o.roleKey)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {roleLabel(o.roleKey)} · {planFor(o.planKey).name} plan
+                    </span>
                   </span>
                   <ArrowRight
                     className="ml-auto size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
                     aria-hidden
                   />
                 </div>
+                {/* the Owner can go straight to the plan; above the whole-tile button */}
+                {o.roleKey === "owner" && (
+                  <form action={switchOrganization} className="absolute top-2.5 right-2.5 z-10">
+                    <input type="hidden" name="orgId" value={o.id} />
+                    <input type="hidden" name="next" value="/dashboard/billing" />
+                    <button
+                      type="submit"
+                      className="flex items-center gap-1.5 rounded-md border bg-card/95 px-2.5 py-1.5 text-xs font-semibold shadow-sm hover:border-primary active:scale-[0.97]"
+                    >
+                      <CreditCard className="size-3.5" aria-hidden /> Plan and billing
+                    </button>
+                  </form>
+                )}
                 {/* the whole tile is one button; the picture above is only a picture */}
                 <form action={switchOrganization} className="absolute inset-0">
                   <input type="hidden" name="orgId" value={o.id} />

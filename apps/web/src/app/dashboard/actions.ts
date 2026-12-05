@@ -13,5 +13,7 @@ export async function switchOrganization(formData: FormData) {
   if (await getOrganizationForMember(getDb(), actor, orgId)) {
     (await cookies()).set(ACTIVE_ORG_COOKIE, orgId, { httpOnly: true, sameSite: "lax", path: "/" });
   }
-  redirect("/dashboard");
+  // where to go after switching (only pages inside the app, never another site)
+  const next = String(formData.get("next") ?? "");
+  redirect(next.startsWith("/dashboard") && !next.startsWith("//") ? next : "/dashboard");
 }

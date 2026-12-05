@@ -16,15 +16,24 @@ import { cn } from "@/lib/utils";
 const price = (amount: string) => formatMoney(amount, PLAN_CURRENCY).replace(/\.00$/, "");
 
 /** Draws the billing page from already-fetched numbers (the page fetches; this only draws). */
-export function BillingView({ billing }: { billing: BillingOverview }) {
+export function BillingView({
+  billing,
+  embedded = false,
+}: {
+  billing: BillingOverview;
+  /** Inside Settings: no page title of its own. */
+  embedded?: boolean;
+}) {
   const current = billing.plan;
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-4">
-      <PageHeader
-        eyebrow="IT & Administration"
-        title="Billing"
-        description="Your plan, what it includes, and how much of it this business is using."
-      />
+    <div className="grid w-full max-w-5xl gap-4">
+      {!embedded && (
+        <PageHeader
+          eyebrow="IT & Administration"
+          title="Plan and billing"
+          description="Your plan, what it includes, and how much of it this business is using."
+        />
+      )}
 
       <section className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-[1fr_2fr]">
         <div>

@@ -120,6 +120,14 @@ export default async function EntriesPage({
               >
                 →
               </Link>
+              {access.permissions["finance.category.manage"] && (
+                <Link
+                  href="/dashboard/finance/categories"
+                  className="px-2 font-semibold text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Categories
+                </Link>
+              )}
               {month !== today.slice(0, 7) && (
                 <Link href={base} className="px-2 font-semibold text-primary hover:underline">
                   This month
