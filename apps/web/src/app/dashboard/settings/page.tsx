@@ -1,4 +1,6 @@
-import { getStorageUsage } from "@obd/application";
+import { getBillingOverview, getStorageUsage } from "@obd/application";
+import Link from "next/link";
+import { BillingView } from "@/components/billing/billing-view";
 import { DEPARTMENTS, formatBytes } from "@obd/domain";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
@@ -14,7 +16,7 @@ import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { renameOrganizationAction, updateDepartmentsAction } from "./actions";
 
-const TABS = ["business", "brand", "departments", "storage"] as const;
+const TABS = ["business", "brand", "departments", "categories", "billing", "storage"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function SettingsPage({
@@ -26,7 +28,14 @@ export default async function SettingsPage({
   const sp = await searchParams;
   const canEdit = Boolean(access.permissions["org.settings.update"]);
   const canSeeStorage = Boolean(access.permissions["file.quota.read"]);
-  const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "business";
+  const canCategories = Boolean(access.permissions["finance.category.manage"]);
+  const canBilling = Boolean(access.permissions["billing.plan.read"]);
+  const wanted: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "business";
+  const tab: Tab =
+    (wanted === "categories" && !canCategories) || (wanted === "billing" && !canBilling)
+      ? "business"
+      : wanted;
+  const billing = tab === "billing" ? await getBillingOverview(getDb(), actor, org.id) : null;
   const storage =
     tab === "storage" && canSeeStorage ? await getStorageUsage(getDb(), actor, org.id) : null;
   const storagePct = storage ? Math.min(100, (storage.usedBytes / storage.limitBytes) * 100) : 0;
@@ -36,6 +45,10 @@ export default async function SettingsPage({
     { key: "business", label: "Business", href: href("business") },
     { key: "brand", label: "Logo and colours", href: href("brand") },
     { key: "departments", label: "Departments", href: href("departments") },
+    ...(canCategories
+      ? [{ key: "categories", label: "Finance categories", href: href("categories") }]
+      : []),
+    ...(canBilling ? [{ key: "billing", label: "Plan and billing", href: href("billing") }] : []),
     ...(canSeeStorage ? [{ key: "storage", label: "Storage", href: href("storage") }] : []),
   ];
   const notice = (
@@ -180,6 +193,26 @@ export default async function SettingsPage({
           </CardContent>
         </Card>
       )}
+
+      {tab === "categories" && (
+        <Card className="max-w-3xl">
+          <CardHeader>
+            <CardTitle>Finance categories</CardTitle>
+            <CardDescription>
+              Every income and expense gets a category (for example Rent, Salaries, Sales), so the
+              Finance overview can show where money comes from and where it goes. A starter set is
+              created with each business; most businesses only rename or add a few.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline">
+              <Link href="/dashboard/finance/categories">Manage categories</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === "billing" && billing && <BillingView billing={billing} embedded />}
 
       {tab === "storage" && storage && (
         <Card className="max-w-3xl">

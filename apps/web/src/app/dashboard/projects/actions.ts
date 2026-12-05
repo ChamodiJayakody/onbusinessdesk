@@ -18,7 +18,8 @@ const fields = (f: FormData) => ({
   startDate: f.get("startDate"),
   dueDate: f.get("dueDate"),
 });
-const page = (id: string) => `/dashboard/projects/${id}`;
+const page = (id: string, tab?: string) =>
+  `/dashboard/projects/${encodeURIComponent(id)}${tab ? `?tab=${tab}` : ""}`;
 
 export async function createProjectAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
@@ -40,7 +41,7 @@ export async function updateProjectAction(formData: FormData) {
         ...fields(formData),
         status: formData.get("status"),
       }),
-    { ok: page(id), error: page(id) },
+    { ok: `${page(id, "settings")}&saved=1`, error: page(id, "settings") },
   );
 }
 
@@ -49,10 +50,7 @@ export async function archiveProjectAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   await submit(
     () => setProjectArchived(getDb(), actor, org.id, id, formData.get("archived") === "true"),
-    {
-      ok: page(id),
-      error: page(id),
-    },
+    { ok: page(id, "settings"), error: page(id, "settings") },
   );
 }
 
@@ -61,10 +59,7 @@ export async function addProjectMemberAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   await submit(
     () => addProjectMember(getDb(), actor, org.id, id, String(formData.get("userId") ?? "")),
-    {
-      ok: page(id),
-      error: page(id),
-    },
+    { ok: page(id, "people"), error: page(id, "people") },
   );
 }
 
@@ -73,9 +68,6 @@ export async function removeProjectMemberAction(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   await submit(
     () => removeProjectMember(getDb(), actor, org.id, id, String(formData.get("userId") ?? "")),
-    {
-      ok: page(id),
-      error: page(id),
-    },
+    { ok: page(id, "people"), error: page(id, "people") },
   );
 }
