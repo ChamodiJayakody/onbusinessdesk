@@ -376,7 +376,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen bg-frame md:flex">
+    <div data-app-shell className="min-h-screen bg-frame md:flex">
       {/* desktop sidebar */}
       <aside
         className={cn(

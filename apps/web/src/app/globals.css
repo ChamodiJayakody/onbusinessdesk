@@ -61,6 +61,17 @@
   --radius-lg: var(--radius);
 }
 
+/*
+ * Denser screens inside the app (not the public pages): on tablets and computers the base size is
+ * 14px instead of 16px. Every size and gap in the app is in rem, so text, padding and spacing all
+ * shrink together and more fits on screen. Phones keep 16px (smaller form text makes iPhones zoom in).
+ */
+@media (min-width: 768px) {
+  html:has([data-app-shell]) {
+    font-size: 14px;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
