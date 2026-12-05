@@ -14,6 +14,7 @@
  * packages/db/.env. Never run it against a database with real customers.
  */
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { createDb } from "@obd/db";
 import { config } from "dotenv";
 import postgres from "postgres";
@@ -36,7 +37,8 @@ import {
   type Actor,
 } from "../src/index";
 
-config({ path: new URL("../../db/.env", import.meta.url).pathname });
+// fileURLToPath (not .pathname) so the path also works on Windows ("E:\\...")
+config({ path: fileURLToPath(new URL("../../db/.env", import.meta.url)), quiet: true });
 
 const email = process.argv[2]?.trim().toLowerCase() ?? "";
 if (!email.includes("@")) {
