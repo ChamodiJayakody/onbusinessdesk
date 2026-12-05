@@ -20,6 +20,8 @@ import {
   UsersRound,
   X,
   type LucideIcon,
+  ClipboardList,
+  Package,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -41,6 +43,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   clients: Users,
   overview: ChartColumn,
   invoices: FileText,
+  quotes: ClipboardList,
+  items: Package,
   payments: CreditCard,
   income: ArrowDownLeft,
   expenses: ArrowUpRight,

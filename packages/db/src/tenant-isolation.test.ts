@@ -12,6 +12,9 @@ import {
   invoiceLines,
   invoicePayments,
   invoices,
+  items,
+  quoteLines,
+  quotes,
   memberPermissionGrants,
   memberships,
   organizations,
@@ -54,6 +57,39 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
         .insert(contacts)
         .values({ orgId: t.orgId, name: `${name} client`, createdBy: t.userId })
         .returning({ id: contacts.id });
+      await tx.insert(items).values({
+        orgId: t.orgId,
+        name: `${name} item`,
+        unitPriceMinor: 1000n,
+        createdBy: t.userId,
+      });
+      const [quote] = await tx
+        .insert(quotes)
+        .values({
+          orgId: t.orgId,
+          contactId: client!.id,
+          validUntil: "2026-12-31",
+          currency: "LKR",
+          subtotalMinor: 1000n,
+          totalMinor: 1000n,
+          createdBy: t.userId,
+        })
+        .returning({ id: quotes.id });
+      await tx.insert(quoteLines).values({
+        orgId: t.orgId,
+        quoteId: quote!.id,
+        position: 1,
+        description: "Line",
+        quantityHundredths: 100n,
+        unitPriceMinor: 1000n,
+        subtotalMinor: 1000n,
+        taxMinor: 0n,
+      });
+      // lines go in while it's a draft; then it's sent (and locked)
+      await tx
+        .update(quotes)
+        .set({ status: "sent", number: "QUO-0001", issueDate: "2026-12-01" })
+        .where(eq(quotes.id, quote!.id));
       const [project] = await tx
         .insert(projects)
         .values({
@@ -162,6 +198,9 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       const grants = await tx.select().from(memberPermissionGrants);
       expect(grants.map((g) => g.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(contacts)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(items)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(quotes)).map((r) => r.orgId)).toEqual([a.orgId]);
+      expect((await tx.select().from(quoteLines)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(projects)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(projectMembers)).map((r) => r.orgId)).toEqual([a.orgId]);
       expect((await tx.select().from(tasks)).map((r) => r.orgId)).toEqual([a.orgId]);
@@ -207,6 +246,18 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
     await expect(
       withTenant(db, a, (tx) => tx.execute(sql`delete from finance_entries`)),
     ).rejects.toThrow();
+  });
+
+  it("locks sent quotes: no edits, no deletes, no line changes", async () => {
+    const tryIt = (q: ReturnType<typeof sql>) => withTenant(db, a, (tx) => tx.execute(q));
+    await expect(
+      tryIt(sql`update quotes set total_minor = 1, subtotal_minor = 1`),
+    ).rejects.toThrow();
+    await expect(tryIt(sql`update quotes set status = 'draft', number = null`)).rejects.toThrow();
+    await expect(tryIt(sql`delete from quotes`)).rejects.toThrow();
+    await expect(tryIt(sql`update quote_lines set unit_price_minor = 1`)).rejects.toThrow();
+    // the answer may still be recorded
+    await tryIt(sql`update quotes set status = 'accepted'`);
   });
 
   it("locks issued invoices: no edits, no deletes, no line changes", async () => {

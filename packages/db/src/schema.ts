@@ -466,6 +466,124 @@ export const invoiceLines = pgTable(
   ],
 );
 
+/** Products and services a business sells, so quotes and invoices are quick to fill in. */
+export const items = pgTable(
+  "items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("service"), // service | product
+    name: text("name").notNull(),
+    description: text("description"),
+    unit: text("unit"), // e.g. "hour", "page", "item"
+    unitPriceMinor: bigint("unit_price_minor", { mode: "bigint" }).notNull(),
+    taxRateBp: integer("tax_rate_bp").notNull().default(0),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("items_org_idx").on(t.orgId),
+    uniqueIndex("items_org_name_uq").on(t.orgId, sql`lower(${t.name})`),
+    check("items_kind_chk", sql`${t.kind} in ('service','product')`),
+    check(
+      "items_values_chk",
+      sql`${t.unitPriceMinor} >= 0 and ${t.taxRateBp} between 0 and 10000 and length(${t.name}) between 1 and 120`,
+    ),
+  ],
+);
+
+/**
+ * A quote (estimate) sent to a client before the work. Drafts can change; once sent its number,
+ * client, dates and lines are fixed. Accepting it can turn it into a draft invoice (invoice_id).
+ */
+export const quotes = pgTable(
+  "quotes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    number: text("number"), // null while draft
+    status: text("status").notNull().default("draft"), // draft | sent | accepted | declined
+    contactId: uuid("contact_id")
+      .notNull()
+      .references(() => contacts.id, { onDelete: "restrict" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "restrict" }),
+    issueDate: date("issue_date"), // set when sent
+    validUntil: date("valid_until").notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    notes: text("notes"),
+    subtotalMinor: bigint("subtotal_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    taxMinor: bigint("tax_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    totalMinor: bigint("total_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    sentBy: uuid("sent_by"),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedBy: uuid("decided_by"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("quotes_org_number_uq").on(t.orgId, t.number),
+    index("quotes_org_status_idx").on(t.orgId, t.status),
+    index("quotes_contact_idx").on(t.contactId),
+    index("quotes_project_idx").on(t.projectId),
+    check("quotes_status_chk", sql`${t.status} in ('draft','sent','accepted','declined')`),
+    check("quotes_number_chk", sql`(${t.status} = 'draft') = (${t.number} is null)`),
+    check(
+      "quotes_amounts_chk",
+      sql`${t.subtotalMinor} >= 0 and ${t.taxMinor} >= 0 and ${t.totalMinor} = ${t.subtotalMinor} + ${t.taxMinor}`,
+    ),
+  ],
+);
+
+export const quoteLines = pgTable(
+  "quote_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    quoteId: uuid("quote_id")
+      .notNull()
+      .references(() => quotes.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    description: text("description").notNull(),
+    quantityHundredths: bigint("quantity_hundredths", { mode: "bigint" }).notNull(),
+    unitPriceMinor: bigint("unit_price_minor", { mode: "bigint" }).notNull(),
+    taxRateBp: integer("tax_rate_bp").notNull().default(0),
+    subtotalMinor: bigint("subtotal_minor", { mode: "bigint" }).notNull(),
+    taxMinor: bigint("tax_minor", { mode: "bigint" }).notNull(),
+  },
+  (t) => [
+    index("quote_lines_quote_idx").on(t.quoteId, t.position),
+    check(
+      "quote_lines_values_chk",
+      sql`${t.quantityHundredths} > 0 and ${t.unitPriceMinor} >= 0 and ${t.taxRateBp} between 0 and 10000 and ${t.subtotalMinor} >= 0 and ${t.taxMinor} >= 0`,
+    ),
+  ],
+);
+
+/** The last quote number used by each business ("QUO-0001"). */
+export const quoteCounters = pgTable("quote_counters", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  lastNumber: integer("last_number").notNull(),
+});
+
 /** The last invoice number used by each business. Updated in the same transaction as the issue. */
 export const invoiceCounters = pgTable("invoice_counters", {
   orgId: uuid("org_id")

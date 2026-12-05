@@ -18,6 +18,8 @@ export type NavIcon =
   | "clients"
   | "overview"
   | "invoices"
+  | "quotes"
+  | "items"
   | "payments"
   | "income"
   | "expenses"
@@ -80,6 +82,12 @@ const SECTIONS: NavSection[] = [
         permission: "finance.dashboard.read",
       },
       {
+        href: "/dashboard/finance/quotes",
+        label: "Quotes",
+        icon: "quotes",
+        permission: "finance.invoice.read",
+      },
+      {
         href: "/dashboard/finance/invoices",
         label: "Invoices",
         icon: "invoices",
@@ -102,6 +110,12 @@ const SECTIONS: NavSection[] = [
         label: "Expenses",
         icon: "expenses",
         permission: "finance.expense.read",
+      },
+      {
+        href: "/dashboard/finance/items",
+        label: "Products & services",
+        icon: "items",
+        permission: "finance.invoice.read",
       },
     ],
   },

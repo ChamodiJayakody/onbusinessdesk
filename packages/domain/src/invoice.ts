@@ -117,3 +117,13 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   online: "Online payment",
   other: "Other",
 };
+
+/** 7 → "QUO-0007". */
+export const quoteNumber = (n: number) => `QUO-${String(n).padStart(4, "0")}`;
+
+export const QUOTE_STATUSES = ["draft", "sent", "accepted", "declined"] as const;
+export type QuoteStatus = (typeof QUOTE_STATUSES)[number];
+
+/** A sent quote the client hasn't answered, past its "valid until" date. Dates are "YYYY-MM-DD". */
+export const isQuoteExpired = (status: QuoteStatus, validUntil: string, today: string) =>
+  status === "sent" && validUntil < today;

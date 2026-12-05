@@ -1,7 +1,7 @@
 /**
  * Fills a DEMO business with realistic sample data, so every page can be previewed:
  * people, clients, suppliers, projects, tasks (with every field), comments, income, expenses,
- * invoices and payments.
+ * products and services, quotes, invoices and payments.
  *
  *   pnpm --filter @obd/application seed:demo you@example.com
  *
@@ -26,12 +26,17 @@ import {
   createEntry,
   createInvoice,
   createOrganization,
+  convertQuoteToInvoice,
+  createItem,
   createProject,
+  createQuote,
   createTask,
+  decideQuote,
   inviteMember,
   issueInvoice,
   listCategories,
   recordPayment,
+  sendQuote,
   setProjectArchived,
   updateProject,
   type Actor,
@@ -169,17 +174,19 @@ async function main() {
     const suppliers = [];
     for (const [n, m, ph, no] of supplierList)
       suppliers.push(await contact("supplier", n, m, ph, no));
-    const [islandFoods, ceylonTea, greenMart, harbour, kandyCrafts, sunrise, lotus, ruhuna] =
-      clients as [
-        (typeof clients)[0],
-        (typeof clients)[0],
-        (typeof clients)[0],
-        (typeof clients)[0],
-        (typeof clients)[0],
-        (typeof clients)[0],
-        (typeof clients)[0],
-        (typeof clients)[0],
-      ];
+    type C = (typeof clients)[0];
+    const [
+      islandFoods,
+      ceylonTea,
+      greenMart,
+      harbour,
+      kandyCrafts,
+      sunrise,
+      lotus,
+      ruhuna,
+      pearl,
+      dental,
+    ] = clients as [C, C, C, C, C, C, C, C, C, C];
     const [printHouse, cloudHost, officeSupplies, couriers, brightAds] = suppliers as [
       (typeof suppliers)[0],
       (typeof suppliers)[0],
@@ -807,6 +814,84 @@ async function main() {
       ["Booking system: build phase", "1", "240000"],
       ["PayHere setup", "1", "15000"],
     ]);
+
+    // ---------- products and services ----------
+    for (const [name, unitPrice, unit, taxRate, kind] of [
+      ["Website design", "150000", "", "18", "service"],
+      ["Mobile app screen design", "12000", "screen", "18", "service"],
+      ["Developer time", "4500", "hour", "18", "service"],
+      ["Hosting and support", "15000", "month", "18", "service"],
+      ["Logo and brand guide", "65000", "", "18", "service"],
+      ["Printed brochures (A4, 100)", "18500", "pack", "", "product"],
+    ] as const) {
+      await createItem(db, owner, o, { name, unitPrice, unit, taxRate, kind });
+    }
+
+    // ---------- quotes ----------
+    const quote = async (
+      contactId: string,
+      projectId: string | undefined,
+      validFor: number,
+      lines: [string, string, string, string?][],
+      sent?: number,
+    ) => {
+      const q = await createQuote(db, Ayesha, o, {
+        contactId,
+        projectId,
+        validUntil: day(validFor),
+        notes: "Prices valid for 30 days. 50% advance, balance on delivery.",
+        lines: lines.map(([description, quantity, unitPrice, taxRate]) => ({
+          description,
+          quantity,
+          unitPrice,
+          taxRate: taxRate ?? "18",
+        })),
+      });
+      if (sent !== undefined) await sendQuote(db, Ayesha, o, q.id, { issueDate: day(sent) });
+      return q.id;
+    };
+    await quote(pearl.id, undefined, 30, [
+      ["Website design", "1", "150000"],
+      ["Hosting and support (per month)", "12", "15000"],
+    ]);
+    await quote(
+      dental.id,
+      undefined,
+      20,
+      [
+        ["Online booking page", "1", "85000"],
+        ["Developer time (per hour)", "10", "4500"],
+      ],
+      -3,
+    );
+    const accepted = await quote(
+      sunrise.id,
+      booking,
+      25,
+      [
+        ["Booking system: build phase", "1", "240000"],
+        ["PayHere setup", "1", "15000"],
+      ],
+      -12,
+    );
+    await decideQuote(db, Ayesha, o, accepted, "accepted");
+    const invoiced = await quote(
+      lotus.id,
+      pos,
+      20,
+      [["POS: remaining 6 branches", "6", "35000"]],
+      -15,
+    );
+    await convertQuoteToInvoice(db, Ayesha, o, invoiced, { dueDate: day(20) });
+    const declined = await quote(
+      kandyCrafts.id,
+      undefined,
+      10,
+      [["Printed brochures (A4, 100)", "5", "18500", ""]],
+      -25,
+    );
+    await decideQuote(db, Ayesha, o, declined, "declined");
+    await quote(greenMart.id, app, -2, [["Loyalty points feature", "1", "120000"]], -40); // expired
 
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {

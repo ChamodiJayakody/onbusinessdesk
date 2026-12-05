@@ -162,6 +162,13 @@
       "when": 1796398475182,
       "tag": "0022_drop_single_assignee",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796462493605,
+      "tag": "0023_quotes_and_items",
+      "breakpoints": true
     }
   ]
 }
