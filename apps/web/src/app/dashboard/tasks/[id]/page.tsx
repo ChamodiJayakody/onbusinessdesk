@@ -89,6 +89,7 @@ export default async function TaskPage({
               <TaskFields
                 projectId={task.projectId}
                 people={task.projectPeople}
+                otherPeople={task.otherPeople}
                 canAssign={task.canAssign}
                 meId={actor.userId}
                 value={{

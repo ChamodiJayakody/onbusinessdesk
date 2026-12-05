@@ -147,7 +147,7 @@ describe.skipIf(!url)("tasks", () => {
     expect(await code(deleteTask(db, pm, t.orgId, task.id))).toBe("FORBIDDEN");
 
     await addProjectMember(db, t.owner, t.orgId, t.projectId, pm.userId);
-    // the assignee must be on the project
+    // the assignee must be on the project; a PM who runs the project's people adds them by assigning
     const give = (assignee: string) =>
       code(
         updateTask(db, pm, t.orgId, task.id, {
@@ -156,9 +156,10 @@ describe.skipIf(!url)("tasks", () => {
           assigneeIds: [assignee],
         }),
       );
-    expect(await give(t.member.userId)).toBe("VALIDATION");
-    await addProjectMember(db, pm, t.orgId, t.projectId, t.member.userId);
     expect(await give(t.member.userId)).toBe("OK");
+    expect((await getTask(db, pm, t.orgId, task.id)).projectPeople.map((p) => p.userId)).toContain(
+      t.member.userId,
+    );
 
     // a Viewer reads, nothing more
     expect(await titles(t, t.viewer)).toEqual(["Owner's task"]);
@@ -301,5 +302,31 @@ describe.skipIf(!url)("tasks", () => {
     const options = await listTaskProjects(db, t.member, t.orgId);
     expect(options.map((o) => o.id)).toEqual([t.projectId]);
     expect(options[0]?.canAssign).toBe(false);
+  });
+  it("lets project managers pick anyone in the team, adding them to the project", async () => {
+    const t = await setup(["member", "viewer", "project_manager"], ["project_manager"]);
+    // the new-task form offers the rest of the team to people who manage the project's people
+    const forOwner = await listTaskProjects(db, t.owner, t.orgId);
+    expect(forOwner[0]?.otherPeople.map((p) => p.userId)).toEqual(
+      expect.arrayContaining([t.member.userId, t.viewer.userId]),
+    );
+    const task = await createTask(db, t.owner, t.orgId, t.projectId, {
+      title: "Needs a new face",
+      assigneeIds: [t.member.userId],
+    });
+    const got = await getTask(db, t.owner, t.orgId, task.id);
+    expect(got.assignees.map((a) => a.userId)).toEqual([t.member.userId]);
+    expect(got.projectPeople.map((p) => p.userId)).toContain(t.member.userId); // now on the project
+    expect(got.otherPeople.map((p) => p.userId)).not.toContain(t.member.userId);
+    // the member now sees the task; a member can't pull in people from outside the project
+    expect((await listTasks(db, t.member, t.orgId, "mine")).map((x) => x.id)).toEqual([task.id]);
+    expect(
+      await code(
+        createTask(db, t.member, t.orgId, t.projectId, {
+          title: "Me and a stranger",
+          assigneeIds: [t.member.userId, t.viewer.userId],
+        }),
+      ),
+    ).toBe("FORBIDDEN");
   });
 });
