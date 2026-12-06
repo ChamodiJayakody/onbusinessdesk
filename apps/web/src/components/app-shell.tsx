@@ -22,6 +22,7 @@ import {
   type LucideIcon,
   ClipboardList,
   Package,
+  Timer,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -32,6 +33,8 @@ import { cn } from "@/lib/utils";
 import { ProfileMenu } from "@/components/profile/profile-menu";
 import { AccountMenu, type Business } from "./account-menu";
 import { Logo } from "./logo";
+import { RunningTimerPill } from "./time/running-timer";
+import type { RunningTimer } from "@obd/application";
 
 /** Remembers whether the sidebar is collapsed. Read by app/dashboard/layout.tsx. */
 export const SIDEBAR_COOKIE = "obd_sidebar";
@@ -39,6 +42,7 @@ export const SIDEBAR_COOKIE = "obd_sidebar";
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
   "my-work": ListChecks,
+  time: Timer,
   projects: FolderKanban,
   clients: Users,
   overview: ChartColumn,
@@ -150,6 +154,7 @@ export function AppShell({
   businesses,
   canOpenSettings,
   initialCollapsed,
+  runningTimer,
   children,
 }: {
   sections: NavSection[];
@@ -161,6 +166,7 @@ export function AppShell({
   businesses: Business[];
   canOpenSettings: boolean;
   initialCollapsed: boolean;
+  runningTimer: RunningTimer | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -466,6 +472,7 @@ export function AppShell({
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <ProfileMenu name={myName} email={email} avatar={avatar} showBilling={showBilling} />
+        {runningTimer && <RunningTimerPill timer={runningTimer} />}
         {/* phones only: the menu button and the business (on wider screens the sidebar shows it) */}
         <header className="flex items-center gap-3 px-4 py-2.5 pr-16 md:hidden print:hidden">
           <button

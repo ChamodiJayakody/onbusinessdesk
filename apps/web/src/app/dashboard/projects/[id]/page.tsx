@@ -1,6 +1,8 @@
 import {
   AppError,
   getProject,
+  getProjectTime,
+  listInvoiceTemplates,
   listContacts,
   listMembers,
   listProjectTasks,
@@ -16,6 +18,8 @@ import { EmptyState } from "@/components/section/empty-state";
 import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
 import { ViewToggle } from "@/components/section/view-toggle";
 import { TaskList } from "@/components/tasks/task-list";
+import { ProjectTimeTab } from "@/components/time/project-time";
+import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -32,7 +36,7 @@ import {
 } from "../actions";
 import { ProjectFields } from "../project-fields";
 
-const TABS = ["tasks", "details", "people", "files", "settings"] as const;
+const TABS = ["tasks", "time", "details", "people", "files", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function ProjectPage({
@@ -40,7 +44,13 @@ export default async function ProjectPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; view?: string; tab?: string; saved?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    view?: string;
+    tab?: string;
+    saved?: string;
+    message?: string;
+  }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
   const { id } = await params;
@@ -64,7 +74,9 @@ export default async function ProjectPage({
       ? "details"
       : wanted === "tasks" && !tasks.can.read
         ? "details"
-        : (wanted ?? (tasks.can.read ? "tasks" : "details"));
+        : wanted === "time" && !tasks.can.read
+          ? "details"
+          : (wanted ?? (tasks.can.read ? "tasks" : "details"));
 
   const base = `/dashboard/projects/${project.id}`;
   const done = tasks.tasks.filter((t) => t.status === "done").length;
@@ -72,13 +84,14 @@ export default async function ProjectPage({
     ...(tasks.can.read
       ? [{ key: "tasks", label: "Tasks", href: base, count: tasks.tasks.length }]
       : []),
+    ...(tasks.can.read ? [{ key: "time", label: "Time", href: `${base}?tab=time` }] : []),
     { key: "details", label: "Details", href: `${base}?tab=details` },
     { key: "people", label: "People", href: `${base}?tab=people`, count: project.members.length },
     { key: "files", label: "Files", href: `${base}?tab=files` },
     ...(showSettings ? [{ key: "settings", label: "Settings", href: `${base}?tab=settings` }] : []),
   ];
 
-  const [clients, addable] = await Promise.all([
+  const [clients, addable, time, templates] = await Promise.all([
     tab === "settings" && canEdit && access.permissions["crm.contact.read"]
       ? listContacts(db, actor, org.id).then((c) => c.filter((x) => x.kind === "client"))
       : Promise.resolve([]),
@@ -88,6 +101,10 @@ export default async function ProjectPage({
           return all.filter((m) => m.status === "active" && !on.has(m.userId));
         })
       : Promise.resolve([]),
+    tab === "time" ? getProjectTime(db, actor, org.id, project.id) : null,
+    tab === "time" && access.permissions["finance.invoice.read"]
+      ? listInvoiceTemplates(db, actor, org.id)
+      : null,
   ]);
   const newTask = `/dashboard/tasks?tab=new&project=${project.id}`;
   const view = await listView(sp.view);
@@ -104,6 +121,7 @@ export default async function ProjectPage({
       />
       <SectionTabs tabs={tabs} active={tab} />
       <FormError message={sp.error} />
+      <Notice message={sp.message} />
 
       {tab === "tasks" && (
         <section className="grid gap-3">
@@ -130,6 +148,16 @@ export default async function ProjectPage({
             <TaskList tasks={tasks.tasks} view={view} today={today} showProject={false} />
           )}
         </section>
+      )}
+
+      {tab === "time" && time && (
+        <ProjectTimeTab
+          projectId={project.id}
+          time={time}
+          today={today}
+          templates={templates?.templates ?? []}
+          defaultTemplate={templates?.defaultKey ?? "standard"}
+        />
       )}
 
       {tab === "details" && (

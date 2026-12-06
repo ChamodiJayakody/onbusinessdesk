@@ -14,6 +14,7 @@ import { ALL_DEPARTMENTS, type DepartmentKey, type PermissionKey } from "@obd/do
 export type NavIcon =
   | "home"
   | "my-work"
+  | "time"
   | "projects"
   | "clients"
   | "overview"
@@ -66,6 +67,12 @@ const SECTIONS: NavSection[] = [
         href: "/dashboard/tasks",
         label: "Tasks",
         icon: "my-work",
+        permission: "project.task.read",
+      },
+      {
+        href: "/dashboard/time",
+        label: "Timesheets",
+        icon: "time",
         permission: "project.task.read",
       },
     ],

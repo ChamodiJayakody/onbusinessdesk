@@ -1,4 +1,4 @@
-import { AppError, getTask } from "@obd/application";
+import { AppError, getTask, getTaskTime } from "@obd/application";
 import { taskKey } from "@obd/domain";
 import { notFound } from "next/navigation";
 import {
@@ -16,6 +16,8 @@ import {
   TaskTag,
 } from "@/components/tasks/task-bits";
 import { TaskFields } from "@/components/tasks/task-form";
+import { TaskTimeCard } from "@/components/time/task-time";
+import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { initials } from "@/lib/initials";
@@ -39,12 +41,16 @@ export default async function TaskPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; message?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
   const { id } = await params;
-  const { error, saved } = await searchParams;
-  const task = await getTask(getDb(), actor, org.id, id).catch((e) => {
+  const { error, saved, message } = await searchParams;
+  const db = getDb();
+  const [task, time] = await Promise.all([
+    getTask(db, actor, org.id, id),
+    getTaskTime(db, actor, org.id, id),
+  ]).catch((e) => {
     if (e instanceof AppError) notFound();
     throw e;
   });
@@ -54,6 +60,7 @@ export default async function TaskPage({
       <BackLink href="/dashboard/tasks">Tasks</BackLink>
       <PageHeader eyebrow={`${taskKey(task.number)} · ${task.projectName}`} title={task.title} />
       <FormError message={error} />
+      <Notice message={message} />
       {saved && (
         <p
           role="status"
@@ -122,6 +129,8 @@ export default async function TaskPage({
           )}
         </CardContent>
       </Card>
+
+      <TaskTimeCard taskId={task.id} time={time} />
 
       <Card id="comments">
         <CardHeader>
