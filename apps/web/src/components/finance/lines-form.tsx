@@ -82,6 +82,8 @@ export function LinesForm({
   currency,
   defaultDate,
   items = [],
+  top,
+  defaultNotes,
 }: {
   kind: "invoice" | "quote";
   save: (prev: LinesFormState, formData: FormData) => Promise<LinesFormState>;
@@ -92,6 +94,10 @@ export function LinesForm({
   currency: string;
   defaultDate: string;
   items?: Item[];
+  /** Extra fields shown first (the invoice's template and date of supply). */
+  top?: React.ReactNode;
+  /** Notes a new record starts with (from the chosen template). */
+  defaultNotes?: string | null;
 }) {
   const [state, action, pending] = useActionState<LinesFormState, FormData>(save, {});
   const dateName = kind === "quote" ? "validUntil" : "dueDate";
@@ -115,6 +121,7 @@ export function LinesForm({
     <form action={action} className="grid gap-4">
       {invoice && <input type="hidden" name="id" value={invoice.id} />}
       <FormError message={state.error} />
+      {top}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="grid gap-2">
@@ -292,7 +299,7 @@ export function LinesForm({
           name="notes"
           rows={3}
           maxLength={1000}
-          defaultValue={invoice?.notes ?? ""}
+          defaultValue={invoice?.notes ?? defaultNotes ?? ""}
           placeholder="e.g. bank details, thank-you note"
           className="rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs"
         />

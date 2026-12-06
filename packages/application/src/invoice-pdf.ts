@@ -1,4 +1,4 @@
-import { formatMoney } from "@obd/domain";
+import { formatMoney, invoiceHeading } from "@obd/domain";
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from "pdf-lib";
 import type { InvoiceDetail } from "./invoices";
 import type { QuoteDetail } from "./quotes";
@@ -17,6 +17,8 @@ export type InvoicePdfModel = {
   heading: string; // "INVOICE" or "DRAFT INVOICE"
   number: string | null;
   business: string;
+  /** Lines under the business name: TIN, address, phone (tax invoices). */
+  businessLines?: string[];
   billTo: string[]; // client name, then email and phone if known
   billToLabel?: string; // "BILL TO" unless set
   project: string | null;
@@ -24,33 +26,71 @@ export type InvoicePdfModel = {
   rows: { description: string; quantity: string; unitPrice: string; tax: string; amount: string }[];
   totals: { label: string; value: string; bold: boolean }[];
   notes: string | null;
+  /** The total written out, under the totals (tax invoices). */
+  inWords?: string | null;
+  /** Colour for the heading and the table lines (#rrggbb). */
+  accent?: string | null;
+  /** The business logo as PNG bytes, drawn top left. */
+  logo?: Uint8Array | null;
+  /** A line at the bottom of every page. */
+  footer?: string | null;
   banner: string | null; // a red line across the top, e.g. for a void invoice
 };
 
 export function invoicePdfModel(inv: InvoiceDetail): InvoicePdfModel {
   const money = (amount: string) => formatMoney(amount, inv.currency);
   const owes = inv.status === "issued" || inv.status === "partly_paid";
-  const totals = [
-    { label: "Subtotal", value: money(inv.subtotal), bold: false },
-    { label: "Tax", value: money(inv.tax), bold: false },
-    { label: "Total", value: money(inv.total), bold: true },
-  ];
+  // Tax invoices name the three amounts the IRD format asks for
+  const totals = inv.taxInvoice
+    ? [
+        { label: "Value of supply (excl. VAT)", value: money(inv.subtotal), bold: false },
+        { label: "VAT", value: money(inv.tax), bold: false },
+        { label: "Total (incl. VAT)", value: money(inv.total), bold: true },
+      ]
+    : [
+        { label: "Subtotal", value: money(inv.subtotal), bold: false },
+        { label: "Tax", value: money(inv.tax), bold: false },
+        { label: "Total", value: money(inv.total), bold: true },
+      ];
   if (inv.paid !== "0.00") totals.push({ label: "Paid", value: money(inv.paid), bold: false });
   if (owes) totals.push({ label: "Balance due", value: money(inv.balance), bold: true });
 
   return {
     fileName: inv.number ? `${inv.number}.pdf` : "draft-invoice.pdf",
-    heading: inv.status === "draft" ? "DRAFT INVOICE" : "INVOICE",
+    heading: invoiceHeading(inv.look, inv.status === "draft"),
+    accent: inv.look.accentColor,
+    footer: inv.look.footer,
     number: inv.number,
-    business: inv.business,
-    billTo: [inv.contactName, inv.contactEmail, inv.contactPhone].filter((v): v is string =>
-      Boolean(v),
-    ),
+    business: inv.seller.name || inv.business,
+    businessLines: inv.taxInvoice
+      ? [
+          inv.seller.tin ? `TIN: ${inv.seller.tin}` : null,
+          inv.seller.address,
+          inv.seller.phone ? `Tel: ${inv.seller.phone}` : null,
+        ].filter((v): v is string => Boolean(v))
+      : [],
+    billTo: (inv.taxInvoice
+      ? [
+          inv.buyer.name,
+          inv.buyer.tin ? `TIN: ${inv.buyer.tin}` : "TIN: not provided",
+          inv.buyer.address,
+          inv.contactEmail,
+        ]
+      : [inv.contactName, inv.contactEmail, inv.contactPhone]
+    ).filter((v): v is string => Boolean(v)),
     project: inv.projectName,
     dates: [
-      ["Issue date", inv.issueDate ?? "Not issued yet"],
+      ["Invoice date", inv.issueDate ?? "Not issued yet"],
+      ...(inv.taxInvoice
+        ? ([["Date of supply", inv.supplyDate ?? inv.issueDate ?? "On issue"]] as [
+            string,
+            string,
+          ][])
+        : []),
       ["Due date", inv.dueDate],
     ],
+    // tax invoices always show it; other templates when they ask for it
+    inWords: inv.taxInvoice || inv.look.showAmountInWords ? inv.totalInWords : null,
     rows: inv.lines.map((l) => ({
       description: l.description,
       quantity: l.quantity,
@@ -122,8 +162,27 @@ export function wrapText(text: string, font: PDFFont, size: number, width: numbe
   return lines.length ? lines : [""];
 }
 
-export async function renderInvoicePdf(inv: InvoiceDetail): Promise<Uint8Array> {
-  return renderDocumentPdf(invoicePdfModel(inv));
+/**
+ * The invoice as a PDF. `logoPng` is the business logo (a PNG data URL); it is drawn when the
+ * invoice's template shows the logo.
+ */
+export async function renderInvoicePdf(
+  inv: InvoiceDetail,
+  logoPng: string | null = null,
+): Promise<Uint8Array> {
+  const prefix = "data:image/png;base64,";
+  const logo =
+    inv.look.showLogo && logoPng?.startsWith(prefix)
+      ? Uint8Array.from(Buffer.from(logoPng.slice(prefix.length), "base64"))
+      : null;
+  return renderDocumentPdf({ ...invoicePdfModel(inv), logo });
+}
+
+/** "#1e3a5f" → a pdf-lib colour; anything else → the default ink. */
+function hexColor(hex: string | null | undefined) {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return INK;
+  const n = (i: number) => parseInt(hex.slice(i, i + 2), 16) / 255;
+  return rgb(n(1), n(3), n(5));
 }
 
 /** The quote as a PDF: the same layout as an invoice, titled QUOTATION. */
@@ -234,11 +293,25 @@ export async function renderDocumentPdf(model: InvoicePdfModel): Promise<Uint8Ar
   }
 
   // ---- header ----
+  const accent = hexColor(model.accent);
+  if (model.logo) {
+    try {
+      const img = await doc.embedPng(model.logo);
+      page.drawImage(img, { x: MARGIN, y: y - 40, width: 48, height: 48 });
+      y -= 58; // the business name goes under the logo
+    } catch {
+      // a logo that can't be read is simply left out
+    }
+  }
   text(model.business, MARGIN, { size: 18, font: bold });
-  text(model.heading, right, { size: 20, font: bold, align: "right" });
+  text(model.heading, right, { size: 20, font: bold, align: "right", color: accent });
   y -= 22;
   if (model.number) text(model.number, right, { size: 12, align: "right" });
-  y -= 36;
+  for (const line of model.businessLines ?? []) {
+    text(line, MARGIN, { size: 9, color: MUTED });
+    y -= 12;
+  }
+  y -= model.businessLines?.length ? 24 : 36;
 
   // ---- bill to + dates ----
   const top = y;
@@ -288,6 +361,17 @@ export async function renderDocumentPdf(model: InvoicePdfModel): Promise<Uint8Ar
     y -= 16;
   }
 
+  // ---- total in words ----
+  if (model.inWords) {
+    y -= 6;
+    const wordLines = wrapText(model.inWords, regular, 9, right - MARGIN);
+    ensure(wordLines.length * 12 + 6);
+    for (const line of wordLines) {
+      text(line, MARGIN, { size: 9, font: bold });
+      y -= 12;
+    }
+  }
+
   // ---- notes ----
   if (model.notes) {
     y -= 14;
@@ -315,5 +399,19 @@ export async function renderDocumentPdf(model: InvoicePdfModel): Promise<Uint8Ar
     });
   });
 
+  // ---- footer on every page ----
+  if (model.footer) {
+    const line = toPdfText(model.footer).slice(0, 160);
+    for (const pg of doc.getPages()) {
+      const w = regular.widthOfTextAtSize(line, 8);
+      pg.drawText(line, {
+        x: (A4.width - w) / 2,
+        y: MARGIN / 2,
+        size: 8,
+        font: regular,
+        color: MUTED,
+      });
+    }
+  }
   return doc.save();
 }

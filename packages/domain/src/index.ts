@@ -7,3 +7,5 @@ export * from "./plans";
 export * from "./branding";
 export * from "./names";
 export * from "./tasks";
+export * from "./vat";
+export * from "./invoice-templates";

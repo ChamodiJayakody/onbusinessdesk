@@ -9,6 +9,7 @@ import {
   type Db,
 } from "@obd/db";
 import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { cleanTin } from "@obd/domain";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
@@ -20,6 +21,17 @@ export const contactInput = z.object({
   name: z.string().trim().min(2, "Name is too short").max(120, "Name is too long"),
   email: optionalEmail,
   phone: optionalText(40),
+  address: optionalText(300),
+  /** The client's TIN for tax invoices: 9 digits (spaces and dashes are ignored). */
+  tin: z
+    .preprocess(
+      (v) => (typeof v === "string" ? cleanTin(v) || null : (v ?? null)),
+      z
+        .string()
+        .regex(/^[0-9]{9}$/, "A TIN has 9 digits")
+        .nullable(),
+    )
+    .default(null),
   notes: optionalText(2000),
 });
 
@@ -29,6 +41,8 @@ export type Contact = {
   name: string;
   email: string | null;
   phone: string | null;
+  address: string | null;
+  tin: string | null;
   notes: string | null;
 };
 
@@ -38,6 +52,8 @@ const columns = {
   name: contacts.name,
   email: contacts.email,
   phone: contacts.phone,
+  address: contacts.address,
+  tin: contacts.tin,
   notes: contacts.notes,
 };
 

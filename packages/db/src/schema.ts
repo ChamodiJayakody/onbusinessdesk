@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   char,
   date,
@@ -32,6 +33,15 @@ export const organizations = pgTable(
     logoPng: text("logo_png"), // data URL of a 256 x 256 PNG, checked by @obd/domain checkLogoDataUrl
     primaryColor: text("primary_color"), // #rrggbb
     secondaryColor: text("secondary_color"), // #rrggbb
+    // Sri Lanka VAT (IRD tax invoice format from July 2026). Off until the business turns it on.
+    vatRegistered: boolean("vat_registered").notNull().default(false),
+    tin: text("tin"), // 9-digit Taxpayer Identification Number
+    address: text("address"),
+    phone: text("phone"),
+    /** The QQQQ part of tax invoice numbers (YYMMM_QQQQ_XXXXX): 1-15 letters or digits. */
+    invoiceSeriesCode: text("invoice_series_code").notNull().default("MAIN"),
+    /** The invoice template new invoices start with: "standard", "lk_vat" or a saved template's id. */
+    defaultInvoiceTemplate: text("default_invoice_template").notNull().default("standard"),
     departments: text("departments")
       .array()
       .notNull()
@@ -47,6 +57,8 @@ export const organizations = pgTable(
       sql`${t.departments} <@ ARRAY['projects','finance','admin']::text[] AND 'admin' = ANY(${t.departments})`,
     ),
     check("organizations_logo_size_chk", sql`length(${t.logoPng}) <= 170000`),
+    check("organizations_tin_chk", sql`${t.tin} ~ '^[0-9]{9}$'`),
+    check("organizations_series_chk", sql`${t.invoiceSeriesCode} ~ '^[A-Z0-9]{1,15}$'`),
   ],
 );
 
@@ -182,6 +194,8 @@ export const contacts = pgTable(
     name: text("name").notNull(),
     email: text("email"),
     phone: text("phone"),
+    address: text("address"),
+    tin: text("tin"), // the buyer's 9-digit TIN, printed on tax invoices
     notes: text("notes"),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
@@ -190,6 +204,7 @@ export const contacts = pgTable(
   (t) => [
     index("contacts_org_name_idx").on(t.orgId, t.name),
     check("contacts_kind_chk", sql`${t.kind} in ('client','supplier')`),
+    check("contacts_tin_chk", sql`${t.tin} ~ '^[0-9]{9}$'`),
   ],
 );
 
@@ -398,6 +413,8 @@ export const invoices = pgTable(
       .references(() => contacts.id, { onDelete: "restrict" }),
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "restrict" }),
     issueDate: date("issue_date"), // set when issued
+    /** Date of supply (tax invoices show it apart from the invoice date). Defaults to the issue date. */
+    supplyDate: date("supply_date"),
     dueDate: date("due_date").notNull(),
     currency: char("currency", { length: 3 }).notNull(),
     notes: text("notes"),
@@ -419,6 +436,19 @@ export const invoices = pgTable(
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidedBy: uuid("voided_by"),
     voidReason: text("void_reason"),
+    /** The template it is drawn with: "standard", "lk_vat" or a saved template's id. */
+    template: text("template").notNull().default("standard"),
+    // Frozen when issued, so the legal document never changes if the business or client is edited later.
+    /** The template's look as it was when issued (title, colour, logo, footer…). */
+    templateSnapshot: jsonb("template_snapshot"),
+    taxInvoice: boolean("tax_invoice").notNull().default(false),
+    sellerName: text("seller_name"),
+    sellerTin: text("seller_tin"),
+    sellerAddress: text("seller_address"),
+    sellerPhone: text("seller_phone"),
+    buyerName: text("buyer_name"),
+    buyerTin: text("buyer_tin"),
+    buyerAddress: text("buyer_address"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -584,12 +614,45 @@ export const quoteCounters = pgTable("quote_counters", {
   lastNumber: integer("last_number").notNull(),
 });
 
+/**
+ * Invoice templates a business saved (the built-in "Standard" and "Sri Lanka tax invoice" live in
+ * code, see @obd/domain invoice-templates). `kind` decides the legal layout; the rest is the look.
+ */
+export const invoiceTemplates = pgTable(
+  "invoice_templates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: text("kind").notNull().default("standard"), // standard | lk_vat
+    title: text("title").notNull().default("Invoice"), // ignored for lk_vat ("TAX INVOICE")
+    accentColor: text("accent_color"), // #rrggbb, null = the business's primary colour
+    showLogo: boolean("show_logo").notNull().default(true),
+    showAmountInWords: boolean("show_amount_in_words").notNull().default(false),
+    defaultNotes: text("default_notes"),
+    footer: text("footer"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("invoice_templates_org_idx").on(t.orgId),
+    check("invoice_templates_kind_chk", sql`${t.kind} in ('standard','lk_vat')`),
+    check("invoice_templates_accent_chk", sql`${t.accentColor} ~ '^#[0-9a-fA-F]{6}$'`),
+    check("invoice_templates_name_chk", sql`length(${t.name}) between 2 and 60`),
+  ],
+);
+
 /** The last invoice number used by each business. Updated in the same transaction as the issue. */
 export const invoiceCounters = pgTable("invoice_counters", {
   orgId: uuid("org_id")
     .primaryKey()
     .references(() => organizations.id, { onDelete: "cascade" }),
   lastNumber: integer("last_number").notNull(),
+  /** The XXXXX of tax invoice numbers: continues from the last tax invoice. */
+  lastTaxNumber: integer("last_tax_number").notNull().default(0),
 });
 
 /**

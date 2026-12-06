@@ -15,6 +15,22 @@ function sampleInvoice(overrides: Partial<InvoiceDetail> = {}): InvoiceDetail {
     status: "partly_paid",
     overdue: false,
     business: "Viukon Studio",
+    taxInvoice: false,
+    templateKey: "standard",
+    look: {
+      key: "standard",
+      name: "Standard invoice",
+      kind: "standard",
+      title: "Invoice",
+      accentColor: null,
+      showLogo: true,
+      showAmountInWords: false,
+      footer: null,
+    },
+    supplyDate: null,
+    seller: { name: "Viukon Studio", tin: null, address: null, phone: null },
+    buyer: { name: "Acme Ltd", tin: null, address: null, phone: null },
+    totalInWords: "Sri Lanka Rupees Ten Thousand Only",
     contactId: "00000000-0000-0000-0000-000000000002",
     contactName: "Acme Ltd",
     contactEmail: "accounts@acme.test",
@@ -79,7 +95,7 @@ describe("invoice PDF", () => {
     );
     expect([m.heading, m.fileName, m.number]).toEqual(["DRAFT INVOICE", "draft-invoice.pdf", null]);
     expect(m.banner).toMatch(/^DRAFT/);
-    expect(m.dates[0]).toEqual(["Issue date", "Not issued yet"]);
+    expect(m.dates[0]).toEqual(["Invoice date", "Not issued yet"]);
     expect(m.totals.map((t) => t.label)).toEqual(["Subtotal", "Tax", "Total"]);
   });
 
@@ -119,5 +135,64 @@ describe("invoice PDF", () => {
       sampleInvoice({ lines: Array.from({ length: 70 }, () => line) }),
     );
     expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(1);
+  });
+  it("prints a Sri Lankan tax invoice with both TINs, both dates, VAT and the total in words", () => {
+    const m = invoicePdfModel(
+      sampleInvoice({
+        number: "26JUL_MAIN_00001",
+        taxInvoice: true,
+        look: {
+          ...sampleInvoice().look,
+          key: "lk_vat",
+          kind: "lk_vat",
+          name: "Sri Lanka tax invoice",
+        },
+        supplyDate: "2026-10-28",
+        subtotal: "10000.00",
+        tax: "1800.00",
+        total: "11800.00",
+        seller: {
+          name: "Viukon Studio",
+          tin: "123456789",
+          address: "12 Galle Rd, Colombo 3",
+          phone: "011 234 5678",
+        },
+        buyer: { name: "Acme Ltd", tin: null, address: "5 Main St, Kandy", phone: null },
+        totalInWords: "Sri Lanka Rupees Eleven Thousand Eight Hundred Only",
+      }),
+    );
+    expect(m.heading).toBe("TAX INVOICE");
+    expect(m.businessLines).toEqual([
+      "TIN: 123456789",
+      "12 Galle Rd, Colombo 3",
+      "Tel: 011 234 5678",
+    ]);
+    expect(m.billTo).toContain("TIN: not provided");
+    expect(m.dates.map(([l]) => l)).toEqual(["Invoice date", "Date of supply", "Due date"]);
+    expect(m.totals.map((t) => t.label).slice(0, 3)).toEqual([
+      "Value of supply (excl. VAT)",
+      "VAT",
+      "Total (incl. VAT)",
+    ]);
+    expect(m.inWords).toContain("Eleven Thousand Eight Hundred");
+  });
+  it("uses the template's title, colour, footer and amount in words", async () => {
+    const look = {
+      ...sampleInvoice().look,
+      key: "x",
+      title: "Bill",
+      accentColor: "#0a7d5a",
+      showAmountInWords: true,
+      footer: "Bank: Commercial Bank 1234567890",
+    };
+    const m = invoicePdfModel(sampleInvoice({ look }));
+    expect(m.heading).toBe("BILL");
+    expect(m.accent).toBe("#0a7d5a");
+    expect(m.footer).toBe("Bank: Commercial Bank 1234567890");
+    expect(m.inWords).toBe("Sri Lanka Rupees Ten Thousand Only");
+    expect(invoicePdfModel(sampleInvoice()).inWords).toBeNull();
+    // a real file with a footer, and a broken logo is skipped instead of failing
+    const bytes = await renderInvoicePdf(sampleInvoice({ look }), "data:image/png;base64,AAAA");
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
   });
 });
