@@ -24,3 +24,4 @@ export * from "./quotes";
 export * from "./invoice-templates";
 export * from "./time";
 export * from "./calendar";
+export * from "./chat";

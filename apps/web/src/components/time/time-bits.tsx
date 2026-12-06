@@ -53,10 +53,13 @@ function EntryFields({
   idPrefix,
   today,
   value,
+  showBillable,
 }: {
   idPrefix: string;
   today: string;
   value?: Pick<TimeEntryRow, "date" | "minutes" | "note" | "billable">;
+  /** Only projects charged by the hour have billable time. */
+  showBillable: boolean;
 }) {
   return (
     <>
@@ -91,15 +94,17 @@ function EntryFields({
           placeholder="e.g. Fixed the contact form"
         />
       </div>
-      <label className="flex items-center gap-2 text-sm sm:col-span-2">
-        <input
-          type="checkbox"
-          name="billable"
-          defaultChecked={value?.billable ?? true}
-          className="size-4 accent-primary"
-        />
-        Billable (can be invoiced to the client)
-      </label>
+      {showBillable && (
+        <label className="flex items-center gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="billable"
+            defaultChecked={value?.billable ?? true}
+            className="size-4 accent-primary"
+          />
+          Billable (can be invoiced to the client)
+        </label>
+      )}
     </>
   );
 }
@@ -110,11 +115,13 @@ export function LogTimeForm({
   today,
   taskId,
   tasks,
+  showBillable = true,
 }: {
   back: string;
   today: string;
   taskId?: string;
   tasks?: { id: string; label: string }[];
+  showBillable?: boolean;
 }) {
   return (
     <form action={logTimeAction} className="grid gap-3 sm:grid-cols-2">
@@ -136,7 +143,7 @@ export function LogTimeForm({
           </select>
         </div>
       )}
-      <EntryFields idPrefix="log" today={today} />
+      <EntryFields idPrefix="log" today={today} showBillable={showBillable} />
       <div className="sm:col-span-2">
         <Button type="submit" size="sm">
           Log time
@@ -154,6 +161,7 @@ export function TimeEntryList({
   showTask = true,
   showPerson = true,
   showDate = true,
+  showBillable = true,
 }: {
   entries: TimeEntryRow[];
   back: string;
@@ -161,6 +169,8 @@ export function TimeEntryList({
   showTask?: boolean;
   showPerson?: boolean;
   showDate?: boolean;
+  /** Show "Not billable" tags and the billable choice (businesses that charge by the hour). */
+  showBillable?: boolean;
 }) {
   if (entries.length === 0)
     return <p className="text-sm text-muted-foreground">No time logged yet.</p>;
@@ -197,7 +207,7 @@ export function TimeEntryList({
             </span>
             {showPerson && <span className="text-muted-foreground">{e.person.name}</span>}
             <span className="flex items-center gap-1.5 text-xs">
-              {!e.billable && (
+              {showBillable && !e.billable && (
                 <span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">
                   Not billable
                 </span>
@@ -224,7 +234,12 @@ export function TimeEntryList({
                   >
                     <input type="hidden" name="id" value={e.id} />
                     <input type="hidden" name="back" value={back} />
-                    <EntryFields idPrefix={`e-${e.id}`} today={today} value={e} />
+                    <EntryFields
+                      idPrefix={`e-${e.id}`}
+                      today={today}
+                      value={e}
+                      showBillable={showBillable}
+                    />
                     <div className="sm:col-span-2">
                       <Button type="submit" size="sm">
                         Save

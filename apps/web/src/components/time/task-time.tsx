@@ -38,11 +38,22 @@ export function TaskTimeCard({ taskId, time }: { taskId: string; time: TaskTime 
               Log time you didn&apos;t track
             </summary>
             <div className="mt-3">
-              <LogTimeForm back={back} today={time.today} taskId={taskId} />
+              <LogTimeForm
+                back={back}
+                today={time.today}
+                taskId={taskId}
+                showBillable={time.hourly}
+              />
             </div>
           </details>
         )}
-        <TimeEntryList entries={time.entries} back={back} today={time.today} showTask={false} />
+        <TimeEntryList
+          entries={time.entries}
+          back={back}
+          today={time.today}
+          showTask={false}
+          showBillable={time.hourly}
+        />
       </CardContent>
     </Card>
   );

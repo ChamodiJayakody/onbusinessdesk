@@ -66,6 +66,21 @@ async function timeZoneOf(tx: Tx, orgId: string) {
   return org?.tz ?? "Asia/Colombo";
 }
 
+/** The business's usual way of charging, and a project's own choice (the project's wins if set). */
+async function billingOf(tx: Tx, orgId: string, projectId: string) {
+  const [row] = await tx
+    .select({ org: organizations.timeBilling, project: projects.billingMethod })
+    .from(projects)
+    .innerJoin(organizations, eq(organizations.id, projects.orgId))
+    .where(eq(projects.id, projectId));
+  const method = (row?.project ?? row?.org ?? "fixed") as "hourly" | "fixed";
+  return {
+    hourly: method === "hourly",
+    project: (row?.project ?? null) as "hourly" | "fixed" | null,
+    business: (row?.org ?? "fixed") as "hourly" | "fixed",
+  };
+}
+
 async function audit(
   tx: Tx,
   actor: Actor,
@@ -206,6 +221,8 @@ export async function startTimer(
         taskId: task.id,
         entryDate: dateIn(now, await timeZoneOf(tx, orgId)),
         startedAt: now,
+        // only projects charged by the hour bill time
+        billable: (await billingOf(tx, orgId, task.projectId)).hourly,
       })
       .returning({ id: timeEntries.id });
     await audit(tx, actor, orgId, "time.timer_started", row!.id, { taskId });
@@ -275,7 +292,7 @@ export async function logTime(
         entryDate: data.date,
         minutes: data.duration,
         note: data.note,
-        billable: data.billable,
+        billable: data.billable && (await billingOf(tx, orgId, task.projectId)).hourly,
       })
       .returning({ id: timeEntries.id });
     await audit(tx, actor, orgId, "time.logged", row!.id, {
@@ -297,6 +314,7 @@ async function loadMyEntryForChange(tx: Tx, actor: Actor, orgId: string, id: str
           userId: timeEntries.userId,
           minutes: timeEntries.minutes,
           invoiceId: timeEntries.invoiceId,
+          projectId: timeEntries.projectId,
           projectStatus: projects.status,
         })
         .from(timeEntries)
@@ -333,7 +351,7 @@ export async function updateTimeEntry(
         entryDate: data.date,
         minutes: data.duration,
         note: data.note,
-        billable: data.billable,
+        billable: data.billable && (await billingOf(tx, orgId, before.projectId)).hourly,
         updatedAt: new Date(),
       })
       .where(eq(timeEntries.id, id));
@@ -450,6 +468,8 @@ export type TaskTime = {
   canLog: boolean;
   /** Is MY timer running on this task? */
   myTimerRunning: boolean;
+  /** Is this project charged by the hour? (Shows the "Billable" choice.) */
+  hourly: boolean;
   today: string;
 };
 
@@ -491,6 +511,7 @@ export async function getTaskTime(
       estimateMinutes: est?.estimate ?? null,
       canLog: mayLog,
       myTimerRunning: running?.taskId === task.id,
+      hourly: (await billingOf(tx, orgId, task.projectId)).hourly,
       today: dateIn(new Date(), await timeZoneOf(tx, orgId)),
     };
   });
@@ -516,6 +537,8 @@ export type Timesheet = {
   /** Totals per person (only when looking at several people). */
   byPerson: { person: Person; minutes: number }[];
   canSeeOthers: boolean;
+  /** Show billable totals (the business charges by the hour, or some time is billable). */
+  showBillable: boolean;
   people: Person[];
   projects: { id: string; name: string }[];
   /** Tasks I may log time on, for the "Log time" form. */
@@ -620,6 +643,10 @@ export async function getTimesheet(
       )
       .orderBy(asc(projects.name));
     const myTasks = await loggableTasks(tx, actor, orgId);
+    const [org] = await tx
+      .select({ billing: organizations.timeBilling })
+      .from(organizations)
+      .where(eq(organizations.id, orgId));
 
     return {
       weekStart: monday,
@@ -633,6 +660,7 @@ export async function getTimesheet(
       billableTotal: entries.filter((e) => e.billable).reduce((s, e) => s + minutesOf(e), 0),
       byPerson: [...byPersonMap.values()].sort((a, b) => b.minutes - a.minutes),
       canSeeOthers,
+      showBillable: org?.billing === "hourly" || entries.some((e) => e.billable),
       people,
       projects: projectRows,
       myTasks,
@@ -732,6 +760,13 @@ export type ProjectTime = {
   canSetRates: boolean;
   canBill: boolean;
   hasClient: boolean;
+  /** Is this project charged by the hour? When not, rates and billing are hidden. */
+  hourly: boolean;
+  /** The project's own choice (null = the business's usual way) and the business's usual way. */
+  billingMethod: "hourly" | "fixed" | null;
+  businessBilling: "hourly" | "fixed";
+  /** May I change how this project is charged? */
+  canChangeBilling: boolean;
 };
 
 /**
@@ -829,7 +864,12 @@ export async function getProjectTime(
       minor === null ? null : Money.of(BigInt(minor), currency).toDecimalString();
     const unbilledMinutes = people.reduce((s, p) => s + p.unbilled, 0);
     const unbilledValueMinor = people.reduce((s, p) => s + BigInt(p.value), 0n);
-    const canBill = canSeeMoney && can("finance.invoice.create") && project.status !== "archived";
+    const billing = await billingOf(tx, orgId, projectId);
+    const canBill =
+      billing.hourly &&
+      canSeeMoney &&
+      can("finance.invoice.create") &&
+      project.status !== "archived";
     return {
       totalMinutes: totals?.total ?? 0,
       billableMinutes: totals?.billable ?? 0,
@@ -876,7 +916,11 @@ export async function getProjectTime(
       unratedMinutes: people.reduce((s, p) => s + p.unrated, 0),
       canSeeAll,
       canSeeMoney,
-      canSetRates: can("project.budget.update") && project.status !== "archived",
+      canSetRates: billing.hourly && can("project.budget.update") && project.status !== "archived",
+      hourly: billing.hourly,
+      billingMethod: billing.project,
+      businessBilling: billing.business,
+      canChangeBilling: can("project.budget.update") && project.status !== "archived",
       canBill,
       hasClient: project.clientId !== null,
     };
@@ -940,6 +984,47 @@ export async function setProjectRates(
   });
 }
 
+/** How one project is charged: "hourly", "fixed", or "" for the business's usual way. */
+export async function setProjectBillingMethod(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  projectId: string,
+  method: unknown,
+): Promise<void> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { project } = await authorizeProject(
+      tx,
+      actor,
+      orgId,
+      projectId,
+      "project.budget.update",
+    );
+    if (project.status === "archived")
+      throw new AppError("CONFLICT", "This project is archived. Restore it first.");
+    const value = parseInput(
+      z.preprocess(
+        (v) => (v === "" || v == null ? null : v),
+        z.enum(["hourly", "fixed"], "Choose how this project is charged").nullable(),
+      ),
+      method,
+    );
+    await tx
+      .update(projects)
+      .set({ billingMethod: value, updatedAt: new Date() })
+      .where(eq(projects.id, projectId));
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "project.billing_method_changed",
+      entityType: "project",
+      entityId: projectId,
+      data: { method: value ?? "business default" },
+    });
+  });
+}
+
 const billInput = z.object({
   dueDate: z.iso.date("Enter a valid due date"),
   template: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(40)),
@@ -970,6 +1055,11 @@ export async function billProjectTime(
     if (!can("project.budget.read")) throw FORBIDDEN();
     if (project.status === "archived")
       throw new AppError("CONFLICT", "This project is archived. Restore it first.");
+    if (!(await billingOf(tx, orgId, projectId)).hourly)
+      throw new AppError(
+        "CONFLICT",
+        "This project isn't charged by the hour. Change that in its Time tab first.",
+      );
     if (!project.clientId)
       throw new AppError("VALIDATION", "Choose a client for this project before billing its time.");
     const data = parseInput(billInput, input);

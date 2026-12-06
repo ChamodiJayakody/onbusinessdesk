@@ -37,12 +37,15 @@ import {
   issueInvoice,
   listCategories,
   recordPayment,
+  openChat,
+  postChatMessage,
   createEvent,
   logTime,
   setProjectRates,
   billProjectTime,
   saveInvoiceTemplate,
   updateTaxSettings,
+  updateTimeBilling,
   sendQuote,
   setProjectArchived,
   updateProject,
@@ -105,6 +108,8 @@ async function main() {
     // the demo needs more than the Starter plan's 3 seats
     await admin`update organizations set plan_key = 'growth', seat_limit = 15 where id = ${org.id}`;
     const o = org.id;
+    // this demo business charges clients by the hour (rates, billable time)
+    await updateTimeBilling(db, owner, o, { timeBilling: "hourly" });
 
     // ---------- people ----------
     const people = [
@@ -1062,6 +1067,76 @@ async function main() {
       endTime: "12:00",
       attendeeIds: [Nimali.userId, Dilini.userId],
     });
+
+    // ---------- chat: a few days of conversation ----------
+    // everyone "joined" a month ago, so the older demo messages count as unread where they should
+    await admin`update memberships set created_at = now() - interval '30 days' where org_id = ${o}`;
+    const say = async (by: Actor, key: string, body: string, minutesAgo: number) => {
+      const room = await openChat(db, by, o, key);
+      const { id } = await postChatMessage(db, by, o, room.id, body);
+      const at = new Date(Date.now() - minutesAgo * 60000);
+      await admin`update chat_messages set created_at = ${at} where id = ${id}`;
+      await admin`update chat_conversations set last_message_at = (select max(created_at) from chat_messages where conversation_id = ${room.id}) where id = ${room.id}`;
+    };
+    const DAY = 24 * 60;
+    await say(
+      owner,
+      "general",
+      "Good morning everyone! Welcome to our new workspace 🎉",
+      3 * DAY + 120,
+    );
+    await say(
+      Kasun,
+      "general",
+      "Thanks! Much easier than WhatsApp groups for work.",
+      3 * DAY + 110,
+    );
+    await say(
+      Ayesha,
+      "general",
+      "Reminder: please send your expense receipts by Friday.",
+      2 * DAY + 300,
+    );
+    await say(Dilini, "general", "Will do 👍", 2 * DAY + 290);
+    await say(
+      Nimali,
+      "general",
+      "The office Wi-Fi password changed today. Ask me if you need it.",
+      DAY + 200,
+    );
+    await say(Kasun, "general", "Stand-up moved to 10:00 tomorrow, see the calendar.", 180);
+    await say(
+      Kasun,
+      `p-${website}`,
+      "Home page design is up for review: https://example.com/staging",
+      2 * DAY + 60,
+    );
+    await say(
+      Dilini,
+      `p-${website}`,
+      "Looks great. I'll start the product pages today.",
+      2 * DAY + 30,
+    );
+    await say(
+      Kasun,
+      `p-${website}`,
+      "Island Foods want the store finder before the catalogue.",
+      300,
+    );
+    await say(Dilini, `p-${website}`, "OK, switching. Should be ready by Wednesday.", 240);
+    await say(
+      Tharindu,
+      `p-${pos}`,
+      "Kandy branch printer is offline, I'll check it on the visit.",
+      DAY + 30,
+    );
+    await say(
+      Kasun,
+      `dm-${owner.userId}`,
+      "Can we talk about the hotel project budget this week?",
+      90,
+    );
+    await say(Ayesha, `dm-${owner.userId}`, "Month-end report is ready for you to check.", 45);
 
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {

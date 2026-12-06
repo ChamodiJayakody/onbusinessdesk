@@ -4,6 +4,7 @@ import { cleanTin } from "@obd/domain";
 import { z } from "zod";
 import { authorize, getAccess, type Access } from "./authorization";
 import { AppError } from "./errors";
+import { parseInput } from "./input";
 import type { Actor } from "./organizations";
 
 export const renameOrganizationInput = z.object({
@@ -140,5 +141,49 @@ export async function updateTaxSettings(
       data: parsed.data,
     });
     return parsed.data;
+  });
+}
+
+/** Settings → Time tracking: how this business usually charges clients for work. */
+export async function getTimeBilling(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+): Promise<{ timeBilling: "hourly" | "fixed" }> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await authorize(tx, actor, orgId, "org.settings.read");
+    const [org] = await tx
+      .select({ timeBilling: organizations.timeBilling })
+      .from(organizations)
+      .where(eq(organizations.id, orgId));
+    return { timeBilling: org?.timeBilling === "hourly" ? "hourly" : "fixed" };
+  });
+}
+
+export async function updateTimeBilling(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  input: unknown,
+): Promise<void> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await authorize(tx, actor, orgId, "org.settings.update");
+    const { timeBilling } = parseInput(
+      z.object({ timeBilling: z.enum(["hourly", "fixed"], "Choose how you charge clients") }),
+      input,
+    );
+    await tx
+      .update(organizations)
+      .set({ timeBilling, updatedAt: new Date() })
+      .where(eq(organizations.id, orgId));
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "org.time_billing_changed",
+      entityType: "organization",
+      entityId: orgId,
+      data: { timeBilling },
+    });
   });
 }

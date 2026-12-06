@@ -85,6 +85,9 @@ export default async function ProjectPage({
       ? [{ key: "tasks", label: "Tasks", href: base, count: tasks.tasks.length }]
       : []),
     ...(tasks.can.read ? [{ key: "time", label: "Time", href: `${base}?tab=time` }] : []),
+    ...(tasks.can.read
+      ? [{ key: "chat", label: "Chat", href: `/dashboard/chat/p-${project.id}` }]
+      : []),
     { key: "details", label: "Details", href: `${base}?tab=details` },
     { key: "people", label: "People", href: `${base}?tab=people`, count: project.members.length },
     { key: "files", label: "Files", href: `${base}?tab=files` },

@@ -47,10 +47,12 @@ export async function requireActiveOrg(): Promise<{
   myName: string | null;
   myAvatarVersion: string | null;
   runningTimer: RunningTimer | null;
+  unreadChat: number;
 }> {
-  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer } = await workspace();
+  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } =
+    await workspace();
   if (!org || !access) redirect("/choose");
-  return { actor, org, orgs, access, myName, myAvatarVersion, runningTimer };
+  return { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat };
 }
 
 /** For pages outside a business (the picker, setup): my name and businesses, without choosing one. */

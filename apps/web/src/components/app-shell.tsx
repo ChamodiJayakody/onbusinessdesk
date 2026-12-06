@@ -24,6 +24,7 @@ import {
   Package,
   Timer,
   CalendarDays,
+  MessagesSquare,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -45,6 +46,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   "my-work": ListChecks,
   time: Timer,
   calendar: CalendarDays,
+  chat: MessagesSquare,
   projects: FolderKanban,
   clients: Users,
   overview: ChartColumn,
@@ -135,6 +137,19 @@ function DepartmentButton({
 }
 
 /** The link that matches the page best: the longest href the path starts with. */
+/** A red count after a sidebar link (unread chat messages). */
+function UnreadPill({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span
+      aria-label={`${count} unread`}
+      className="ml-auto min-w-5 rounded-full bg-[#ef4444] px-1.5 text-center text-[11px] leading-5 font-bold text-white tabular-nums"
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 function activeHref(pathname: string, sections: NavSection[]) {
   const hrefs = sections.flatMap((s) => s.links.map((l) => l.href));
   return hrefs
@@ -157,6 +172,7 @@ export function AppShell({
   canOpenSettings,
   initialCollapsed,
   runningTimer,
+  unreadChat = 0,
   children,
 }: {
   sections: NavSection[];
@@ -169,10 +185,13 @@ export function AppShell({
   canOpenSettings: boolean;
   initialCollapsed: boolean;
   runningTimer: RunningTimer | null;
+  /** Unread chat messages: a badge on the Chat link. */
+  unreadChat?: number;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const active = activeHref(pathname, sections);
+  const badgeFor = (href: string) => (href === "/dashboard/chat" ? unreadChat : 0);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const [collapsed, setCollapsed] = useState(initialCollapsed);
@@ -324,6 +343,12 @@ export function AppShell({
                       )}
                     >
                       {isActive && <ActiveTab />}
+                      {badgeFor(link.href) > 0 && (
+                        <span
+                          aria-label={`${badgeFor(link.href)} unread`}
+                          className="absolute top-1.5 right-1.5 z-10 size-2.5 rounded-full bg-[#ef4444] ring-2 ring-frame"
+                        />
+                      )}
                       <span
                         className={cn(
                           "relative flex items-center justify-center",
@@ -364,6 +389,7 @@ export function AppShell({
                       <Icon className="size-4" aria-hidden />
                     </span>
                     {link.label}
+                    <UnreadPill count={badgeFor(link.href)} />
                   </Link>
                 );
               })}
@@ -439,6 +465,7 @@ export function AppShell({
                     <Icon className="size-4" aria-hidden />
                   </span>
                   {link.label}
+                  <UnreadPill count={badgeFor(link.href)} />
                 </Link>
               );
             })}

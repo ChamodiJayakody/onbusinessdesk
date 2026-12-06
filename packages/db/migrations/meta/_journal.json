@@ -190,6 +190,20 @@
       "when": 1796564551882,
       "tag": "0026_calendar",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796579230587,
+      "tag": "0027_billing_method",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796579502623,
+      "tag": "0028_chat",
+      "breakpoints": true
     }
   ]
 }

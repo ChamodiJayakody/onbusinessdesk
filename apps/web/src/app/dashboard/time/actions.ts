@@ -5,6 +5,7 @@ import {
   billProjectTime,
   deleteTimeEntry,
   logTime,
+  setProjectBillingMethod,
   setProjectRates,
   startTimer,
   stopTimer,
@@ -126,4 +127,13 @@ export async function billTimeAction(formData: FormData) {
   }
   revalidatePath("/dashboard", "layout");
   redirect(`/dashboard/finance/invoices/${invoiceId}`);
+}
+
+export async function setBillingMethodAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const projectId = String(formData.get("projectId") ?? "");
+  await run(backTo(formData), async () => {
+    await setProjectBillingMethod(getDb(), actor, org.id, projectId, formData.get("billingMethod"));
+    return "Saved";
+  });
 }

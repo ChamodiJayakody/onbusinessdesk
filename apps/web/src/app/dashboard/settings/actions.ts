@@ -8,6 +8,7 @@ import {
   setDefaultInvoiceTemplate,
   updateBranding,
   updateTaxSettings,
+  updateTimeBilling,
 } from "@obd/application";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -129,4 +130,18 @@ export async function saveTemplateAction(formData: FormData) {
   }
   revalidatePath("/dashboard", "layout");
   redirect(`${TEMPLATES}&message=Template saved`);
+}
+
+/** Settings → Time tracking: fixed price or by the hour. */
+export async function updateTimeBillingAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  try {
+    await updateTimeBilling(getDb(), actor, org.id, { timeBilling: formData.get("timeBilling") });
+  } catch (e) {
+    if (e instanceof AppError)
+      redirect(`/dashboard/settings?tab=time&error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  revalidatePath("/dashboard", "layout");
+  redirect("/dashboard/settings?tab=time&message=Saved");
 }

@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createContact } from "./contacts";
 import { deleteInvoice, getInvoice, issueInvoice, voidInvoice } from "./invoices";
 import { addProjectMember, createProject } from "./projects";
+import { updateTimeBilling } from "./settings";
 import { createTask, getTask } from "./tasks";
 import { code, makeTeam } from "./test-helpers";
 import {
@@ -15,6 +16,7 @@ import {
   getTimesheet,
   logTime,
   myWeekMinutes,
+  setProjectBillingMethod,
   setProjectRates,
   startTimer,
   stopTimer,
@@ -35,8 +37,9 @@ describe.skipIf(!url)("time tracking", () => {
     await close();
   });
 
-  async function setup() {
+  async function setup(billing: "hourly" | "fixed" = "hourly") {
     const t = await makeTeam(db, "member", "viewer", "project_manager", "finance_manager");
+    await updateTimeBilling(db, t.owner, t.orgId, { timeBilling: billing });
     const client = await createContact(db, t.owner, t.orgId, { name: "Acme Ltd" });
     const project = await createProject(db, t.owner, t.orgId, {
       name: "Website",
@@ -257,5 +260,46 @@ describe.skipIf(!url)("time tracking", () => {
     expect((await getProjectTime(db, t.owner, t.orgId, t.project.id)).unbilledMinutes).toBe(0);
     await voidInvoice(db, t.owner, t.orgId, again.invoiceId, { reason: "Wrong client" });
     expect((await getProjectTime(db, t.owner, t.orgId, t.project.id)).unbilledMinutes).toBe(150);
+  });
+
+  it("keeps time off invoices for businesses that charge a fixed price", async () => {
+    const t = await setup("fixed");
+    await logTime(db, t.member, t.orgId, {
+      taskId: t.task.id,
+      date: today(),
+      duration: "1h",
+      billable: "on", // ignored: not charged by the hour
+    });
+    let time = await getTaskTime(db, t.member, t.orgId, t.task.id);
+    expect(time.hourly).toBe(false);
+    expect(time.entries[0]!.billable).toBe(false);
+    let project = await getProjectTime(db, t.owner, t.orgId, t.project.id);
+    expect(project).toMatchObject({
+      hourly: false,
+      billingMethod: null,
+      businessBilling: "fixed",
+      canBill: false,
+      canSetRates: false,
+      canChangeBilling: true,
+    });
+    expect(
+      await code(billProjectTime(db, t.owner, t.orgId, t.project.id, { dueDate: "2027-01-31" })),
+    ).toBe("CONFLICT");
+    expect((await getTimesheet(db, t.member, t.orgId, {})).showBillable).toBe(false);
+
+    // one project charged by the hour
+    expect(await code(setProjectBillingMethod(db, t.member, t.orgId, t.project.id, "hourly"))).toBe(
+      "FORBIDDEN",
+    );
+    await setProjectBillingMethod(db, t.owner, t.orgId, t.project.id, "hourly");
+    project = await getProjectTime(db, t.owner, t.orgId, t.project.id);
+    expect(project).toMatchObject({ hourly: true, billingMethod: "hourly", canSetRates: true });
+    await startTimer(db, t.member, t.orgId, t.task.id);
+    await stopTimer(db, t.member, t.orgId);
+    time = await getTaskTime(db, t.member, t.orgId, t.task.id);
+    expect(time.entries.map((e) => e.billable).sort()).toEqual([false, true]);
+    expect(await code(setProjectBillingMethod(db, t.owner, t.orgId, t.project.id, "weekly"))).toBe(
+      "VALIDATION",
+    );
   });
 });
