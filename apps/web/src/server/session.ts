@@ -1,5 +1,11 @@
 import "server-only";
-import { loadWorkspace, type Access, type Actor, type WorkspaceOrg } from "@obd/application";
+import {
+  loadWorkspace,
+  type Access,
+  type Actor,
+  type RunningTimer,
+  type WorkspaceOrg,
+} from "@obd/application";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
@@ -40,10 +46,11 @@ export async function requireActiveOrg(): Promise<{
   access: Access;
   myName: string | null;
   myAvatarVersion: string | null;
+  runningTimer: RunningTimer | null;
 }> {
-  const { actor, org, orgs, access, myName, myAvatarVersion } = await workspace();
+  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer } = await workspace();
   if (!org || !access) redirect("/choose");
-  return { actor, org, orgs, access, myName, myAvatarVersion };
+  return { actor, org, orgs, access, myName, myAvatarVersion, runningTimer };
 }
 
 /** For pages outside a business (the picker, setup): my name and businesses, without choosing one. */

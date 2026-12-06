@@ -7,6 +7,7 @@ import {
   organizations,
   projectMembers,
   projects,
+  timeEntries,
   withTenant,
   type Db,
   type Tx,
@@ -198,7 +199,7 @@ export async function invoiceFormDefaults(
 }
 
 /** The template key to store: the one chosen (it must exist) or, if none, the business's default. */
-async function chooseTemplate(tx: Tx, orgId: string, wanted: string): Promise<string> {
+export async function chooseTemplate(tx: Tx, orgId: string, wanted: string): Promise<string> {
   if (!wanted) return defaultTemplateKey(tx, orgId);
   const t = await resolveTemplate(tx, orgId, wanted);
   if (t.key !== wanted) throw new AppError("VALIDATION", "Choose a template from the list.");
@@ -247,7 +248,7 @@ export async function createInvoice(
   });
 }
 
-async function insertLines(
+export async function insertLines(
   tx: Tx,
   orgId: string,
   invoiceId: string,
@@ -499,6 +500,11 @@ export async function voidInvoice(
         updatedAt: new Date(),
       })
       .where(eq(invoices.id, invoiceId));
+    // time billed on this invoice can be billed again
+    await tx
+      .update(timeEntries)
+      .set({ invoiceId: null, updatedAt: new Date() })
+      .where(and(eq(timeEntries.orgId, orgId), eq(timeEntries.invoiceId, invoiceId)));
     await audit(tx, actor, orgId, "finance.invoice_voided", invoiceId, {
       number: invoice.number,
       reason,

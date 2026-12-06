@@ -19,6 +19,7 @@ import { AUTHZ_OPTIONS, type Access } from "./authorization";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import type { Actor } from "./organizations";
+import { loadRunningTimer, type RunningTimer } from "./time";
 
 /** A business as the app frame needs it: no logo bytes, only a version for the logo's URL. */
 export type WorkspaceOrg = {
@@ -42,6 +43,8 @@ export type Workspace = {
   /** The business to work in, or null when the person belongs to none. */
   org: WorkspaceOrg | null;
   access: Access | null;
+  /** My running timer in the current business, shown in the top bar on every page. */
+  runningTimer: RunningTimer | null;
 };
 
 /**
@@ -102,7 +105,7 @@ export async function loadWorkspace(
     );
 
     const org = orgs.find((o) => o.id === wanted) ?? orgs[0] ?? null;
-    if (!org) return { myName, myAvatarVersion, orgs, org: null, access: null };
+    if (!org) return { myName, myAvatarVersion, orgs, org: null, access: null, runningTimer: null };
     if (org.id !== wanted) await setTenantOrg(tx, org.id);
 
     // my role and extra permissions in that business, in one query
@@ -123,12 +126,13 @@ export async function loadWorkspace(
       )
       .limit(1);
     if (!m || !isRoleKey(m.roleKey))
-      return { myName, myAvatarVersion, orgs, org: null, access: null };
+      return { myName, myAvatarVersion, orgs, org: null, access: null, runningTimer: null };
     const grants = new Set(m.grants.filter(isPermissionKey));
     const access: Access = {
       roleKey: m.roleKey,
       permissions: effectivePermissions(m.roleKey, grants, AUTHZ_OPTIONS),
     };
-    return { myName, myAvatarVersion, orgs, org, access };
+    const runningTimer = await loadRunningTimer(tx, org.id, actor.userId);
+    return { myName, myAvatarVersion, orgs, org, access, runningTimer };
   });
 }

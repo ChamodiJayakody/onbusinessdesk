@@ -1,5 +1,11 @@
 import "server-only";
-import { getFinanceDashboard, getHomeSummary, type Access, type Actor } from "@obd/application";
+import {
+  getFinanceDashboard,
+  getHomeSummary,
+  myWeekMinutes,
+  type Access,
+  type Actor,
+} from "@obd/application";
 import { greeting, type QuickAction } from "@/components/home/home-view";
 import { todayIn } from "@/lib/labels";
 import { getDb } from "./db";
@@ -14,9 +20,10 @@ export async function loadHomeData(actor: Actor, orgId: string, access: Access) 
   const db = getDb();
   const may = (p: keyof typeof access.permissions) => Boolean(access.permissions[p]);
 
-  const [s, finance] = await Promise.all([
+  const [s, finance, weekMinutes] = await Promise.all([
     getHomeSummary(db, actor, orgId, today),
     may("finance.dashboard.read") ? getFinanceDashboard(db, actor, orgId, { month, today }) : null,
+    may("project.task.read") ? myWeekMinutes(db, actor, orgId) : null,
   ]);
   const actionsAllowed = (
     [
@@ -32,6 +39,7 @@ export async function loadHomeData(actor: Actor, orgId: string, access: Access) 
   return {
     s,
     finance,
+    weekMinutes,
     actionsAllowed,
     today,
     hello: greeting(),

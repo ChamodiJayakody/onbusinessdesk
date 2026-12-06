@@ -1,6 +1,6 @@
 import type { TaskRow } from "@obd/application";
 import { formatEstimate, taskKey } from "@obd/domain";
-import { CalendarDays, MessageSquare } from "lucide-react";
+import { CalendarDays, Clock, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { isOverdue } from "@/lib/labels";
 import type { ListView } from "@/lib/list-view";
@@ -23,6 +23,23 @@ function Due({ task, today }: { task: TaskRow; today: string }) {
     >
       {shortDate(task.dueDate)}
       {late && " · late"}
+    </span>
+  );
+}
+
+/** Time logged against the estimate: "1h 20m / 3h", red when over. */
+export function SpentTime({ task }: { task: Pick<TaskRow, "spentMinutes" | "estimateMinutes"> }) {
+  if (!task.spentMinutes && task.estimateMinutes === null)
+    return <span className="text-muted-foreground">—</span>;
+  const over = task.estimateMinutes !== null && task.spentMinutes > task.estimateMinutes;
+  return (
+    <span className="whitespace-nowrap tabular-nums">
+      <span className={cn(over && "font-semibold text-destructive")}>
+        {task.spentMinutes ? formatEstimate(task.spentMinutes) : "0m"}
+      </span>
+      {task.estimateMinutes !== null && (
+        <span className="text-muted-foreground"> / {formatEstimate(task.estimateMinutes)}</span>
+      )}
     </span>
   );
 }
@@ -67,6 +84,11 @@ export function TaskList({
                 <People people={t.assignees} />
                 <span className="flex items-center gap-3">
                   <TaskPriority priority={t.priority} />
+                  {(t.spentMinutes > 0 || t.estimateMinutes !== null) && (
+                    <span className="flex items-center gap-1" title="Time logged / estimate">
+                      <Clock className="size-3.5" aria-hidden /> <SpentTime task={t} />
+                    </span>
+                  )}
                   <span className="flex items-center gap-1">
                     <CalendarDays className="size-3.5" aria-hidden /> <Due task={t} today={today} />
                   </span>
@@ -97,7 +119,9 @@ export function TaskList({
             <th className="px-3 py-2.5 font-semibold">Assignees</th>
             <th className="px-3 py-2.5 font-semibold">Reporter</th>
             <th className="px-3 py-2.5 font-semibold">Progress</th>
-            <th className="px-3 py-2.5 font-semibold">Estimate</th>
+            <th className="px-3 py-2.5 font-semibold" title="Time logged / estimate">
+              Time
+            </th>
             <th className="px-3 py-2.5 font-semibold">Created</th>
             <th className="px-3 py-2.5 font-semibold">Due</th>
           </tr>
@@ -143,8 +167,8 @@ export function TaskList({
               <td className="px-3 py-2.5">
                 <TaskProgress value={t.progress} />
               </td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">
-                {formatEstimate(t.estimateMinutes)}
+              <td className="px-3 py-2.5">
+                <SpentTime task={t} />
               </td>
               <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">
                 {shortDate(t.createdAt)}

@@ -9,7 +9,8 @@ import { themeStyle } from "@/lib/theme";
 import { requireActiveOrg } from "@/server/session";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { actor, org, orgs, access, myName, myAvatarVersion } = await requireActiveOrg();
+  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer } =
+    await requireActiveOrg();
   const cookieStore = await cookies();
   const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
   const toBusiness = (o: WorkspaceOrg) => ({
@@ -30,6 +31,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         businesses={orgs.map(toBusiness)}
         canOpenSettings={Boolean(access.permissions["org.settings.read"])}
         initialCollapsed={collapsed}
+        runningTimer={runningTimer}
       >
         {children}
       </AppShell>

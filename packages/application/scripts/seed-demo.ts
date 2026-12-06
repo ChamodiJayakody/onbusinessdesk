@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { createDb } from "@obd/db";
 import { config } from "dotenv";
 import postgres from "postgres";
+import { parseEstimate } from "@obd/domain";
 import {
   acceptInvitation,
   addProjectMember,
@@ -36,6 +37,9 @@ import {
   issueInvoice,
   listCategories,
   recordPayment,
+  logTime,
+  setProjectRates,
+  billProjectTime,
   saveInvoiceTemplate,
   updateTaxSettings,
   sendQuote,
@@ -645,6 +649,7 @@ async function main() {
       },
     ];
     await addProjectMember(db, owner, o, website, owner.userId).catch(() => undefined);
+    const createdTasks: { id: string; t: T }[] = [];
     for (const t of tasks) {
       const created = await createTask(db, owner, o, t.p, {
         title: t.title,
@@ -661,7 +666,49 @@ async function main() {
       for (const [author, body] of t.comments ?? []) {
         await addTaskComment(db, author, o, created.id, body);
       }
+      createdTasks.push({ id: created.id, t });
     }
+
+    // ---------- time: what people logged on their tasks over the last three weeks ----------
+    const notes = [
+      "Worked through the review comments",
+      "Client call and follow-up",
+      "Build and test",
+      "Fixes after testing",
+      "",
+      "Planning and notes",
+    ];
+    let k = 0;
+    for (const { id, t } of createdTasks) {
+      if (!t.who?.length || (t.status ?? "todo") === "todo") continue;
+      const estimate = t.estimate ? (parseEstimate(t.estimate) ?? 240) : 240;
+      const share = t.status === "done" ? 0.8 + (k % 5) * 0.1 : 0.3 + (k % 4) * 0.1;
+      for (const who of t.who) {
+        let left = Math.max(30, Math.round((estimate * share) / t.who.length / 15) * 15);
+        while (left > 0) {
+          const minutes = Math.min(left, [90, 120, 45, 180, 60][k % 5]!);
+          left -= minutes;
+          k++;
+          await logTime(db, who, o, {
+            taskId: id,
+            date: day(-((k * 3) % 20)),
+            duration: minutes,
+            note: notes[k % notes.length],
+            billable: k % 7 === 0 ? "" : "on",
+          }).catch(() => undefined); // archived projects can't take time
+        }
+      }
+    }
+    // hourly rates, and last month's website time billed as a draft invoice
+    await setProjectRates(db, owner, o, website, {
+      rate: "4500",
+      people: { [Kasun.userId]: "6000" },
+    });
+    await setProjectRates(db, owner, o, app, { rate: "5000" });
+    await setProjectRates(db, owner, o, booking, { rate: "4000" });
+    await billProjectTime(db, Ayesha, o, website, { dueDate: day(25), taxRate: "" }).catch(
+      () => undefined,
+    );
 
     // ---------- income and expenses (three months) ----------
     const cats = async (kind: "income" | "expense") =>

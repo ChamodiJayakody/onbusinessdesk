@@ -1,4 +1,5 @@
 import type { FinanceDashboard, HomeSummary, HomeTask } from "@obd/application";
+import { formatEstimate } from "@obd/domain";
 import {
   ArrowUpRight,
   CircleAlert,
@@ -138,12 +139,15 @@ export type QuickAction = "invoice" | "project" | "expense" | "client";
 export function HomeView({
   s,
   finance,
+  weekMinutes = null,
   actionsAllowed,
   today,
   hello,
 }: {
   s: HomeSummary;
   finance: FinanceDashboard | null;
+  /** Minutes I logged this week; null when I don't work on tasks. */
+  weekMinutes?: number | null;
   actionsAllowed: QuickAction[];
   today: string;
   hello: string;
@@ -222,6 +226,14 @@ export function HomeView({
               <span className="rounded-md bg-white/20 px-2 py-0.5 text-xs font-semibold">
                 {done} of {ringTotal} done · {ringTotal - done} left today
               </span>
+            )}
+            {weekMinutes !== null && (
+              <Link
+                href="/dashboard/time"
+                className="rounded-md bg-white/20 px-2 py-0.5 text-xs font-semibold hover:bg-white/30"
+              >
+                {formatEstimate(weekMinutes)} logged this week
+              </Link>
             )}
           </div>
           <p className="text-xs font-bold tracking-[0.08em] text-white/80 uppercase">{dateLine}</p>

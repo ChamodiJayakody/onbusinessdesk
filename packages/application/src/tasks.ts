@@ -6,6 +6,7 @@ import {
   taskAssignees,
   taskComments,
   tasks,
+  timeEntries,
   users,
   withTenant,
   type Db,
@@ -460,6 +461,8 @@ export type TaskRow = {
   tag: string | null;
   progress: number;
   estimateMinutes: number | null;
+  /** Time logged on the task so far, by everyone. */
+  spentMinutes: number;
   dueDate: string | null;
   createdAt: Date;
   projectId: string;
@@ -499,6 +502,7 @@ async function decorate(
     tag: string | null;
     progress: number;
     estimateMinutes: number | null;
+    spentMinutes: number;
     dueDate: string | null;
     createdAt: Date;
     projectId: string;
@@ -565,6 +569,7 @@ const rowColumns = {
   tag: tasks.tag,
   progress: tasks.progress,
   estimateMinutes: tasks.estimateMinutes,
+  spentMinutes: sql<number>`(select coalesce(sum(te.minutes), 0)::int from ${timeEntries} te where te.task_id = ${tasks.id})`,
   dueDate: tasks.dueDate,
   createdAt: tasks.createdAt,
   projectId: projects.id,

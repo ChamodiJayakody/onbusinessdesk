@@ -222,6 +222,8 @@ export const projects = pgTable(
     status: text("status").notNull().default("active"), // active | on_hold | completed | archived
     startDate: date("start_date"),
     dueDate: date("due_date"),
+    /** What an hour of work on this project is billed at, in minor units (cents). */
+    hourlyRateMinor: bigint("hourly_rate_minor", { mode: "bigint" }),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -230,6 +232,7 @@ export const projects = pgTable(
     index("projects_org_status_idx").on(t.orgId, t.status),
     index("projects_client_idx").on(t.clientId),
     check("projects_status_chk", sql`${t.status} in ('active','on_hold','completed','archived')`),
+    check("projects_rate_chk", sql`${t.hourlyRateMinor} >= 0`),
   ],
 );
 
@@ -247,11 +250,14 @@ export const projectMembers = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** This person's hourly rate on this project, if different from the project's rate. */
+    hourlyRateMinor: bigint("hourly_rate_minor", { mode: "bigint" }),
     createdAt: createdAt(),
   },
   (t) => [
     uniqueIndex("project_members_project_user_uq").on(t.projectId, t.userId),
     index("project_members_org_user_idx").on(t.orgId, t.userId),
+    check("project_members_rate_chk", sql`${t.hourlyRateMinor} >= 0`),
   ],
 );
 
@@ -334,6 +340,54 @@ export const taskComments = pgTable(
   (t) => [
     index("task_comments_task_idx").on(t.taskId),
     check("task_comments_body_chk", sql`length(${t.body}) between 1 and 4000`),
+  ],
+);
+
+/**
+ * Time spent on a task. A running timer has `startedAt` and no `endedAt` (and no minutes yet);
+ * a stopped timer or a typed-in entry has `minutes`. Once billed (`invoiceId` set) an entry is
+ * locked by the database: only the link to the invoice may change (a voided invoice frees it).
+ */
+export const timeEntries = pgTable(
+  "time_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    taskId: uuid("task_id").references(() => tasks.id, { onDelete: "set null" }),
+    /** The day the work was done, in the business's time zone. */
+    entryDate: date("entry_date").notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    minutes: integer("minutes"),
+    note: text("note"),
+    billable: boolean("billable").notNull().default(true),
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("time_entries_org_date_idx").on(t.orgId, t.entryDate),
+    index("time_entries_project_idx").on(t.projectId),
+    index("time_entries_task_idx").on(t.taskId),
+    index("time_entries_invoice_idx").on(t.invoiceId),
+    // one running timer per person per business
+    uniqueIndex("time_entries_running_uq")
+      .on(t.orgId, t.userId)
+      .where(sql`${t.endedAt} is null and ${t.startedAt} is not null`),
+    check("time_entries_minutes_chk", sql`${t.minutes} between 1 and 1440`),
+    check(
+      "time_entries_shape_chk",
+      sql`(${t.startedAt} is not null and ${t.endedAt} is null and ${t.minutes} is null) or ${t.minutes} is not null`,
+    ),
+    check("time_entries_note_chk", sql`length(${t.note}) <= 500`),
   ],
 );
 
