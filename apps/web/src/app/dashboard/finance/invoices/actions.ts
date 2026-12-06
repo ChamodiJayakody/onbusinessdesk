@@ -30,6 +30,8 @@ function readInvoiceForm(f: FormData) {
     contactId: f.get("contactId"),
     projectId: f.get("projectId"),
     dueDate: f.get("dueDate"),
+    supplyDate: f.get("supplyDate"),
+    template: f.get("template"),
     notes: f.get("notes"),
     lines: descriptions
       .map((description, i) => ({

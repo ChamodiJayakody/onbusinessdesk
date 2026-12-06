@@ -10,6 +10,8 @@ const fields = (f: FormData) => ({
   name: f.get("name"),
   email: f.get("email"),
   phone: f.get("phone"),
+  address: f.get("address"),
+  tin: f.get("tin"),
   notes: f.get("notes"),
 });
 

@@ -24,6 +24,10 @@ import {
   parseTaxRate,
   parseUnitPrice,
   resolveScope,
+  amountInWords,
+  snapshotOf,
+  taxInvoiceNumber,
+  type TemplateSnapshot,
   type InvoiceStatus,
   type PermissionKey,
 } from "@obd/domain";
@@ -31,7 +35,8 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize, AUTHZ_OPTIONS, loadMember } from "./authorization";
 import { AppError } from "./errors";
-import { isUuid, optionalText, optionalUuid, parseInput } from "./input";
+import { defaultTemplateKey, resolveTemplate } from "./invoice-templates";
+import { isUuid, optionalDate, optionalText, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
 import { paymentsOfInvoice, type PaymentRow } from "./payments";
 
@@ -66,6 +71,10 @@ export const invoiceInput = z.object({
   contactId: z.uuid("Choose a client"),
   projectId: optionalUuid,
   dueDate: z.iso.date("Enter a valid due date"),
+  /** Date of supply, when it differs from the invoice date (tax invoices show both). */
+  supplyDate: optionalDate,
+  /** Invoice template: "standard", "lk_vat" or a saved template's id. Empty = the business's default. */
+  template: z.preprocess((v) => (typeof v === "string" ? v.trim() : ""), z.string().max(40)),
   notes: optionalText(1000),
   lines: z
     .array(lineInput)
@@ -188,6 +197,14 @@ export async function invoiceFormDefaults(
   });
 }
 
+/** The template key to store: the one chosen (it must exist) or, if none, the business's default. */
+async function chooseTemplate(tx: Tx, orgId: string, wanted: string): Promise<string> {
+  if (!wanted) return defaultTemplateKey(tx, orgId);
+  const t = await resolveTemplate(tx, orgId, wanted);
+  if (t.key !== wanted) throw new AppError("VALIDATION", "Choose a template from the list.");
+  return t.key;
+}
+
 export async function createInvoice(
   db: Db,
   actor: Actor,
@@ -201,6 +218,7 @@ export async function createInvoice(
     await checkLinks(tx, actor, orgId, scope, data);
     const currency = await baseCurrency(tx, orgId);
     const totals = invoiceTotals(lines.map((l) => l.amounts));
+    const template = await chooseTemplate(tx, orgId, data.template);
 
     const [row] = await tx
       .insert(invoices)
@@ -209,6 +227,8 @@ export async function createInvoice(
         contactId: data.contactId,
         projectId: data.projectId,
         dueDate: data.dueDate,
+        supplyDate: data.supplyDate,
+        template,
         notes: data.notes,
         currency,
         subtotalMinor: totals.subtotal,
@@ -278,6 +298,8 @@ export async function updateInvoice(
         contactId: data.contactId,
         projectId: data.projectId,
         dueDate: data.dueDate,
+        supplyDate: data.supplyDate,
+        template: await chooseTemplate(tx, orgId, data.template),
         notes: data.notes,
         subtotalMinor: totals.subtotal,
         taxMinor: totals.tax,
@@ -349,15 +371,56 @@ export async function issueInvoice(
       throw new AppError("VALIDATION", "The due date can't be before the issue date.");
     }
 
+    // Who sold to whom, frozen into the invoice: a legal document doesn't change if the business
+    // or the client is edited later.
+    const [org] = await tx
+      .select({
+        name: organizations.name,
+        vatRegistered: organizations.vatRegistered,
+        tin: organizations.tin,
+        address: organizations.address,
+        phone: organizations.phone,
+        seriesCode: organizations.invoiceSeriesCode,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, orgId));
+    const [buyer] = await tx
+      .select({ name: contacts.name, tin: contacts.tin, address: contacts.address })
+      .from(contacts)
+      .where(eq(contacts.id, invoice.contactId));
+    // The template decides: a Sri Lanka tax invoice template makes a tax invoice.
+    const look = await resolveTemplate(tx, orgId, invoice.template);
+    const taxInvoice = look.kind === "lk_vat";
+    if (taxInvoice && !org?.vatRegistered) {
+      throw new AppError(
+        "VALIDATION",
+        "Tax invoices are for VAT registered businesses. Turn on VAT in Settings → Tax, or choose another template.",
+      );
+    }
+    if (taxInvoice && (!org?.tin || !org.address)) {
+      throw new AppError(
+        "VALIDATION",
+        "A tax invoice shows your TIN and address: add them in Settings → Tax before issuing.",
+      );
+    }
+    const supplyDate = invoice.supplyDate ?? issueDate;
+    // Tax invoices use the IRD serial (26JUL_MAIN_1) with their own running number; others INV-0001.
     const [counter] = await tx
       .insert(invoiceCounters)
-      .values({ orgId, lastNumber: 1 })
+      .values({ orgId, lastNumber: taxInvoice ? 0 : 1, lastTaxNumber: taxInvoice ? 1 : 0 })
       .onConflictDoUpdate({
         target: invoiceCounters.orgId,
-        set: { lastNumber: sql`${invoiceCounters.lastNumber} + 1` },
+        set: taxInvoice
+          ? { lastTaxNumber: sql`${invoiceCounters.lastTaxNumber} + 1` }
+          : { lastNumber: sql`${invoiceCounters.lastNumber} + 1` },
       })
-      .returning({ lastNumber: invoiceCounters.lastNumber });
-    const number = invoiceNumber(counter!.lastNumber);
+      .returning({
+        lastNumber: invoiceCounters.lastNumber,
+        lastTaxNumber: invoiceCounters.lastTaxNumber,
+      });
+    const number = taxInvoice
+      ? taxInvoiceNumber(issueDate, org!.seriesCode, counter!.lastTaxNumber)
+      : invoiceNumber(counter!.lastNumber);
 
     await tx
       .update(invoices)
@@ -365,6 +428,17 @@ export async function issueInvoice(
         status: "issued",
         number,
         issueDate,
+        supplyDate,
+        template: look.key,
+        templateSnapshot: snapshotOf(look),
+        taxInvoice,
+        sellerName: org?.name ?? null,
+        sellerTin: org?.tin ?? null,
+        sellerAddress: org?.address ?? null,
+        sellerPhone: org?.phone ?? null,
+        buyerName: buyer?.name ?? null,
+        buyerTin: buyer?.tin ?? null,
+        buyerAddress: buyer?.address ?? null,
         issuedAt: new Date(),
         issuedBy: actor.userId,
         updatedAt: new Date(),
@@ -372,6 +446,7 @@ export async function issueInvoice(
       .where(eq(invoices.id, invoiceId));
     await audit(tx, actor, orgId, "finance.invoice_issued", invoiceId, {
       number,
+      taxInvoice,
       total: decimal(invoice.totalMinor, invoice.currency),
       currency: invoice.currency,
       issueDate,
@@ -556,8 +631,26 @@ export type InvoiceLineView = {
   tax: string;
 };
 
+/** Seller or buyer as printed on the invoice (frozen once issued). */
+export type InvoiceParty = {
+  name: string;
+  tin: string | null;
+  address: string | null;
+  phone: string | null;
+};
+
 export type InvoiceDetail = InvoiceSummaryRow & {
   business: string;
+  /** A Sri Lankan VAT tax invoice ("TAX INVOICE"); for drafts, whether it will be one when issued. */
+  taxInvoice: boolean;
+  /** The template chosen for it, and how it looks (frozen once issued). */
+  templateKey: string;
+  look: TemplateSnapshot;
+  supplyDate: string | null;
+  seller: InvoiceParty;
+  buyer: InvoiceParty;
+  /** The total written out, e.g. "Sri Lanka Rupees Five Thousand Only". */
+  totalInWords: string;
   contactId: string;
   contactEmail: string | null;
   contactPhone: string | null;
@@ -594,9 +687,21 @@ export async function getInvoice(
           .where(eq(projects.id, invoice.projectId))
       : [];
     const [org] = await tx
-      .select({ name: organizations.name })
+      .select({
+        name: organizations.name,
+        vatRegistered: organizations.vatRegistered,
+        tin: organizations.tin,
+        address: organizations.address,
+        phone: organizations.phone,
+      })
       .from(organizations)
       .where(eq(organizations.id, orgId));
+    const issued = invoice.status !== "draft";
+    // issued: the look it was issued with; draft: its template as it is today
+    const look: TemplateSnapshot =
+      issued && invoice.templateSnapshot
+        ? (invoice.templateSnapshot as TemplateSnapshot)
+        : snapshotOf(await resolveTemplate(tx, orgId, invoice.template));
     const lines = await tx
       .select()
       .from(invoiceLines)
@@ -614,7 +719,39 @@ export async function getInvoice(
       number: invoice.number,
       status,
       overdue: isInvoiceOverdue(status, invoice.dueDate, today),
-      business: org?.name ?? "",
+      business: (issued ? invoice.sellerName : null) ?? org?.name ?? "",
+      taxInvoice: issued ? invoice.taxInvoice : look.kind === "lk_vat",
+      templateKey: invoice.template,
+      look,
+      supplyDate: invoice.supplyDate,
+      // issued: exactly what was printed; draft: today's details
+      seller: issued
+        ? {
+            name: invoice.sellerName ?? org?.name ?? "",
+            tin: invoice.sellerTin,
+            address: invoice.sellerAddress,
+            phone: invoice.sellerPhone,
+          }
+        : {
+            name: org?.name ?? "",
+            tin: org?.tin ?? null,
+            address: org?.address ?? null,
+            phone: org?.phone ?? null,
+          },
+      buyer: issued
+        ? {
+            name: invoice.buyerName ?? contact?.name ?? "",
+            tin: invoice.buyerTin,
+            address: invoice.buyerAddress,
+            phone: contact?.phone ?? null,
+          }
+        : {
+            name: contact?.name ?? "",
+            tin: contact?.tin ?? null,
+            address: contact?.address ?? null,
+            phone: contact?.phone ?? null,
+          },
+      totalInWords: amountInWords(invoice.totalMinor, c),
       contactId: invoice.contactId,
       contactName: contact?.name ?? "",
       contactEmail: contact?.email ?? null,

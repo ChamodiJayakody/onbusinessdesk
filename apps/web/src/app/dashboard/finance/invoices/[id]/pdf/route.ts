@@ -1,4 +1,10 @@
-import { AppError, getInvoice, invoicePdfModel, renderInvoicePdf } from "@obd/application";
+import {
+  AppError,
+  getInvoice,
+  getOrganizationForMember,
+  invoicePdfModel,
+  renderInvoicePdf,
+} from "@obd/application";
 import { todayIn } from "@/lib/labels";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
@@ -17,7 +23,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (e instanceof AppError) return new Response("Not found", { status: 404 });
     throw e;
   }
-  const pdf = await renderInvoicePdf(invoice);
+  // the logo is only fetched when the template shows it
+  const logoPng = invoice.look.showLogo
+    ? ((await getOrganizationForMember(getDb(), actor, org.id))?.branding.logoPng ?? null)
+    : null;
+  const pdf = await renderInvoicePdf(invoice, logoPng);
   const { fileName } = invoicePdfModel(invoice);
   return new Response(Buffer.from(pdf), {
     headers: {

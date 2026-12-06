@@ -1,4 +1,10 @@
-import { getBillingOverview, getStorageUsage } from "@obd/application";
+import {
+  getBillingOverview,
+  getStorageUsage,
+  getTaxSettings,
+  listInvoiceTemplates,
+} from "@obd/application";
+import { TemplatePreview } from "@/components/settings/template-preview";
 import Link from "next/link";
 import { BillingView } from "@/components/billing/billing-view";
 import { DEPARTMENTS, formatBytes } from "@obd/domain";
@@ -14,9 +20,24 @@ import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
-import { renameOrganizationAction, updateDepartmentsAction } from "./actions";
+import {
+  deleteTemplateAction,
+  renameOrganizationAction,
+  setDefaultTemplateAction,
+  updateDepartmentsAction,
+  updateTaxAction,
+} from "./actions";
 
-const TABS = ["business", "brand", "departments", "categories", "billing", "storage"] as const;
+const TABS = [
+  "business",
+  "brand",
+  "departments",
+  "tax",
+  "templates",
+  "categories",
+  "billing",
+  "storage",
+] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function SettingsPage({
@@ -30,12 +51,20 @@ export default async function SettingsPage({
   const canSeeStorage = Boolean(access.permissions["file.quota.read"]);
   const canCategories = Boolean(access.permissions["finance.category.manage"]);
   const canBilling = Boolean(access.permissions["billing.plan.read"]);
+  const canInvoices = Boolean(access.permissions["finance.invoice.read"]);
   const wanted: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "business";
   const tab: Tab =
-    (wanted === "categories" && !canCategories) || (wanted === "billing" && !canBilling)
+    (wanted === "categories" && !canCategories) ||
+    (wanted === "billing" && !canBilling) ||
+    (wanted === "templates" && !canInvoices)
       ? "business"
       : wanted;
-  const billing = tab === "billing" ? await getBillingOverview(getDb(), actor, org.id) : null;
+  const db = getDb();
+  const [billing, tax, templates] = await Promise.all([
+    tab === "billing" ? getBillingOverview(db, actor, org.id) : null,
+    tab === "tax" ? getTaxSettings(db, actor, org.id) : null,
+    tab === "templates" ? listInvoiceTemplates(db, actor, org.id) : null,
+  ]);
   const storage =
     tab === "storage" && canSeeStorage ? await getStorageUsage(getDb(), actor, org.id) : null;
   const storagePct = storage ? Math.min(100, (storage.usedBytes / storage.limitBytes) * 100) : 0;
@@ -45,6 +74,10 @@ export default async function SettingsPage({
     { key: "business", label: "Business", href: href("business") },
     { key: "brand", label: "Logo and colours", href: href("brand") },
     { key: "departments", label: "Departments", href: href("departments") },
+    { key: "tax", label: "Tax", href: href("tax") },
+    ...(canInvoices
+      ? [{ key: "templates", label: "Invoice templates", href: href("templates") }]
+      : []),
     ...(canCategories
       ? [{ key: "categories", label: "Finance categories", href: href("categories") }]
       : []),
@@ -192,6 +225,178 @@ export default async function SettingsPage({
             </form>
           </CardContent>
         </Card>
+      )}
+
+      {tab === "tax" && tax && (
+        <Card className="max-w-3xl">
+          <CardHeader>
+            <CardTitle>Tax</CardTitle>
+            <CardDescription>
+              For Sri Lankan VAT. These details print on tax invoices (the IRD format, required from
+              1 October 2026). Invoices already issued keep what they printed.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            {notice}
+            <form action={updateTaxAction} className="grid gap-4">
+              <label className="flex items-start gap-3 rounded-md border p-3">
+                <input
+                  type="checkbox"
+                  name="vatRegistered"
+                  defaultChecked={tax.vatRegistered}
+                  disabled={!canEdit}
+                  className="mt-1 size-4 accent-primary"
+                />
+                <span className="grid">
+                  <span className="font-semibold">This business is VAT registered</span>
+                  <span className="text-sm text-muted-foreground">
+                    Lets you issue invoices with the Sri Lanka tax invoice template.
+                  </span>
+                </span>
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-2">
+                  <Label htmlFor="tin">TIN</Label>
+                  <Input
+                    id="tin"
+                    name="tin"
+                    inputMode="numeric"
+                    placeholder="9 digits"
+                    defaultValue={tax.tin ?? ""}
+                    maxLength={11}
+                    disabled={!canEdit}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="phone">Phone (optional)</Label>
+                  <Input
+                    id="phone"
+                    name="phone"
+                    defaultValue={tax.phone ?? ""}
+                    maxLength={40}
+                    disabled={!canEdit}
+                  />
+                </div>
+                <div className="grid gap-2 sm:col-span-2">
+                  <Label htmlFor="address">Registered address</Label>
+                  <Input
+                    id="address"
+                    name="address"
+                    defaultValue={tax.address ?? ""}
+                    maxLength={300}
+                    disabled={!canEdit}
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="invoiceSeriesCode">Invoice series code</Label>
+                  <Input
+                    id="invoiceSeriesCode"
+                    name="invoiceSeriesCode"
+                    defaultValue={tax.invoiceSeriesCode}
+                    maxLength={15}
+                    className="font-mono uppercase"
+                    disabled={!canEdit}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The middle part of tax invoice numbers (YYMMM_<b>CODE</b>_00001), for example
+                    MAIN or a branch code. 1 to 15 letters or digits.
+                  </p>
+                </div>
+              </div>
+              {canEdit ? (
+                <Button type="submit" className="w-fit">
+                  Save tax details
+                </Button>
+              ) : (
+                readOnly
+              )}
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === "templates" && templates && (
+        <div className="grid gap-4">
+          {notice}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Every invoice is drawn with a template. New invoices start with the default; you can
+              pick another on each invoice. Issued invoices keep the look they were issued with.
+            </p>
+            {templates.canManage && (
+              <Button asChild size="sm">
+                <Link href="/dashboard/settings/templates/new">New template</Link>
+              </Button>
+            )}
+          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {templates.templates.map((t) => {
+              const isDefault = t.key === templates.defaultKey;
+              return (
+                <li
+                  key={t.key}
+                  className={cn(
+                    "grid content-start gap-3 rounded-lg border bg-card p-3",
+                    isDefault && "border-primary ring-1 ring-primary",
+                  )}
+                >
+                  <TemplatePreview
+                    business={org.name}
+                    logoUrl={logoUrl(org.id, org.logoVersion)}
+                    kind={t.kind}
+                    title={t.title}
+                    accent={t.accentColor}
+                    showLogo={t.showLogo}
+                    showAmountInWords={t.showAmountInWords}
+                    footer={t.footer}
+                  />
+                  <div className="grid gap-0.5">
+                    <p className="font-bold">{t.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {t.builtIn ? "Built in" : "Your template"}
+                      {t.kind === "lk_vat" ? " · Sri Lanka VAT" : ""}
+                      {isDefault ? " · Default" : ""}
+                    </p>
+                  </div>
+                  {templates.canManage && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {!isDefault && (
+                        <form action={setDefaultTemplateAction}>
+                          <input type="hidden" name="key" value={t.key} />
+                          <Button size="sm" variant="outline">
+                            Make default
+                          </Button>
+                        </form>
+                      )}
+                      {t.builtIn ? (
+                        <Button asChild size="sm" variant="ghost">
+                          <Link href={`/dashboard/settings/templates/new?from=${t.key}`}>Copy</Link>
+                        </Button>
+                      ) : (
+                        <>
+                          <Button asChild size="sm" variant="ghost">
+                            <Link href={`/dashboard/settings/templates/${t.key}`}>Edit</Link>
+                          </Button>
+                          <Button asChild size="sm" variant="ghost">
+                            <Link href={`/dashboard/settings/templates/new?from=${t.key}`}>
+                              Copy
+                            </Link>
+                          </Button>
+                          <form action={deleteTemplateAction}>
+                            <input type="hidden" name="id" value={t.key} />
+                            <Button size="sm" variant="ghost">
+                              Delete
+                            </Button>
+                          </form>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
 
       {tab === "categories" && (

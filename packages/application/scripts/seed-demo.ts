@@ -36,6 +36,8 @@ import {
   issueInvoice,
   listCategories,
   recordPayment,
+  saveInvoiceTemplate,
+  updateTaxSettings,
   sendQuote,
   setProjectArchived,
   updateProject,
@@ -892,6 +894,70 @@ async function main() {
     );
     await decideQuote(db, Ayesha, o, declined, "declined");
     await quote(greenMart.id, app, -2, [["Loyalty points feature", "1", "120000"]], -40); // expired
+
+    // ---------- Sri Lanka VAT: tax details, a saved template and tax invoices ----------
+    await updateTaxSettings(db, owner, o, {
+      vatRegistered: "on",
+      tin: "114567890",
+      address: "No. 45, Galle Road, Colombo 03",
+      phone: "011 2345678",
+      invoiceSeriesCode: "MAIN",
+    });
+    await saveInvoiceTemplate(db, owner, o, null, {
+      name: "Lanka Traders tax invoice",
+      kind: "lk_vat",
+      title: "Invoice",
+      accentColor: "#0f766e",
+      showLogo: "on",
+      showAmountInWords: "on",
+      defaultNotes: "Please pay within 30 days. Bank: Commercial Bank, A/C 1234567890 (demo).",
+      footer: "Thank you for your business. Lanka Traders (demo), VAT reg.",
+    });
+    await saveInvoiceTemplate(db, owner, o, null, {
+      name: "Simple receipt-style",
+      kind: "standard",
+      title: "Bill",
+      accentColor: "#7c3aed",
+      showLogo: "",
+      showAmountInWords: "on",
+      defaultNotes: "",
+      footer: "Goods once sold are not returnable.",
+    });
+    const vatClient = await createContact(db, owner, o, {
+      kind: "client",
+      name: "Ceylon Tea Exports (Pvt) Ltd",
+      email: `accounts.${o.slice(0, 6)}@demo.onbusinessdesk.local`,
+      phone: "011 2987654",
+      address: "No. 12, Union Place, Colombo 02",
+      tin: "102345678",
+      notes: "VAT registered. Needs tax invoices.",
+    });
+    const taxInvoice = async (due: number, lines: [string, string, string][], issue?: number) => {
+      const inv = await createInvoice(db, Ayesha, o, {
+        contactId: vatClient.id,
+        dueDate: day(due),
+        supplyDate: issue !== undefined ? day(issue - 3) : undefined,
+        template: "lk_vat",
+        notes: "Please pay within 30 days.",
+        lines: lines.map(([description, quantity, unitPrice]) => ({
+          description,
+          quantity,
+          unitPrice,
+          taxRate: "18",
+        })),
+      });
+      if (issue !== undefined) await issueInvoice(db, Ayesha, o, inv.id, { issueDate: day(issue) });
+    };
+    await taxInvoice(20, [["Export documentation system: phase 1", "1", "180000"]], -10);
+    await taxInvoice(
+      25,
+      [
+        ["Monthly support (December)", "1", "45000"],
+        ["Extra training session", "2", "12500"],
+      ],
+      -2,
+    );
+    await taxInvoice(30, [["Warehouse barcode labels setup", "1", "60000"]]); // draft
 
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {

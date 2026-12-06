@@ -39,6 +39,24 @@ export function ContactFields({ contact }: { contact?: Contact }) {
         <Input id="phone" name="phone" defaultValue={contact?.phone ?? ""} maxLength={40} />
       </div>
       <div className="grid gap-2 sm:col-span-2">
+        <Label htmlFor="address">Address (optional)</Label>
+        <Input id="address" name="address" defaultValue={contact?.address ?? ""} maxLength={300} />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="tin">TIN (optional)</Label>
+        <Input
+          id="tin"
+          name="tin"
+          inputMode="numeric"
+          placeholder="9 digits"
+          defaultValue={contact?.tin ?? ""}
+          maxLength={11}
+        />
+        <p className="text-xs text-muted-foreground">
+          Printed on Sri Lanka tax invoices when the client is VAT registered.
+        </p>
+      </div>
+      <div className="grid gap-2 sm:col-span-2">
         <Label htmlFor="notes">Notes (optional)</Label>
         <textarea
           id="notes"

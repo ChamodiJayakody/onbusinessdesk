@@ -1,4 +1,5 @@
 import { AppError, getInvoice, PAYMENT_METHOD_LABELS, PAYMENT_METHODS } from "@obd/application";
+import { invoiceHeading } from "@obd/domain";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
@@ -7,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { selectClass, todayIn } from "@/lib/labels";
+import { logoUrl } from "@/lib/logo-url";
 import { formatMoney } from "@/lib/money";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
@@ -29,6 +31,7 @@ export default async function InvoicePage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
+  const logo = logoUrl(org.id, org.logoVersion);
   const { id } = await params;
   const { error } = await searchParams;
   const today = todayIn();
@@ -104,13 +107,30 @@ export default async function InvoicePage({
       {/* The invoice itself: this part is what gets printed. */}
       <Card className="print:border-0 print:shadow-none">
         <CardContent className="grid gap-8 p-8">
+          <p className="-mt-4 -mb-4 text-xs text-muted-foreground print:hidden">
+            Template: {inv.look.name}
+          </p>
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-lg font-semibold">{inv.business}</p>
+            <div className="grid gap-1">
+              {inv.look.showLogo && logo && (
+                // eslint-disable-next-line @next/next/no-img-element -- the business's private logo
+                <img src={logo} alt="" className="mb-1 size-12 rounded-md object-cover" />
+              )}
+              <p className="text-lg font-semibold">{inv.seller.name || inv.business}</p>
+              {inv.taxInvoice && (
+                <div className="text-sm text-muted-foreground">
+                  <p>TIN: {inv.seller.tin ?? "not set"}</p>
+                  {inv.seller.address && <p>{inv.seller.address}</p>}
+                  {inv.seller.phone && <p>Tel: {inv.seller.phone}</p>}
+                </div>
+              )}
             </div>
             <div className="text-right">
-              <p className="text-2xl font-semibold tracking-tight">
-                {inv.status === "draft" ? "Draft invoice" : "Invoice"}
+              <p
+                className="text-2xl font-semibold tracking-tight"
+                style={{ color: inv.look.accentColor ?? undefined }}
+              >
+                {invoiceHeading(inv.look, inv.status === "draft")}
               </p>
               {inv.number && <p className="text-lg tabular-nums">{inv.number}</p>}
               <div className="mt-1 print:hidden">
@@ -122,16 +142,26 @@ export default async function InvoicePage({
           <div className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
               <p className="text-xs text-muted-foreground uppercase">Bill to</p>
-              <p className="font-medium">{inv.contactName}</p>
+              <p className="font-medium">{inv.taxInvoice ? inv.buyer.name : inv.contactName}</p>
+              {inv.taxInvoice && <p>TIN: {inv.buyer.tin ?? "not provided"}</p>}
+              {inv.taxInvoice && inv.buyer.address && <p>{inv.buyer.address}</p>}
               {inv.contactEmail && <p>{inv.contactEmail}</p>}
-              {inv.contactPhone && <p>{inv.contactPhone}</p>}
+              {!inv.taxInvoice && inv.contactPhone && <p>{inv.contactPhone}</p>}
               {inv.projectName && (
                 <p className="mt-1 text-muted-foreground">Project: {inv.projectName}</p>
               )}
             </div>
             <dl className="grid grid-cols-2 gap-1 sm:justify-self-end">
-              <dt className="text-muted-foreground">Issue date</dt>
+              <dt className="text-muted-foreground">Invoice date</dt>
               <dd className="text-right tabular-nums">{inv.issueDate ?? "—"}</dd>
+              {(inv.taxInvoice || inv.supplyDate) && (
+                <>
+                  <dt className="text-muted-foreground">Date of supply</dt>
+                  <dd className="text-right tabular-nums">
+                    {inv.supplyDate ?? inv.issueDate ?? "Invoice date"}
+                  </dd>
+                </>
+              )}
               <dt className="text-muted-foreground">Due date</dt>
               <dd className="text-right tabular-nums">{inv.dueDate}</dd>
             </dl>
@@ -139,7 +169,10 @@ export default async function InvoicePage({
 
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-muted-foreground">
-              <tr className="border-b">
+              <tr
+                className="border-b"
+                style={inv.look.accentColor ? { borderColor: inv.look.accentColor } : undefined}
+              >
                 <th className="py-2 pr-3 font-medium">Description</th>
                 <th className="py-2 pr-3 text-right font-medium">Qty</th>
                 <th className="py-2 pr-3 text-right font-medium">Unit price</th>
@@ -162,12 +195,16 @@ export default async function InvoicePage({
             </tbody>
           </table>
 
-          <dl className="ml-auto grid w-72 grid-cols-2 gap-1 text-sm tabular-nums">
-            <dt className="text-muted-foreground">Subtotal</dt>
+          <dl className="ml-auto grid w-80 grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
+            <dt className="text-muted-foreground">
+              {inv.taxInvoice ? "Value of supply (excl. VAT)" : "Subtotal"}
+            </dt>
             <dd className="text-right">{money(inv.subtotal)}</dd>
-            <dt className="text-muted-foreground">Tax</dt>
+            <dt className="text-muted-foreground">{inv.taxInvoice ? "VAT" : "Tax"}</dt>
             <dd className="text-right">{money(inv.tax)}</dd>
-            <dt className="border-t pt-1 font-semibold">Total</dt>
+            <dt className="border-t pt-1 font-semibold">
+              {inv.taxInvoice ? "Total (incl. VAT)" : "Total"}
+            </dt>
             <dd className="border-t pt-1 text-right font-semibold">{money(inv.total)}</dd>
             {inv.paid !== "0.00" && (
               <>
@@ -183,8 +220,16 @@ export default async function InvoicePage({
             )}
           </dl>
 
+          {(inv.taxInvoice || inv.look.showAmountInWords) && (
+            <p className="text-sm font-semibold">{inv.totalInWords}</p>
+          )}
           {inv.notes && (
             <p className="text-sm whitespace-pre-line text-muted-foreground">{inv.notes}</p>
+          )}
+          {inv.look.footer && (
+            <p className="border-t pt-3 text-center text-xs text-muted-foreground">
+              {inv.look.footer}
+            </p>
           )}
           {inv.status === "void" && (
             <p className="rounded-md border border-destructive p-3 text-sm text-destructive">
