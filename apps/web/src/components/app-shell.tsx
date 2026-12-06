@@ -23,6 +23,7 @@ import {
   ClipboardList,
   Package,
   Timer,
+  CalendarDays,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -43,6 +44,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
   "my-work": ListChecks,
   time: Timer,
+  calendar: CalendarDays,
   projects: FolderKanban,
   clients: Users,
   overview: ChartColumn,

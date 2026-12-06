@@ -15,6 +15,7 @@ export type NavIcon =
   | "home"
   | "my-work"
   | "time"
+  | "calendar"
   | "projects"
   | "clients"
   | "overview"
@@ -67,6 +68,12 @@ const SECTIONS: NavSection[] = [
         href: "/dashboard/tasks",
         label: "Tasks",
         icon: "my-work",
+        permission: "project.task.read",
+      },
+      {
+        href: "/dashboard/calendar",
+        label: "Calendar",
+        icon: "calendar",
         permission: "project.task.read",
       },
       {

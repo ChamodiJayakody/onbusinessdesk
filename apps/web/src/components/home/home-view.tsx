@@ -1,7 +1,8 @@
-import type { FinanceDashboard, HomeSummary, HomeTask } from "@obd/application";
+import type { FinanceDashboard, HomeSummary, HomeTask, UpcomingEvent } from "@obd/application";
 import { formatEstimate } from "@obd/domain";
 import {
   ArrowUpRight,
+  CalendarDays,
   CircleAlert,
   FileText,
   FolderKanban,
@@ -140,6 +141,7 @@ export function HomeView({
   s,
   finance,
   weekMinutes = null,
+  events = null,
   actionsAllowed,
   today,
   hello,
@@ -148,6 +150,8 @@ export function HomeView({
   finance: FinanceDashboard | null;
   /** Minutes I logged this week; null when I don't work on tasks. */
   weekMinutes?: number | null;
+  /** My next events; null when I can't see the calendar. */
+  events?: UpcomingEvent[] | null;
   actionsAllowed: QuickAction[];
   today: string;
   hello: string;
@@ -265,6 +269,50 @@ export function HomeView({
               <ul>
                 {s.myTasks.upcoming.slice(0, 5).map((t) => (
                   <TaskRow key={t.id} task={t} today={today} />
+                ))}
+              </ul>
+            )}
+          </TintCard>
+        )}
+
+        {events && (
+          <TintCard
+            tint="teal"
+            icon={CalendarDays}
+            title="Coming up"
+            href="/dashboard/calendar?view=agenda"
+            linkLabel="Calendar"
+          >
+            {events.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No events in the next two weeks.
+              </p>
+            ) : (
+              <ul className="grid gap-1">
+                {events.map((e) => (
+                  <li key={e.id}>
+                    <Link
+                      href={`/dashboard/calendar/events/${e.id}`}
+                      className="grid grid-cols-[76px_1fr] items-center gap-2.5 rounded-md px-1 py-1.5 text-[13px] hover:bg-muted/60"
+                    >
+                      <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+                        {e.date === today
+                          ? "Today"
+                          : new Date(`${e.date}T00:00:00Z`).toLocaleDateString("en-GB", {
+                              weekday: "short",
+                              day: "numeric",
+                              timeZone: "UTC",
+                            })}
+                        <span className="block font-normal">{e.allDay ? "All day" : e.start}</span>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold">{e.title}</span>
+                        {e.location && (
+                          <span className="block truncate text-muted-foreground">{e.location}</span>
+                        )}
+                      </span>
+                    </Link>
+                  </li>
                 ))}
               </ul>
             )}

@@ -183,6 +183,13 @@
       "when": 1796560154051,
       "tag": "0025_time_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796564551882,
+      "tag": "0026_calendar",
+      "breakpoints": true
     }
   ]
 }
