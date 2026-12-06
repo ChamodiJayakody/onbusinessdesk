@@ -42,6 +42,8 @@ export const organizations = pgTable(
     invoiceSeriesCode: text("invoice_series_code").notNull().default("MAIN"),
     /** The invoice template new invoices start with: "standard", "lk_vat" or a saved template's id. */
     defaultInvoiceTemplate: text("default_invoice_template").notNull().default("standard"),
+    /** How clients are usually charged for work: "fixed" (a price per job) or "hourly" (time × rate). */
+    timeBilling: text("time_billing").notNull().default("fixed"),
     departments: text("departments")
       .array()
       .notNull()
@@ -51,6 +53,7 @@ export const organizations = pgTable(
   },
   (t) => [
     check("organizations_primary_color_chk", sql`${t.primaryColor} ~ '^#[0-9a-fA-F]{6}$'`),
+    check("organizations_time_billing_chk", sql`${t.timeBilling} in ('fixed','hourly')`),
     check("organizations_secondary_color_chk", sql`${t.secondaryColor} ~ '^#[0-9a-fA-F]{6}$'`),
     check(
       "organizations_departments_chk",
@@ -224,6 +227,8 @@ export const projects = pgTable(
     dueDate: date("due_date"),
     /** What an hour of work on this project is billed at, in minor units (cents). */
     hourlyRateMinor: bigint("hourly_rate_minor", { mode: "bigint" }),
+    /** "hourly" or "fixed"; empty = the business's usual way (organizations.time_billing). */
+    billingMethod: text("billing_method"),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -233,6 +238,7 @@ export const projects = pgTable(
     index("projects_client_idx").on(t.clientId),
     check("projects_status_chk", sql`${t.status} in ('active','on_hold','completed','archived')`),
     check("projects_rate_chk", sql`${t.hourlyRateMinor} >= 0`),
+    check("projects_billing_method_chk", sql`${t.billingMethod} in ('fixed','hourly')`),
   ],
 );
 
@@ -447,6 +453,91 @@ export const calendarEventAttendees = pgTable(
   (t) => [
     uniqueIndex("calendar_event_attendees_uq").on(t.eventId, t.userId),
     index("calendar_event_attendees_user_idx").on(t.orgId, t.userId),
+  ],
+);
+
+/**
+ * Chat conversations: one "general" room per business, one room per project, and direct
+ * messages between two people (dmUserA < dmUserB, so a pair has one conversation).
+ */
+export const chatConversations = pgTable(
+  "chat_conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // general | project | direct
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    dmUserA: uuid("dm_user_a").references(() => users.id, { onDelete: "cascade" }),
+    dmUserB: uuid("dm_user_b").references(() => users.id, { onDelete: "cascade" }),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("chat_conversations_general_uq")
+      .on(t.orgId)
+      .where(sql`${t.kind} = 'general'`),
+    uniqueIndex("chat_conversations_project_uq")
+      .on(t.projectId)
+      .where(sql`${t.kind} = 'project'`),
+    uniqueIndex("chat_conversations_direct_uq")
+      .on(t.orgId, t.dmUserA, t.dmUserB)
+      .where(sql`${t.kind} = 'direct'`),
+    check("chat_conversations_kind_chk", sql`${t.kind} in ('general','project','direct')`),
+    check(
+      "chat_conversations_shape_chk",
+      sql`(${t.kind} = 'general' and ${t.projectId} is null and ${t.dmUserA} is null)
+       or (${t.kind} = 'project' and ${t.projectId} is not null and ${t.dmUserA} is null)
+       or (${t.kind} = 'direct' and ${t.projectId} is null and ${t.dmUserA} is not null and ${t.dmUserB} is not null and ${t.dmUserA} < ${t.dmUserB})`,
+    ),
+  ],
+);
+
+export const chatMessages = pgTable(
+  "chat_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+    /** A deleted message keeps its place ("message deleted") but loses its text. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("chat_messages_conversation_idx").on(t.conversationId, t.createdAt),
+    check("chat_messages_body_chk", sql`length(${t.body}) <= 4000`),
+  ],
+);
+
+/** How far each person has read in each conversation (for unread counts). */
+export const chatReads = pgTable(
+  "chat_reads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    lastReadAt: timestamp("last_read_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("chat_reads_uq").on(t.conversationId, t.userId),
+    index("chat_reads_user_idx").on(t.orgId, t.userId),
   ],
 );
 

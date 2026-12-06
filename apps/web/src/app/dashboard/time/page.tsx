@@ -136,12 +136,14 @@ export default async function TimesheetPage({
                   <p className="text-xs text-muted-foreground">Total</p>
                   <p className="text-2xl font-bold tabular-nums">{formatEstimate(sheet.total)}</p>
                 </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Billable</p>
-                  <p className="text-2xl font-bold tabular-nums">
-                    {formatEstimate(sheet.billableTotal)}
-                  </p>
-                </div>
+                {sheet.showBillable && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Billable</p>
+                    <p className="text-2xl font-bold tabular-nums">
+                      {formatEstimate(sheet.billableTotal)}
+                    </p>
+                  </div>
+                )}
               </div>
               <ol className="grid grid-cols-7 gap-2" aria-label="Hours per day">
                 {sheet.days.map((d, i) => {
@@ -228,6 +230,7 @@ export default async function TimesheetPage({
                     </span>
                   </h2>
                   <TimeEntryList
+                    showBillable={sheet.showBillable}
                     entries={sheet.entries.filter((e) => e.date === d)}
                     back={here}
                     today={sheet.today}
@@ -245,7 +248,12 @@ export default async function TimesheetPage({
           </CardHeader>
           <CardContent>
             {sheet.myTasks.length ? (
-              <LogTimeForm back={here} today={sheet.today} tasks={sheet.myTasks} />
+              <LogTimeForm
+                back={here}
+                today={sheet.today}
+                tasks={sheet.myTasks}
+                showBillable={sheet.showBillable}
+              />
             ) : (
               <p className="text-sm text-muted-foreground">
                 There are no open tasks you can log time on. You can log time on tasks you work on.
@@ -253,7 +261,7 @@ export default async function TimesheetPage({
             )}
             <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
               Tip: open a task and press <b>Start timer</b>. The timer keeps running while you move
-              around the app, and shows in the corner of every page.
+              around the app, and shows under your profile photo on every page.
             </p>
           </CardContent>
         </Card>

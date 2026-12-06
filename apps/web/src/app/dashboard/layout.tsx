@@ -9,7 +9,7 @@ import { themeStyle } from "@/lib/theme";
 import { requireActiveOrg } from "@/server/session";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer } =
+  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } =
     await requireActiveOrg();
   const cookieStore = await cookies();
   const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
@@ -32,6 +32,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         canOpenSettings={Boolean(access.permissions["org.settings.read"])}
         initialCollapsed={collapsed}
         runningTimer={runningTimer}
+        unreadChat={unreadChat}
       >
         {children}
       </AppShell>

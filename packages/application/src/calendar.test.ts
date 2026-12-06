@@ -105,6 +105,18 @@ describe.skipIf(!url)("calendar", () => {
 
     // "invited": the viewer no longer sees it
     expect(await code(getEvent(db, t.viewer, t.orgId, id))).toBe("NOT_FOUND");
+    // …until they are invited
+    await updateEvent(db, t.member, t.orgId, id, {
+      title: "Client call (moved)",
+      startDate: addDays(t.day, 2),
+      startTime: "14:00",
+      visibility: "invited",
+      attendeeIds: [t.member.userId, t.viewer.userId],
+    });
+    expect((await getEvent(db, t.viewer, t.orgId, id)).canEdit).toBe(false);
+    expect((await upcomingEvents(db, t.viewer, t.orgId)).map((e) => e.title)).toEqual([
+      "Client call (moved)",
+    ]);
     const ics = await getEventIcs(db, t.member, t.orgId, id);
     expect(ics.filename).toBe("Client-call-moved.ics");
     expect(ics.ics).toContain("SUMMARY:Client call (moved)");
@@ -139,7 +151,7 @@ describe.skipIf(!url)("calendar", () => {
       ),
     ).toBe("VALIDATION");
 
-    expect(await code(deleteEvent(db, t.viewer, t.orgId, id))).toBe("NOT_FOUND");
+    expect(await code(deleteEvent(db, t.viewer, t.orgId, id))).toBe("FORBIDDEN");
     await deleteEvent(db, t.member, t.orgId, id);
     expect(await code(getEvent(db, t.member, t.orgId, id))).toBe("NOT_FOUND");
   });

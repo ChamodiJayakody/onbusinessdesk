@@ -79,7 +79,7 @@ const visibleToMe = (actor: Actor, manageAll: boolean) =>
     : or(
         eq(calendarEvents.visibility, "everyone"),
         eq(calendarEvents.createdBy, actor.userId),
-        sql`exists (select 1 from ${calendarEventAttendees} a where a.event_id = ${calendarEvents.id} and a.user_id = ${actor.userId})`,
+        sql`exists (select 1 from ${calendarEventAttendees} a where a.event_id = "calendar_events"."id" and a.user_id = ${actor.userId})`,
       );
 
 // ---------- the combined feed ----------
@@ -175,7 +175,7 @@ export async function getCalendar(
             q.mine
               ? or(
                   eq(calendarEvents.createdBy, actor.userId),
-                  sql`exists (select 1 from ${calendarEventAttendees} a where a.event_id = ${calendarEvents.id} and a.user_id = ${actor.userId})`,
+                  sql`exists (select 1 from ${calendarEventAttendees} a where a.event_id = "calendar_events"."id" and a.user_id = ${actor.userId})`,
                 )
               : undefined,
           ),

@@ -2,6 +2,7 @@ import {
   getBillingOverview,
   getStorageUsage,
   getTaxSettings,
+  getTimeBilling,
   listInvoiceTemplates,
 } from "@obd/application";
 import { TemplatePreview } from "@/components/settings/template-preview";
@@ -26,6 +27,7 @@ import {
   setDefaultTemplateAction,
   updateDepartmentsAction,
   updateTaxAction,
+  updateTimeBillingAction,
 } from "./actions";
 
 const TABS = [
@@ -33,6 +35,7 @@ const TABS = [
   "brand",
   "departments",
   "tax",
+  "time",
   "templates",
   "categories",
   "billing",
@@ -60,10 +63,11 @@ export default async function SettingsPage({
       ? "business"
       : wanted;
   const db = getDb();
-  const [billing, tax, templates] = await Promise.all([
+  const [billing, tax, templates, timeBilling] = await Promise.all([
     tab === "billing" ? getBillingOverview(db, actor, org.id) : null,
     tab === "tax" ? getTaxSettings(db, actor, org.id) : null,
     tab === "templates" ? listInvoiceTemplates(db, actor, org.id) : null,
+    tab === "time" ? getTimeBilling(db, actor, org.id) : null,
   ]);
   const storage =
     tab === "storage" && canSeeStorage ? await getStorageUsage(getDb(), actor, org.id) : null;
@@ -75,6 +79,7 @@ export default async function SettingsPage({
     { key: "brand", label: "Logo and colours", href: href("brand") },
     { key: "departments", label: "Departments", href: href("departments") },
     { key: "tax", label: "Tax", href: href("tax") },
+    { key: "time", label: "Time tracking", href: href("time") },
     ...(canInvoices
       ? [{ key: "templates", label: "Invoice templates", href: href("templates") }]
       : []),
@@ -397,6 +402,68 @@ export default async function SettingsPage({
             })}
           </ul>
         </div>
+      )}
+
+      {tab === "time" && timeBilling && (
+        <Card className="max-w-3xl">
+          <CardHeader>
+            <CardTitle>Time tracking</CardTitle>
+            <CardDescription>
+              Everyone can track time on tasks. This decides whether that time can also be charged
+              to clients. Each project can choose differently in its Time tab.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4">
+            {notice}
+            <form action={updateTimeBillingAction} className="grid gap-3">
+              <p className="text-sm font-semibold">How do you usually charge clients?</p>
+              {(
+                [
+                  [
+                    "fixed",
+                    "A fixed price per job (or not by time)",
+                    "Time is tracked to see where it goes and compare with estimates. No hourly rates, no billable time.",
+                  ],
+                  [
+                    "hourly",
+                    "By the hour",
+                    "Time can be billable. Set hourly rates on projects and turn unbilled hours into invoices.",
+                  ],
+                ] as const
+              ).map(([value, label, hint]) => (
+                <label
+                  key={value}
+                  className="flex cursor-pointer items-start gap-3 rounded-md border p-3 has-[:checked]:border-primary has-[:checked]:bg-secondary"
+                >
+                  <input
+                    type="radio"
+                    name="timeBilling"
+                    value={value}
+                    defaultChecked={timeBilling.timeBilling === value}
+                    disabled={!canEdit}
+                    className="mt-1 accent-primary"
+                  />
+                  <span className="grid">
+                    <span className="font-semibold">{label}</span>
+                    <span className="text-sm text-muted-foreground">{hint}</span>
+                  </span>
+                </label>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                Staff salaries aren&apos;t affected: hourly rates here are what clients pay, not
+                what people earn. Switching never deletes rates or billed time; they are only
+                hidden.
+              </p>
+              {canEdit ? (
+                <Button type="submit" className="w-fit">
+                  Save
+                </Button>
+              ) : (
+                readOnly
+              )}
+            </form>
+          </CardContent>
+        </Card>
       )}
 
       {tab === "categories" && (

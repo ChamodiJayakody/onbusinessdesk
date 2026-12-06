@@ -2,7 +2,11 @@ import type { InvoiceTemplate } from "@obd/domain";
 import type { ProjectTime } from "@obd/application";
 import { addDays, formatEstimate } from "@obd/domain";
 import Link from "next/link";
-import { billTimeAction, setRatesAction } from "@/app/dashboard/time/actions";
+import {
+  billTimeAction,
+  setBillingMethodAction,
+  setRatesAction,
+} from "@/app/dashboard/time/actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -36,33 +40,35 @@ export function ProjectTimeTab({
         <p className="text-sm text-muted-foreground">You see the time you logged yourself.</p>
       )}
       <div className="grid gap-4 md:grid-cols-3">
-        <Card className="md:col-span-2">
+        <Card className={time.canBill ? "md:col-span-2" : "md:col-span-3"}>
           <CardContent className="grid gap-4 pt-6">
             <SpentBar spent={time.totalMinutes} estimate={time.estimateMinutes || null} />
-            <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-              <div>
-                <p className="text-xs text-muted-foreground">Billable</p>
-                <p className="font-bold tabular-nums">{formatEstimate(time.billableMinutes)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground">Not billed yet</p>
-                <p className="font-bold tabular-nums">{formatEstimate(time.unbilledMinutes)}</p>
-              </div>
-              {time.unbilledValue !== null && (
+            {time.hourly && (
+              <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
                 <div>
-                  <p className="text-xs text-muted-foreground">Worth</p>
-                  <p className="font-bold tabular-nums">
-                    {money(time.currency, time.unbilledValue)}
-                  </p>
+                  <p className="text-xs text-muted-foreground">Billable</p>
+                  <p className="font-bold tabular-nums">{formatEstimate(time.billableMinutes)}</p>
                 </div>
-              )}
-              {time.rate !== null && (
                 <div>
-                  <p className="text-xs text-muted-foreground">Project rate</p>
-                  <p className="font-bold tabular-nums">{money(time.currency, time.rate)} / h</p>
+                  <p className="text-xs text-muted-foreground">Not billed yet</p>
+                  <p className="font-bold tabular-nums">{formatEstimate(time.unbilledMinutes)}</p>
                 </div>
-              )}
-            </div>
+                {time.unbilledValue !== null && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Worth</p>
+                    <p className="font-bold tabular-nums">
+                      {money(time.currency, time.unbilledValue)}
+                    </p>
+                  </div>
+                )}
+                {time.rate !== null && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Project rate</p>
+                    <p className="font-bold tabular-nums">{money(time.currency, time.rate)} / h</p>
+                  </div>
+                )}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -153,7 +159,7 @@ export function ProjectTimeTab({
                   <tr>
                     <th className="pb-2 font-semibold">Person</th>
                     <th className="pb-2 text-right font-semibold">Logged</th>
-                    <th className="pb-2 text-right font-semibold">Not billed</th>
+                    {time.hourly && <th className="pb-2 text-right font-semibold">Not billed</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -161,9 +167,11 @@ export function ProjectTimeTab({
                     <tr key={p.person.userId}>
                       <td className="py-2">{p.person.name}</td>
                       <td className="py-2 text-right tabular-nums">{formatEstimate(p.minutes)}</td>
-                      <td className="py-2 text-right tabular-nums">
-                        {formatEstimate(p.unbilledMinutes)}
-                      </td>
+                      {time.hourly && (
+                        <td className="py-2 text-right tabular-nums">
+                          {formatEstimate(p.unbilledMinutes)}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -217,7 +225,41 @@ export function ProjectTimeTab({
         </Card>
       </div>
 
-      {time.canSeeMoney && (
+      {time.canChangeBilling && (
+        <Card>
+          <CardHeader>
+            <CardTitle>How this project is charged</CardTitle>
+            <CardDescription>
+              By the hour: time is billable and can be turned into an invoice (hours × rate). Fixed
+              price: the client pays an agreed price; time is tracked only to see where it goes.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form action={setBillingMethodAction} className="flex flex-wrap items-end gap-2">
+              <input type="hidden" name="projectId" value={projectId} />
+              <input type="hidden" name="back" value={back} />
+              <select
+                name="billingMethod"
+                defaultValue={time.billingMethod ?? ""}
+                aria-label="How this project is charged"
+                className={cn(selectClass, "w-72")}
+              >
+                <option value="">
+                  Business setting (
+                  {time.businessBilling === "hourly" ? "by the hour" : "fixed price"})
+                </option>
+                <option value="hourly">By the hour</option>
+                <option value="fixed">Fixed price</option>
+              </select>
+              <Button type="submit" size="sm" variant="outline">
+                Save
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {time.canSeeMoney && time.hourly && (
         <Card>
           <CardHeader>
             <CardTitle>Hourly rates</CardTitle>
@@ -277,6 +319,7 @@ export function ProjectTimeTab({
           back={back}
           today={today}
           showPerson={time.canSeeAll}
+          showBillable={time.hourly}
         />
       </section>
     </div>
