@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { createDb } from "@obd/db";
 import { config } from "dotenv";
 import postgres from "postgres";
-import { parseEstimate } from "@obd/domain";
+import { parseEstimate, weekStart } from "@obd/domain";
 import {
   acceptInvitation,
   addProjectMember,
@@ -37,6 +37,7 @@ import {
   issueInvoice,
   listCategories,
   recordPayment,
+  createEvent,
   logTime,
   setProjectRates,
   billProjectTime,
@@ -1005,6 +1006,62 @@ async function main() {
       -2,
     );
     await taxInvoice(30, [["Warehouse barcode labels setup", "1", "60000"]]); // draft
+
+    // ---------- calendar: meetings, visits and a day off ----------
+    const meet = (by: Actor, input: Record<string, unknown>) =>
+      createEvent(db, by, o, input).catch(() => undefined);
+    for (const w of [-14, -7, 0, 7, 14]) {
+      const monday = weekStart(day(w));
+      await meet(Kasun, {
+        title: "Weekly team stand-up",
+        startDate: monday,
+        startTime: "09:30",
+        endTime: "10:00",
+        location: "https://meet.google.com/abc-defg-hij",
+        attendeeIds: [Kasun, Dilini, Tharindu, Nimali].map((p) => p.userId),
+      });
+    }
+    await meet(owner, {
+      title: "Website review with Island Foods",
+      startDate: day(2),
+      startTime: "14:00",
+      endTime: "15:00",
+      location: "Island Foods office, Colombo 3",
+      projectId: website,
+      contactId: islandFoods.id,
+      attendeeIds: [owner.userId, Kasun.userId, Dilini.userId],
+      description: "Walk through the new home page and the product catalogue.",
+    });
+    await meet(Kasun, {
+      title: "POS rollout: branch visit",
+      startDate: day(5),
+      startTime: "10:00",
+      endTime: "13:00",
+      location: "Lotus Pharmacy, Kandy branch",
+      projectId: pos,
+      attendeeIds: [Kasun.userId, Tharindu.userId],
+    });
+    await meet(Ayesha, {
+      title: "Month-end closing",
+      startDate: day(9),
+      startTime: "15:00",
+      endTime: "16:30",
+      attendeeIds: [Ayesha.userId, owner.userId],
+      visibility: "invited",
+    });
+    await meet(owner, {
+      title: "Office closed (holiday)",
+      allDay: "on",
+      startDate: day(12),
+      description: "No work planned. Urgent support only.",
+    });
+    await meet(Nimali, {
+      title: "New laptop setup for Dilini",
+      startDate: day(-3),
+      startTime: "11:00",
+      endTime: "12:00",
+      attendeeIds: [Nimali.userId, Dilini.userId],
+    });
 
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {

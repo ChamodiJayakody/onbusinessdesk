@@ -391,6 +391,65 @@ export const timeEntries = pgTable(
   ],
 );
 
+/**
+ * Meetings and other events on the business calendar. `allDay` events keep their dates in
+ * `startsAt` / `endsAt` as midnight in the business's time zone (the end is the last day, inclusive).
+ * Who sees an event: everyone in the business ("everyone") or only the people invited and the
+ * person who made it ("invited").
+ */
+export const calendarEvents = pgTable(
+  "calendar_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    description: text("description"),
+    /** A place or a meeting link. */
+    location: text("location"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    allDay: boolean("all_day").notNull().default(false),
+    visibility: text("visibility").notNull().default("everyone"), // everyone | invited
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("calendar_events_org_starts_idx").on(t.orgId, t.startsAt),
+    check("calendar_events_title_chk", sql`length(${t.title}) between 2 and 200`),
+    check("calendar_events_desc_chk", sql`length(${t.description}) <= 4000`),
+    check("calendar_events_location_chk", sql`length(${t.location}) <= 300`),
+    check("calendar_events_time_chk", sql`${t.endsAt} >= ${t.startsAt}`),
+    check("calendar_events_visibility_chk", sql`${t.visibility} in ('everyone','invited')`),
+  ],
+);
+
+/** The people invited to an event. */
+export const calendarEventAttendees = pgTable(
+  "calendar_event_attendees",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => calendarEvents.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("calendar_event_attendees_uq").on(t.eventId, t.userId),
+    index("calendar_event_attendees_user_idx").on(t.orgId, t.userId),
+  ],
+);
+
 /** Income and expense categories, per business. Archived categories stay on old records. */
 export const financeCategories = pgTable(
   "finance_categories",
