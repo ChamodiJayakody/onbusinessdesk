@@ -24,11 +24,18 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           {eyebrow && (
-            <p className="text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
               {eyebrow}
             </p>
           )}
-          <h1 className="truncate text-[22px] font-extrabold tracking-tight">{title}</h1>
+          <h1 className="flex min-w-0 items-center gap-2 text-[22px] font-extrabold tracking-tight">
+            <span className="truncate">{title}</span>
+            {/* the business colour, as a small mark after the title */}
+            <span
+              aria-hidden
+              className="size-2 shrink-0 translate-y-[-0.35em] rounded-full bg-brand"
+            />
+          </h1>
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

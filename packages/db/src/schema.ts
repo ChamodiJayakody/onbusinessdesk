@@ -10,6 +10,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -67,15 +68,29 @@ export const organizations = pgTable(
 );
 
 /** App-level user profile. id = the Supabase Auth user id. One user can belong to many orgs. */
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey(),
-  email: text("email").notNull().unique(),
-  fullName: text("full_name"),
-  // profile photo: data URL of a 256 x 256 PNG, checked like business logos (checkLogoDataUrl)
-  avatarPng: text("avatar_png"),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey(),
+    email: text("email").notNull().unique(),
+    fullName: text("full_name"),
+    // profile photo: data URL of a 256 x 256 PNG, checked like business logos (checkLogoDataUrl)
+    avatarPng: text("avatar_png"),
+    // birthday for the team's celebrations: day and month only (no year), and only shown to
+    // teammates when the person turns it on
+    birthMonth: smallint("birth_month"),
+    birthDay: smallint("birth_day"),
+    showBirthday: boolean("show_birthday").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check(
+      "users_birthday_chk",
+      sql`(${t.birthMonth} is null) = (${t.birthDay} is null) and (${t.birthMonth} is null or (${t.birthMonth} between 1 and 12 and ${t.birthDay} between 1 and 31))`,
+    ),
+  ],
+);
 
 /** Who belongs to which organisation, with which role. */
 export const memberships = pgTable(

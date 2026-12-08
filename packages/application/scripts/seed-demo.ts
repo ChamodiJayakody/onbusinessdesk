@@ -1319,6 +1319,18 @@ async function main() {
       });
     }
 
+    // ---------- celebrations: two shared birthdays and a work anniversary around today ----------
+    {
+      const md = (offset: number) =>
+        day(offset).slice(5).split("-").map(Number) as [number, number];
+      const [m1, d1] = md(0);
+      const [m2, d2] = md(3);
+      await admin`update users set birth_month = ${m1}, birth_day = ${d1}, show_birthday = true where id = ${Kasun.userId}`;
+      await admin`update users set birth_month = ${m2}, birth_day = ${d2}, show_birthday = true where id = ${Dilini.userId}`;
+      await admin`update memberships set created_at = (${day(2)}::date - interval '2 years') + interval '9 hours'
+        where org_id = ${o} and user_id = ${Nimali.userId}`;
+    }
+
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {
       email: `sanduni.${o.slice(0, 6)}@demo.onbusinessdesk.local`,

@@ -10,7 +10,7 @@ export const LOGO_MAX_BYTES = 120_000;
 
 /** Defaults used until a business picks its own colours (the original onbusinessdesk look). */
 export const DEFAULT_PRIMARY = "#1e3a5f";
-export const DEFAULT_SECONDARY = "#111827";
+export const DEFAULT_SECONDARY = "#1b1a18";
 
 export const DEPARTMENT_KEYS = ["projects", "finance", "admin"] as const;
 export type DepartmentKey = (typeof DEPARTMENT_KEYS)[number];
@@ -125,6 +125,14 @@ export type Theme = {
   frame: string;
   frameForeground: string;
   frameMuted: string;
+  /**
+   * The colour exactly as chosen, for highlights that carry no small text of their own: the active
+   * sidebar item, dots, accent lines. A bright yellow stays yellow here even though buttons use
+   * the darkened `primary`.
+   */
+  brand: string;
+  /** Text on `brand`: dark on light colours, white on dark ones (whichever reads better). */
+  onBrand: string;
   /** True when we had to darken a chosen colour so text stays readable. */
   adjusted: boolean;
 };
@@ -147,6 +155,11 @@ export function buildTheme(primary: string | null, secondary: string | null): Th
     frame,
     frameForeground: mix(frame, "#ffffff", 0.78),
     frameMuted: mix(frame, "#ffffff", 0.58),
+    brand: wantedPrimary,
+    onBrand:
+      contrastRatio(wantedPrimary, "#151a24") >= contrastRatio(wantedPrimary, "#ffffff")
+        ? "#151a24"
+        : "#ffffff",
     adjusted: p !== wantedPrimary || frame !== wantedFrame,
   };
 }

@@ -19,8 +19,11 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
   const lists = tabs.filter((t) => !t.create);
   const create = tabs.find((t) => t.create);
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3 border-b">
-      <nav aria-label="Sub-sections" className="-mb-px flex flex-wrap gap-1">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <nav
+        aria-label="Sub-sections"
+        className="flex max-w-full flex-wrap gap-1 rounded-xl border bg-muted/70 p-1"
+      >
         {lists.map((t) => {
           const on = t.key === active;
           return (
@@ -29,10 +32,10 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
               href={t.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-semibold transition-colors",
+                "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
                 on
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  ? "border-brand/50 bg-card text-foreground shadow-[0_1px_3px_rgb(23_24_28/0.08)]"
+                  : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
               )}
             >
               {t.label}
@@ -55,7 +58,7 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
           href={create.href}
           aria-current={create.key === active ? "page" : undefined}
           className={cn(
-            "mb-2 inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors",
+            "inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors",
             create.key === active
               ? "bg-secondary text-secondary-foreground"
               : "bg-primary text-primary-foreground hover:bg-primary/90",
