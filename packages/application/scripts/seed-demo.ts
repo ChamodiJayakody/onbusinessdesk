@@ -6,7 +6,8 @@
  *   pnpm --filter @obd/application seed:demo you@example.com
  *
  * `you@example.com` must already have an account (sign up on the site first). You become the
- * Owner of a new business called "Lanka Traders (demo)". Run it again for another demo business.
+ * Owner of a business called "Lanka Traders (demo)". Running it again REPLACES your old demo
+ * business with a fresh one (only demo businesses are removed; see demo-cleanup.ts).
  * The demo teammates are placeholders: they cannot sign in.
  *
  * Uses DATABASE_URL_APP (the app's restricted role, so every rule and check applies) and
@@ -15,6 +16,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { DEMO_NAME, removeDemoBusinesses } from "./demo-cleanup";
 import { createDb } from "@obd/db";
 import { config } from "dotenv";
 import postgres from "postgres";
@@ -37,6 +39,9 @@ import {
   issueInvoice,
   listCategories,
   recordPayment,
+  uploadStatement,
+  getStatement,
+  importStatement,
   openChat,
   postChatMessage,
   createEvent,
@@ -98,10 +103,12 @@ async function main() {
   const { db, close } = createDb(APP!, { max: 4 });
   try {
     const owner = await findAccount(admin);
+    const removed = await removeDemoBusinesses(admin, owner.userId);
+    if (removed) console.log(`Removed ${removed} old demo business${removed === 1 ? "" : "es"}.`);
     console.log(`Creating a demo business for ${owner.email}…`);
 
     const org = await createOrganization(db, owner, {
-      name: "Lanka Traders (demo)",
+      name: DEMO_NAME,
       primaryColor: "#1e3a5f",
       secondaryColor: "#111827",
     });
@@ -1137,6 +1144,54 @@ async function main() {
       90,
     );
     await say(Ayesha, `dm-${owner.userId}`, "Month-end report is ready for you to check.", 45);
+
+    // ---------- bank statement: built from what's in the demo, plus a few lines to sort out ----------
+    {
+      const fmt = (minor: bigint) => (Number(minor) / 100).toFixed(2);
+      const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+      const paid = await admin<{ d: string; a: bigint; n: string; c: string }[]>`
+        select p.payment_date::text d, p.amount_minor a, i.number n, c.name c
+        from invoice_payments p join invoices i on i.id = p.invoice_id join contacts c on c.id = i.contact_id
+        where p.org_id = ${o} and p.reversed_at is null and p.payment_date >= ${day(-30)}
+        order by p.payment_date limit 4`;
+      const spent = await admin<{ d: string; a: bigint; t: string }[]>`
+        select entry_date::text d, amount_minor a, description t from finance_entries
+        where org_id = ${o} and kind = 'expense' and deleted_at is null and entry_date >= ${day(-30)}
+        order by entry_date limit 4`;
+      const open = await admin<{ n: string; owed: bigint; c: string }[]>`
+        select i.number n, i.total_minor - i.paid_minor owed, c.name c from invoices i join contacts c on c.id = i.contact_id
+        where i.org_id = ${o} and i.status = 'issued' and i.number like 'INV-%' order by i.number limit 1`;
+      type Row = { d: string; t: string; out?: bigint; in?: bigint };
+      const rows: Row[] = [
+        ...paid.map((p) => ({ d: p.d, t: `CEFT ${p.c.toUpperCase()} ${p.n}`, in: BigInt(p.a) })),
+        ...spent.map((e) => ({ d: e.d, t: e.t.toUpperCase(), out: BigInt(e.a) })),
+        ...open.map((i) => ({
+          d: day(-1),
+          t: `SLIPS ${i.c.toUpperCase()} ${i.n}`,
+          in: BigInt(i.owed),
+        })),
+        { d: day(-6), t: "SERVICE CHARGE", out: 5000n },
+        { d: day(-4), t: "SLT BROADBAND", out: 749000n },
+        { d: day(-2), t: "TRANSFER TO SAVINGS A/C", out: 10000000n },
+      ].sort((a, b) => a.d.localeCompare(b.d));
+      let balance = 150000000n;
+      const csv = [
+        "Commercial Bank of Ceylon PLC - Statement of Account (demo)",
+        "Txn Date,Value Date,Description,Withdrawals,Deposits,Balance",
+        `,,Balance B/F,,,${fmt(balance)}`,
+        ...rows.map((r) => {
+          balance += (r.in ?? 0n) - (r.out ?? 0n);
+          return `${dmy(r.d)},${dmy(r.d)},"${r.t}",${r.out ? `"${Number(r.out / 100n).toLocaleString("en-US")}.${String(r.out % 100n).padStart(2, "0")}"` : ""},${r.in ? fmt(r.in) : ""},${fmt(balance)}`;
+        }),
+      ].join("\n");
+      const { id } = await uploadStatement(db, owner, o, {
+        accountName: "Commercial Bank current",
+        fileName: "commercial-bank-statement.csv",
+        text: csv,
+      });
+      const st = await getStatement(db, owner, o, id);
+      if (st.preview?.mapping) await importStatement(db, owner, o, id, st.preview.mapping);
+    }
 
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {

@@ -204,6 +204,20 @@
       "when": 1796579502623,
       "tag": "0028_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796583390908,
+      "tag": "0029_bank_import",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796583450908,
+      "tag": "0030_demo_cleanup",
+      "breakpoints": true
     }
   ]
 }

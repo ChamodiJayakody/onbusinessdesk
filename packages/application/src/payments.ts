@@ -80,6 +80,20 @@ export async function recordPayment(
   input: unknown,
 ): Promise<{ status: InvoiceStatus; balance: string }> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { id: _id, ...result } = await insertPayment(tx, actor, orgId, invoiceId, input);
+    return result;
+  });
+}
+
+/** recordPayment inside a transaction that's already open (bank import uses it). */
+export async function insertPayment(
+  tx: Tx,
+  actor: Actor,
+  orgId: string,
+  invoiceId: string,
+  input: unknown,
+): Promise<{ id: string; status: InvoiceStatus; balance: string }> {
+  {
     await authorize(tx, actor, orgId, "finance.payment.post");
     const invoice = await lockInvoice(tx, orgId, invoiceId);
     const data = parseInput(paymentInput, input);
@@ -126,8 +140,8 @@ export async function recordPayment(
       method: data.method,
       status: { from: invoice.status, to: status },
     });
-    return { status, balance: decimal(invoice.totalMinor - paid, c) };
-  });
+    return { id: payment!.id, status, balance: decimal(invoice.totalMinor - paid, c) };
+  }
 }
 
 /** Undoes a payment. It stays in the list, marked reversed with the reason. */

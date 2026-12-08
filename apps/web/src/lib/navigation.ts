@@ -26,6 +26,7 @@ export type NavIcon =
   | "payments"
   | "income"
   | "expenses"
+  | "bank"
   | "team"
   | "settings"
   // department icons for the collapsed sidebar
@@ -131,6 +132,12 @@ const SECTIONS: NavSection[] = [
         label: "Expenses",
         icon: "expenses",
         permission: "finance.expense.read",
+      },
+      {
+        href: "/dashboard/finance/bank",
+        label: "Bank statements",
+        icon: "bank",
+        permission: "finance.payment.post",
       },
       {
         href: "/dashboard/finance/items",

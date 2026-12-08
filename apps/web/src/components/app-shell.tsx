@@ -47,6 +47,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   time: Timer,
   calendar: CalendarDays,
   chat: MessagesSquare,
+  bank: Landmark,
   projects: FolderKanban,
   clients: Users,
   overview: ChartColumn,

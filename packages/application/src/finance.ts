@@ -2,6 +2,7 @@ import {
   auditEvents,
   contacts,
   financeCategories,
+  files,
   financeEntries,
   organizations,
   projectMembers,
@@ -263,7 +264,20 @@ export async function createEntry(
   kind: EntryKind,
   input: unknown,
 ): Promise<{ id: string }> {
-  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+  return withTenant(db, { orgId, userId: actor.userId }, (tx) =>
+    insertEntry(tx, actor, orgId, kind, input),
+  );
+}
+
+/** createEntry inside a transaction that's already open (bank import uses it). */
+export async function insertEntry(
+  tx: Tx,
+  actor: Actor,
+  orgId: string,
+  kind: EntryKind,
+  input: unknown,
+): Promise<{ id: string }> {
+  {
     const scope = await authorize(tx, actor, orgId, perm(kind, "create"));
     const data = parseInput(entryInput, input);
     const currency = await baseCurrency(tx, orgId);
@@ -288,7 +302,7 @@ export async function createEntry(
       entryDate: data.entryDate,
     });
     return { id: row!.id };
-  });
+  }
 }
 
 /** Loads a record the person may see, or "not found". Deleted records count as not found. */
@@ -420,6 +434,8 @@ export type EntryRow = {
   contactName: string | null;
   projectId: string | null;
   projectName: string | null;
+  /** Receipts and other files attached. */
+  fileCount: number;
   canUpdate: boolean;
   canDelete: boolean;
 };
@@ -476,6 +492,7 @@ export async function listEntries(
         contactName: contacts.name,
         projectId: financeEntries.projectId,
         projectName: projects.name,
+        fileCount: sql<number>`(select count(*)::int from ${files} f where f.owner_type = 'finance_entry' and f.owner_id = "finance_entries"."id")`,
       })
       .from(financeEntries)
       .leftJoin(financeCategories, eq(financeCategories.id, financeEntries.categoryId))

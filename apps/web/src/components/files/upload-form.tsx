@@ -4,6 +4,7 @@ import { Paperclip, Upload } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import { uploadFileAction, type UploadState } from "@/app/dashboard/files/actions";
 import { Button } from "@/components/ui/button";
+import { setInputFile, shrinkImage } from "@/lib/shrink-image";
 
 const MAX = 4 * 1024 * 1024;
 const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.docx,.xlsx,.csv,.txt";
@@ -46,10 +47,14 @@ export function UploadForm({
             accept={ACCEPT}
             required
             className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              setChosen(f?.name ?? null);
-              setTooBig(Boolean(f && f.size > MAX));
+            onChange={async (e) => {
+              const el = e.currentTarget;
+              const f = el.files?.[0];
+              // big phone photos are shrunk before they're sent
+              const small = f ? await shrinkImage(f) : undefined;
+              if (f && small && small !== f) setInputFile(el, small);
+              setChosen(small?.name ?? null);
+              setTooBig(Boolean(small && small.size > MAX));
             }}
           />
         </label>
