@@ -4,33 +4,74 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * onbusinessdesk theme. A dark graphite frame (sidebar and top bar) around a light content sheet.
+ * onbusinessdesk theme. A frame (sidebar; dark or light, each person chooses) around a light content sheet.
  * Font: Plus Jakarta Sans (self-hosted from @fontsource, so no request to Google).
  * Components only use these tokens, so a colour changes here, once.
  */
 :root {
   --radius: 0.5rem;
-  --background: #f4f5f7; /* the content sheet */
-  --foreground: #151a24;
+  /* the parts every business shares: warm neutrals (paper, stone, ink) instead of cool greys */
+  --background: #f5f4f0; /* the content sheet */
+  --foreground: #17181c;
   --card: #ffffff;
-  --card-foreground: #151a24;
+  --card-foreground: #17181c;
   --primary: #1e3a5f;
   --primary-foreground: #ffffff;
   --secondary: #e9eef5;
   --secondary-foreground: #1e3a5f;
-  --muted: #eef0f3;
-  --muted-foreground: #5a6372; /* 5.5:1 on the sheet */
+  --muted: #efede8;
+  --muted-foreground: #5b5e66; /* 5.6:1 on the sheet */
   --accent: #e9eef5;
-  --accent-foreground: #151a24;
+  --accent-foreground: #17181c;
   --destructive: #c42b2f;
-  --border: #e1e4e9;
-  --input: #d8dce2;
+  --border: #e5e2dc;
+  --input: #d9d5ce;
   --ring: #1e3a5f;
-  /* the dark frame */
-  --frame: #111827;
-  --frame-foreground: #c8cdd6;
-  --frame-muted: #8d95a3; /* section labels: 5.8:1 on the frame */
+  /*
+   * The business colour exactly as chosen, for highlights without small text (active sidebar
+   * item, title dots, accent lines). Buttons keep the darkened --primary so text stays readable.
+   * onbusinessdesk's own: a warm amber.
+   */
+  --brand: #f2b33d;
+  --brand-foreground: #17181c;
+  /* the dark frame (sidebar) */
+  --frame: #1b1a18; /* warm ink */
+  --frame-foreground: #cfccc6;
+  --frame-muted: #94918a; /* section labels: 5.9:1 on the frame */
   --frame-line: rgb(255 255 255 / 0.08);
+  --frame-hover: rgb(255 255 255 / 0.06);
+  --frame-hover-strong: rgb(255 255 255 / 0.1);
+  --frame-strong: #ffffff;
+  --frame-active: #ffffff;
+  --frame-active-fg: var(--foreground);
+  --frame-active-icon: var(--secondary);
+  --frame-active-icon-fg: var(--primary);
+}
+
+/*
+ * The light sidebar (each person chooses in their profile menu): an off-white frame whose active
+ * item is filled with the business colour, like a highlighter. Set on the shell element, so it
+ * wins over a business's own dark frame colour.
+ */
+[data-sidebar="light"] {
+  --frame: #faf9f6;
+  --frame-foreground: #3c3f47;
+  --frame-muted: #6f727a; /* 4.8:1 */
+  --frame-line: rgb(0 0 0 / 0.08);
+  --frame-hover: rgb(0 0 0 / 0.045);
+  --frame-hover-strong: rgb(0 0 0 / 0.07);
+  --frame-strong: #17181c;
+  --frame-active: var(--brand);
+  --frame-active-fg: var(--brand-foreground);
+  --frame-active-icon: rgb(0 0 0 / 0.07);
+  --frame-active-icon-fg: var(--brand-foreground);
+}
+/* the small dot after the active item, only in the light sidebar */
+.sidebar-dot {
+  display: none;
+}
+[data-sidebar="light"] .sidebar-dot {
+  display: block;
 }
 
 @theme inline {
@@ -56,6 +97,15 @@
   --color-frame-foreground: var(--frame-foreground);
   --color-frame-muted: var(--frame-muted);
   --color-frame-line: var(--frame-line);
+  --color-frame-hover: var(--frame-hover);
+  --color-frame-hover-strong: var(--frame-hover-strong);
+  --color-frame-strong: var(--frame-strong);
+  --color-frame-active: var(--frame-active);
+  --color-frame-active-fg: var(--frame-active-fg);
+  --color-frame-active-icon: var(--frame-active-icon);
+  --color-frame-active-icon-fg: var(--frame-active-icon-fg);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

@@ -28,7 +28,7 @@ export function Logo({
         className={cn(
           "truncate text-base font-bold tracking-tight",
           compact && "sr-only",
-          tone === "dark" ? "text-white" : "text-foreground",
+          tone === "dark" ? "text-frame-strong" : "text-foreground",
         )}
       >
         {business?.name ?? "onbusinessdesk"}

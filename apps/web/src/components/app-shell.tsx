@@ -1,5 +1,6 @@
 "use client";
 
+import { SIDEBAR_COOKIE } from "@/lib/shell-cookies";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -40,7 +41,7 @@ import { RunningTimerPill } from "./time/running-timer";
 import type { RunningTimer } from "@obd/application";
 
 /** Remembers whether the sidebar is collapsed. Read by app/dashboard/layout.tsx. */
-export const SIDEBAR_COOKIE = "obd_sidebar";
+/** Dark or light sidebar, chosen in the profile menu. */
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
@@ -115,21 +116,21 @@ function DepartmentButton({
       {...tipProps}
       className={cn(
         "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
-        !active && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
-        open && !active && "bg-white/10 text-white",
+        !active && "text-frame-foreground hover:bg-frame-hover hover:text-frame-strong",
+        open && !active && "bg-frame-hover-strong text-frame-strong",
       )}
     >
       {active && <ActiveTab />}
       <span
         className={cn(
           "relative flex items-center justify-center",
-          active && "size-12 rounded-lg bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+          active && "size-12 rounded-lg bg-frame-active shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
         )}
       >
         <span
           className={cn(
             "flex size-8 items-center justify-center rounded-md",
-            active && "bg-secondary text-primary",
+            active && "bg-frame-active-icon text-frame-active-icon-fg",
           )}
         >
           <Icon className="size-[18px]" aria-hidden />
@@ -176,6 +177,7 @@ export function AppShell({
   initialCollapsed,
   runningTimer,
   unreadChat = 0,
+  sidebarStyle = "dark",
   children,
 }: {
   sections: NavSection[];
@@ -190,6 +192,8 @@ export function AppShell({
   runningTimer: RunningTimer | null;
   /** Unread chat messages: a badge on the Chat link. */
   unreadChat?: number;
+  /** Dark or light sidebar: each person's choice (profile menu). */
+  sidebarStyle?: "dark" | "light";
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -283,7 +287,7 @@ export function AppShell({
           {...tipProps(compact ? "Expand sidebar" : "Collapse sidebar", compact)}
           aria-expanded={!compact}
           onClick={toggleCollapsed}
-          className="hidden size-8 items-center justify-center rounded-md text-frame-foreground hover:bg-white/10 hover:text-white md:flex"
+          className="hidden size-8 items-center justify-center rounded-md text-frame-foreground hover:bg-frame-hover-strong hover:text-frame-strong md:flex"
         >
           {compact ? (
             <PanelLeftOpen className="size-[18px]" />
@@ -342,7 +346,8 @@ export function AppShell({
                       {...tipProps(link.label, true)}
                       className={cn(
                         "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
-                        !isActive && "text-frame-foreground hover:bg-white/[0.06] hover:text-white",
+                        !isActive &&
+                          "text-frame-foreground hover:bg-frame-hover hover:text-frame-strong",
                       )}
                     >
                       {isActive && <ActiveTab />}
@@ -356,13 +361,13 @@ export function AppShell({
                         className={cn(
                           "relative flex items-center justify-center",
                           isActive &&
-                            "size-12 rounded-lg bg-white shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
+                            "size-12 rounded-lg bg-frame-active shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
                         )}
                       >
                         <span
                           className={cn(
                             "flex size-8 items-center justify-center rounded-md",
-                            isActive && "bg-secondary text-primary",
+                            isActive && "bg-frame-active-icon text-frame-active-icon-fg",
                           )}
                         >
                           <Icon className="size-[18px]" aria-hidden />
@@ -379,19 +384,27 @@ export function AppShell({
                     className={cn(
                       "flex min-h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
                       isActive
-                        ? "bg-white font-semibold text-foreground"
-                        : "font-medium text-frame-foreground hover:bg-white/5 hover:text-white",
+                        ? "bg-frame-active font-semibold text-frame-active-fg"
+                        : "font-medium text-frame-foreground hover:bg-frame-hover hover:text-frame-strong",
                     )}
                   >
                     <span
                       className={cn(
                         "flex size-[30px] items-center justify-center rounded-md",
-                        isActive ? "bg-secondary text-primary" : "bg-white/[0.06]",
+                        isActive
+                          ? "bg-frame-active-icon text-frame-active-icon-fg"
+                          : "bg-frame-hover",
                       )}
                     >
                       <Icon className="size-4" aria-hidden />
                     </span>
                     {link.label}
+                    {isActive && (
+                      <span
+                        aria-hidden
+                        className="sidebar-dot ml-auto size-1.5 rounded-full bg-current"
+                      />
+                    )}
                     <UnreadPill count={badgeFor(link.href)} />
                   </Link>
                 );
@@ -415,7 +428,7 @@ export function AppShell({
   );
 
   return (
-    <div data-app-shell className="min-h-screen bg-frame md:flex">
+    <div data-app-shell data-sidebar={sidebarStyle} className="min-h-screen bg-frame md:flex">
       {/* desktop sidebar */}
       <aside
         className={cn(
@@ -503,7 +516,13 @@ export function AppShell({
       )}
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <ProfileMenu name={myName} email={email} avatar={avatar} showBilling={showBilling} />
+        <ProfileMenu
+          name={myName}
+          email={email}
+          avatar={avatar}
+          showBilling={showBilling}
+          sidebarStyle={sidebarStyle}
+        />
         {runningTimer && <RunningTimerPill timer={runningTimer} />}
         {/* phones only: the menu button and the business (on wider screens the sidebar shows it) */}
         <header className="flex items-center gap-3 px-4 py-2.5 pr-16 md:hidden print:hidden">
@@ -511,13 +530,13 @@ export function AppShell({
             type="button"
             aria-label="Open menu"
             onClick={() => setMenuOpen(true)}
-            className="flex size-11 items-center justify-center rounded-md border border-frame-line text-white md:hidden"
+            className="flex size-11 items-center justify-center rounded-md border border-frame-line text-frame-strong md:hidden"
           >
             <Menu className="size-5" />
           </button>
           <Logo business={{ name: current.name, logoUrl: current.logoUrl ?? null }} />
         </header>
-        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:my-2 md:mr-2 md:rounded-xl md:p-6 md:pr-20 print:m-0 print:rounded-none print:bg-white print:p-0">
+        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:my-2 md:mr-2 md:rounded-xl md:ring-1 md:ring-frame-line md:p-6 md:pr-20 print:m-0 print:rounded-none print:bg-white print:p-0">
           {children}
         </main>
       </div>

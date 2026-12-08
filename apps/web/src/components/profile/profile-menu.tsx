@@ -1,9 +1,11 @@
 "use client";
 
-import { CreditCard, LogOut, UserRound } from "lucide-react";
+import { CreditCard, LogOut, PanelLeft, UserRound } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/login/actions";
+import { rememberSidebarStyle } from "@/lib/sidebar-style";
 import { Avatar } from "./avatar";
 
 /**
@@ -15,13 +17,21 @@ export function ProfileMenu({
   email,
   avatar,
   showBilling,
+  sidebarStyle = "dark",
 }: {
   name: string;
   email: string;
   avatar: string | null;
   showBilling: boolean;
+  sidebarStyle?: "dark" | "light";
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const chooseSidebar = (style: "dark" | "light") => {
+    // a cookie, so the server draws the right sidebar on every page (no flash)
+    rememberSidebarStyle(style);
+    router.refresh();
+  };
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -85,6 +95,42 @@ export function ProfileMenu({
               <CreditCard className="size-4 text-muted-foreground" aria-hidden /> Plan and billing
             </Link>
           )}
+          <div className="my-1 border-t" />
+          <div className="px-3 py-2">
+            <p className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <PanelLeft className="size-3.5" aria-hidden /> Sidebar
+            </p>
+            <div
+              role="radiogroup"
+              aria-label="Sidebar"
+              className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+            >
+              {(["dark", "light"] as const).map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  role="radio"
+                  aria-checked={sidebarStyle === style}
+                  onClick={() => chooseSidebar(style)}
+                  className={
+                    sidebarStyle === style
+                      ? "flex items-center justify-center gap-1.5 rounded-md bg-card py-1.5 text-xs font-semibold shadow-sm"
+                      : "flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  }
+                >
+                  <span
+                    aria-hidden
+                    className={
+                      style === "dark"
+                        ? "size-3 rounded-sm bg-[#1b1a18]"
+                        : "size-3 rounded-sm border border-[#d9d5ce] bg-[#faf9f6]"
+                    }
+                  />
+                  {style === "dark" ? "Dark" : "Light"}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="my-1 border-t" />
           <form action={signOut}>
             <button type="submit" role="menuitem" className={item}>

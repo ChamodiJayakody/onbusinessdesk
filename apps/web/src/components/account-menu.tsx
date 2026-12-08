@@ -209,11 +209,11 @@ export function AccountMenu({
         }}
         {...(open ? {} : tipProps)}
         className={cn(
-          "flex items-center rounded-lg border text-left text-white transition-colors",
+          "flex items-center rounded-lg border text-left text-frame-strong transition-colors",
           compact ? "size-[54px] justify-center" : "min-h-[54px] w-full gap-2.5 px-2.5 py-2",
           open
             ? "border-[#6d7bff] bg-primary/15 ring-[3px] ring-primary/25"
-            : "border-frame-line bg-white/[0.04] hover:bg-white/[0.08]",
+            : "border-frame-line bg-frame-hover hover:bg-frame-hover-strong",
         )}
       >
         <BusinessTile

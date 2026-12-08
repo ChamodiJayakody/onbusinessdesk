@@ -1,6 +1,6 @@
 import type { MyProfile } from "@obd/application";
 import { displayName } from "@obd/domain";
-import { Building2, Camera, LogOut, Mail, Plus, UserRound } from "lucide-react";
+import { Building2, Cake, Camera, LogOut, Mail, Plus, UserRound } from "lucide-react";
 import Link from "next/link";
 import { BusinessTile } from "@/components/account-menu";
 import { FormError } from "@/components/form-error";
@@ -11,10 +11,26 @@ import { TintCard } from "@/components/home/tint-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { selectClass } from "@/lib/labels";
 import { roleLabel } from "@/lib/roles";
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
 import { switchOrganization } from "../actions";
 import { signOut } from "../../login/actions";
-import { updateProfileAction } from "./actions";
+import { updateBirthdayAction, updateProfileAction } from "./actions";
 
 const longDate = (d: Date) =>
   d.toLocaleDateString("en-GB", {
@@ -103,6 +119,61 @@ export function ProfileView({
           </div>
           <Button type="submit" className="w-fit">
             Save changes
+          </Button>
+        </form>
+      </TintCard>
+
+      <TintCard tint="amber" icon={Cake} title="Birthday">
+        <form action={updateBirthdayAction} className="grid gap-4">
+          <p className="text-sm text-muted-foreground">
+            Optional. Only the day and month are kept (no year). If you share it, your teammates see
+            a small celebration card on their home page on the day.
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="birthMonth">Month</Label>
+              <select
+                id="birthMonth"
+                name="birthMonth"
+                defaultValue={me.birthday?.slice(0, 2) ?? ""}
+                className={selectClass}
+              >
+                <option value="">—</option>
+                {MONTHS.map((m, i) => (
+                  <option key={m} value={String(i + 1).padStart(2, "0")}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="birthDay">Day</Label>
+              <select
+                id="birthDay"
+                name="birthDay"
+                defaultValue={me.birthday?.slice(3, 5) ?? ""}
+                className={selectClass}
+              >
+                <option value="">—</option>
+                {Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0")).map((d) => (
+                  <option key={d} value={d}>
+                    {Number(d)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="showBirthday"
+              defaultChecked={me.showBirthday}
+              className="size-4 accent-primary"
+            />
+            Let my teammates see it
+          </label>
+          <Button type="submit" className="w-fit" variant="outline">
+            Save birthday
           </Button>
         </form>
       </TintCard>

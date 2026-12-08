@@ -22,6 +22,9 @@ export type MyBusiness = {
 export type MyProfile = {
   email: string;
   fullName: string | null;
+  /** "MM-DD" or null. */
+  birthday: string | null;
+  showBirthday: boolean;
   memberSince: Date | null; // null until the first business is created or joined
   businesses: MyBusiness[];
 };
@@ -29,7 +32,14 @@ export type MyProfile = {
 export async function getMyProfile(db: Db, actor: Actor): Promise<MyProfile> {
   return withTenant(db, { orgId: null, userId: actor.userId }, async (tx) => {
     const [me] = await tx
-      .select({ email: users.email, fullName: users.fullName, createdAt: users.createdAt })
+      .select({
+        email: users.email,
+        fullName: users.fullName,
+        createdAt: users.createdAt,
+        birthMonth: users.birthMonth,
+        birthDay: users.birthDay,
+        showBirthday: users.showBirthday,
+      })
       .from(users)
       .where(eq(users.id, actor.userId));
     const businesses = await tx
@@ -46,6 +56,11 @@ export async function getMyProfile(db: Db, actor: Actor): Promise<MyProfile> {
     return {
       email: me?.email ?? actor.email,
       fullName: me?.fullName ?? null,
+      birthday:
+        me?.birthMonth && me.birthDay
+          ? `${String(me.birthMonth).padStart(2, "0")}-${String(me.birthDay).padStart(2, "0")}`
+          : null,
+      showBirthday: me?.showBirthday ?? false,
       memberSince: me?.createdAt ?? null,
       businesses,
     };
@@ -116,4 +131,40 @@ export async function getMyAvatar(db: Db, actor: Actor): Promise<string | null> 
       .where(eq(users.id, actor.userId));
     return me?.avatarPng ?? null;
   });
+}
+
+export const birthdayInput = z.object({
+  /** "MM-DD", or empty to remove it. */
+  birthday: z.preprocess(
+    (v) => (v === "" || v == null ? null : String(v).trim()),
+    z
+      .string()
+      .regex(/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, "Choose the month and day")
+      .refine((v) => {
+        const [m, d] = v.split("-").map(Number) as [number, number];
+        return d <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]!;
+      }, "That day doesn't exist in that month")
+      .nullable(),
+  ),
+  showBirthday: z.preprocess((v) => v === true || v === "on", z.boolean()),
+});
+
+/**
+ * My birthday (day and month only) and whether my teammates may see it on their home page.
+ * Removing the date also stops sharing it.
+ */
+export async function updateMyBirthday(db: Db, actor: Actor, input: unknown): Promise<void> {
+  const { birthday, showBirthday } = parseInput(birthdayInput, input);
+  const [m, d] = birthday ? (birthday.split("-").map(Number) as [number, number]) : [null, null];
+  await withTenant(db, { orgId: null, userId: actor.userId }, (tx) =>
+    tx
+      .update(users)
+      .set({
+        birthMonth: m,
+        birthDay: d,
+        showBirthday: Boolean(birthday) && showBirthday,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, actor.userId)),
+  );
 }

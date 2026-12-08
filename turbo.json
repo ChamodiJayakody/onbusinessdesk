@@ -13,7 +13,7 @@
     "typecheck": {},
     "test": {
       "outputs": [],
-      "env": ["DATABASE_URL_APP"]
+      "env": ["DATABASE_URL_APP", "DATABASE_URL_ADMIN"]
     }
   }
 }

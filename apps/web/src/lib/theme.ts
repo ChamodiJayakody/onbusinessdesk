@@ -22,5 +22,7 @@ export function themeStyle(branding: Colours): CSSProperties | undefined {
     "--frame": t.frame,
     "--frame-foreground": t.frameForeground,
     "--frame-muted": t.frameMuted,
+    "--brand": t.brand,
+    "--brand-foreground": t.onBrand,
   } as CSSProperties;
 }

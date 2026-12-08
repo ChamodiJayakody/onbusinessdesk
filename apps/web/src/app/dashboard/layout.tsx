@@ -1,7 +1,8 @@
 import { displayName } from "@obd/domain";
 import type { WorkspaceOrg } from "@obd/application";
 import { cookies } from "next/headers";
-import { AppShell, SIDEBAR_COOKIE } from "@/components/app-shell";
+import { AppShell } from "@/components/app-shell";
+import { SIDEBAR_COOKIE, SIDEBAR_STYLE_COOKIE } from "@/lib/shell-cookies";
 import { sidebarSections } from "@/lib/navigation";
 import { avatarUrl } from "@/lib/avatar-url";
 import { logoUrl } from "@/lib/logo-url";
@@ -13,6 +14,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     await requireActiveOrg();
   const cookieStore = await cookies();
   const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
+  const sidebarStyle = cookieStore.get(SIDEBAR_STYLE_COOKIE)?.value === "light" ? "light" : "dark";
   const toBusiness = (o: WorkspaceOrg) => ({
     id: o.id,
     name: o.name,
@@ -33,6 +35,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         initialCollapsed={collapsed}
         runningTimer={runningTimer}
         unreadChat={unreadChat}
+        sidebarStyle={sidebarStyle}
       >
         {children}
       </AppShell>

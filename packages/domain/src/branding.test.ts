@@ -63,13 +63,16 @@ describe("colours", () => {
   });
   it("darkens colours that are too light for white text", () => {
     const t = buildTheme("#ffe066", "#f5f5f5");
+    // the chosen yellow stays yellow for highlights, with dark text on it
+    expect(t.brand).toBe("#ffe066");
+    expect(t.onBrand).toBe("#151a24");
     expect(t.adjusted).toBe(true);
     expect(contrastRatio(t.primary, "#ffffff")).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(t.frame, "#ffffff")).toBeGreaterThanOrEqual(7);
   });
   it("falls back to the defaults for missing or bad colours", () => {
     expect(buildTheme(null, null).primary).toBe("#1e3a5f");
-    expect(buildTheme("nope", "also nope").frame).toBe("#111827");
+    expect(buildTheme("nope", "also nope").frame).toBe("#1b1a18");
   });
 });
 
