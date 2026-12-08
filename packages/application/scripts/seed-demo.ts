@@ -39,6 +39,8 @@ import {
   issueInvoice,
   listCategories,
   recordPayment,
+  createDeal,
+  moveDeal,
   uploadStatement,
   getStatement,
   importStatement,
@@ -1191,6 +1193,130 @@ async function main() {
       });
       const st = await getStatement(db, owner, o, id);
       if (st.preview?.mapping) await importStatement(db, owner, o, id, st.preview.mapping);
+    }
+
+    // ---------- sales pipeline ----------
+    {
+      const deal = async (
+        by: Actor,
+        input: Record<string, unknown>,
+        stage?: string,
+        lostReason?: string,
+      ) => {
+        const { id } = await createDeal(db, by, o, input);
+        if (stage) await moveDeal(db, by, o, id, { stage, lostReason });
+        return id;
+      };
+      const pick = [islandFoods, ceylonTea, greenMart, islandFoods];
+      const c = (i: number) => pick[i % pick.length]!.id;
+      await deal(
+        owner,
+        {
+          title: "Annual website care plan",
+          contactId: c(0),
+          value: "180000",
+          source: "repeat",
+          nextStep: "Send the renewal quote",
+          followUpDate: day(2),
+          expectedCloseDate: day(20),
+        },
+        "proposal",
+      );
+      await deal(
+        Kasun,
+        {
+          title: "Loyalty app for pharmacies",
+          contactId: c(1),
+          value: "950000",
+          source: "referral",
+          nextStep: "Demo to the branch managers",
+          followUpDate: day(-1),
+          expectedCloseDate: day(45),
+        },
+        "negotiation",
+      );
+      await deal(Kasun, {
+        title: "Online booking for Hill Country Hotel",
+        leadName: "Hill Country Hotel",
+        leadEmail: "gm@hillcountry.lk",
+        leadPhone: "081 222 3344",
+        value: "320000",
+        source: "website",
+        nextStep: "First call",
+        followUpDate: day(0),
+      });
+      await deal(owner, {
+        title: "Menu boards and ordering screen",
+        leadName: "Kottu Corner (Pvt) Ltd",
+        leadPhone: "077 123 4567",
+        value: "85000",
+        source: "walk_in",
+      });
+      await deal(
+        Ayesha,
+        {
+          title: "Accounts set-up and training",
+          leadName: "Green Valley Plantations",
+          leadEmail: "finance@greenvalley.lk",
+          value: "140000",
+          source: "phone",
+          nextStep: "Find out how many users",
+          followUpDate: day(3),
+        },
+        "contacted",
+      );
+      await deal(
+        Kasun,
+        {
+          title: "Staff portal",
+          contactId: c(2),
+          value: "260000",
+          source: "repeat",
+          expectedCloseDate: day(30),
+        },
+        "contacted",
+      );
+      await deal(
+        owner,
+        {
+          title: "E-commerce store",
+          leadName: "Batik House Galle",
+          value: "410000",
+          source: "social",
+          nextStep: "Waiting for their budget",
+          followUpDate: day(6),
+        },
+        "proposal",
+      );
+      await deal(
+        Kasun,
+        { title: "Delivery tracking add-on", contactId: c(0), value: "120000", source: "repeat" },
+        "won",
+      );
+      await deal(
+        owner,
+        { title: "Brand refresh", contactId: c(3), value: "95000", source: "referral" },
+        "won",
+      );
+      await deal(
+        owner,
+        {
+          title: "School management system",
+          leadName: "St. Mary's College",
+          value: "600000",
+          source: "phone",
+        },
+        "lost",
+        "Chose a cheaper local supplier",
+      );
+      await deal(Kasun, {
+        title: "IT support contract",
+        leadName: "Colombo Dental Clinic",
+        value: "48000",
+        source: "website",
+        nextStep: "Visit the clinic",
+        followUpDate: day(1),
+      });
     }
 
     // ---------- people waiting to join ----------

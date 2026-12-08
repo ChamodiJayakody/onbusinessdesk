@@ -218,6 +218,13 @@
       "when": 1796583450908,
       "tag": "0030_demo_cleanup",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796745133898,
+      "tag": "0031_sales_pipeline",
+      "breakpoints": true
     }
   ]
 }

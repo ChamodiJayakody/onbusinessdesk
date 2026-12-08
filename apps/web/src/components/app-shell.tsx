@@ -25,6 +25,7 @@ import {
   Timer,
   CalendarDays,
   MessagesSquare,
+  TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -48,6 +49,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   calendar: CalendarDays,
   chat: MessagesSquare,
   bank: Landmark,
+  sales: TrendingUp,
   projects: FolderKanban,
   clients: Users,
   overview: ChartColumn,

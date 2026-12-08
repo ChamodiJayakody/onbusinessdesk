@@ -5,6 +5,7 @@ import {
   check,
   char,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -538,6 +539,63 @@ export const chatReads = pgTable(
   (t) => [
     uniqueIndex("chat_reads_uq").on(t.conversationId, t.userId),
     index("chat_reads_user_idx").on(t.orgId, t.userId),
+  ],
+);
+
+/**
+ * A sales opportunity on the pipeline board: a possible job for a client or a lead who isn't a
+ * client yet. It moves through stages until it's won (then it can become a quote and a project)
+ * or lost. `position` orders the cards within a stage column.
+ */
+export const deals = pgTable(
+  "deals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+    /** Who it's for, when they aren't a client in the app yet. */
+    leadName: text("lead_name"),
+    leadEmail: text("lead_email"),
+    leadPhone: text("lead_phone"),
+    valueMinor: bigint("value_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    currency: text("currency").notNull(),
+    stage: text("stage").notNull().default("lead"),
+    position: doublePrecision("position").notNull().default(0),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "set null" }),
+    source: text("source"),
+    expectedCloseDate: date("expected_close_date"),
+    nextStep: text("next_step"),
+    followUpDate: date("follow_up_date"),
+    notes: text("notes"),
+    lostReason: text("lost_reason"),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    quoteId: uuid("quote_id").references(() => quotes.id, { onDelete: "set null" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("deals_org_stage_idx").on(t.orgId, t.stage, t.position),
+    index("deals_contact_idx").on(t.contactId),
+    check(
+      "deals_stage_chk",
+      sql`${t.stage} in ('lead','contacted','proposal','negotiation','won','lost')`,
+    ),
+    check("deals_title_chk", sql`length(${t.title}) between 2 and 200`),
+    check("deals_value_chk", sql`${t.valueMinor} >= 0`),
+    check("deals_notes_chk", sql`length(${t.notes}) <= 4000`),
+    check(
+      "deals_source_chk",
+      sql`${t.source} in ('referral','website','walk_in','phone','social','repeat','other')`,
+    ),
+    check("deals_who_chk", sql`${t.contactId} is not null or ${t.leadName} is not null`),
+    check("deals_closed_chk", sql`(${t.stage} in ('won','lost')) = (${t.closedAt} is not null)`),
   ],
 );
 
