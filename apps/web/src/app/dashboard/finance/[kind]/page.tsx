@@ -1,12 +1,15 @@
 import { listEntries } from "@obd/application";
+import { Paperclip } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ReceiptInput } from "@/components/files/receipt-input";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { todayIn } from "@/lib/labels";
 import { formatMoney, monthLabel, monthRange, shiftMonth } from "@/lib/money";
 import { getDb } from "@/server/db";
+import { getFileStore } from "@/server/file-store";
 import { requireActiveOrg } from "@/server/session";
 import { createEntryAction } from "../actions";
 import { EntryFields } from "../entry-fields";
@@ -17,6 +20,24 @@ import { EmptyState } from "@/components/section/empty-state";
 import { ListToolbar, matches } from "@/components/section/list-toolbar";
 import { SectionTabs } from "@/components/section/section-tabs";
 import { listView } from "@/server/list-view";
+
+/** A paperclip with the number of files, or "None" for an expense with no receipt. */
+function ReceiptBadge({ count, expense }: { count: number; expense: boolean }) {
+  if (count > 0)
+    return (
+      <span
+        className="inline-flex items-center gap-1 text-sm text-[#0f6e65]"
+        title={`${count} file(s)`}
+      >
+        <Paperclip className="size-3.5" aria-hidden /> {count}
+      </span>
+    );
+  return (
+    <span className={expense ? "text-xs font-semibold text-[#8a4b05]" : "text-muted-foreground"}>
+      {expense ? "None" : "—"}
+    </span>
+  );
+}
 
 export default async function EntriesPage({
   params,
@@ -29,12 +50,15 @@ export default async function EntriesPage({
     tab?: string;
     q?: string;
     view?: string;
+    receipt?: string;
   }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
   const k = kindFromSegment((await params).kind);
   if (!access.permissions[`finance.${k.kind}.read`]) notFound();
-  const { error, month: wanted, tab: wantedTab, q, view: viewParam } = await searchParams;
+  const { error, month: wanted, tab: wantedTab, q, view: viewParam, receipt } = await searchParams;
+  const missingOnly = receipt === "missing";
+  const canAttach = Boolean(access.permissions["file.file.upload"]) && getFileStore() !== null;
   const today = todayIn();
   const month = wanted && /^\d{4}-(0[1-9]|1[0-2])$/.test(wanted) ? wanted : today.slice(0, 7);
 
@@ -44,8 +68,11 @@ export default async function EntriesPage({
   const options = creating ? await entryOptions(actor, org.id, access, k.kind) : null;
   const base = `/dashboard/finance/${k.segment}`;
   const view = await listView(viewParam);
-  const shown = list.entries.filter((e) =>
-    matches(q, e.description, e.reference, e.categoryName, e.projectName, e.contactName),
+  const missingCount = list.entries.filter((e) => e.fileCount === 0).length;
+  const shown = list.entries.filter(
+    (e) =>
+      (!missingOnly || e.fileCount === 0) &&
+      matches(q, e.description, e.reference, e.categoryName, e.projectName, e.contactName),
   );
   const monthHref = (m: string | null) => (m ? `${base}?month=${m}` : base);
 
@@ -84,6 +111,13 @@ export default async function EntriesPage({
                   contactLabel={k.contactLabel}
                   {...options}
                 />
+                {canAttach && (
+                  <ReceiptInput
+                    label={
+                      k.kind === "expense" ? "Receipt (optional)" : "Receipt or file (optional)"
+                    }
+                  />
+                )}
                 <div className="flex gap-2">
                   <Button type="submit">Save {k.one}</Button>
                   <Button asChild variant="outline">
@@ -128,6 +162,23 @@ export default async function EntriesPage({
                   Categories
                 </Link>
               )}
+              {k.kind === "expense" && (missingCount > 0 || missingOnly) && (
+                <Link
+                  href={
+                    missingOnly
+                      ? monthHref(wanted ?? null)
+                      : `${base}?${new URLSearchParams({ ...(wanted ? { month: wanted } : {}), receipt: "missing" })}`
+                  }
+                  aria-pressed={missingOnly}
+                  className={
+                    missingOnly
+                      ? "rounded-full bg-[#fff3d6] px-2.5 py-1 font-semibold text-[#8a4b05]"
+                      : "px-2 font-semibold text-muted-foreground hover:text-foreground hover:underline"
+                  }
+                >
+                  Missing receipt ({missingCount})
+                </Link>
+              )}
               {month !== today.slice(0, 7) && (
                 <Link href={base} className="px-2 font-semibold text-primary hover:underline">
                   This month
@@ -166,6 +217,7 @@ export default async function EntriesPage({
                     {[e.projectName, e.contactName].filter(Boolean).join(" · ") || "—"}
                     {e.reference && ` · #${e.reference}`}
                   </p>
+                  <ReceiptBadge count={e.fileCount} expense={k.kind === "expense"} />
                   {e.canUpdate && (
                     <Link
                       href={`${base}/${e.id}`}
@@ -187,6 +239,7 @@ export default async function EntriesPage({
                     <th className="px-4 py-2.5 font-semibold">Category</th>
                     <th className="px-4 py-2.5 font-semibold">Project / contact</th>
                     <th className="px-4 py-2.5 text-right font-semibold">Amount</th>
+                    <th className="px-4 py-2.5 font-semibold">Receipt</th>
                     <th className="px-4 py-2.5" />
                   </tr>
                 </thead>
@@ -206,6 +259,9 @@ export default async function EntriesPage({
                       </td>
                       <td className="px-4 py-2.5 text-right whitespace-nowrap tabular-nums">
                         {formatMoney(e.amount, e.currency)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <ReceiptBadge count={e.fileCount} expense={k.kind === "expense"} />
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         {e.canUpdate && (

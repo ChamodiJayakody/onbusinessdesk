@@ -901,6 +901,82 @@ export const invoicePayments = pgTable(
 );
 
 /**
+ * A bank statement uploaded as CSV. While `status` is "mapping" the file's text waits in
+ * `rawCsv` for the person to confirm which column is which; once imported the text is dropped
+ * and the lines live in bank_lines.
+ */
+export const bankImports = pgTable(
+  "bank_imports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    accountName: text("account_name").notNull(),
+    fileName: text("file_name").notNull(),
+    status: text("status").notNull().default("mapping"), // mapping | imported
+    rawCsv: text("raw_csv"),
+    mapping: jsonb("mapping"),
+    lineCount: integer("line_count").notNull().default(0),
+    skippedCount: integer("skipped_count").notNull().default(0),
+    firstDate: date("first_date"),
+    lastDate: date("last_date"),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("bank_imports_org_idx").on(t.orgId, t.createdAt),
+    check("bank_imports_status_chk", sql`${t.status} in ('mapping','imported')`),
+    check("bank_imports_account_chk", sql`length(${t.accountName}) between 2 and 80`),
+    check("bank_imports_csv_size_chk", sql`length(${t.rawCsv}) <= 2000000`),
+  ],
+);
+
+/**
+ * One line of a bank statement. Money in is positive, money out negative. Each line ends up
+ * matched to a record that was already in the app, recorded as a new record, or ignored.
+ */
+export const bankLines = pgTable(
+  "bank_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    importId: uuid("import_id")
+      .notNull()
+      .references(() => bankImports.id, { onDelete: "cascade" }),
+    lineDate: date("line_date").notNull(),
+    description: text("description").notNull(),
+    amountMinor: bigint("amount_minor", { mode: "bigint" }).notNull(),
+    balanceMinor: bigint("balance_minor", { mode: "bigint" }),
+    fingerprint: text("fingerprint").notNull(),
+    status: text("status").notNull().default("new"), // new | matched | recorded | ignored
+    /** What it was matched to or recorded as: an invoice payment or an income/expense record. */
+    matchType: text("match_type"),
+    matchId: uuid("match_id"),
+    handledBy: uuid("handled_by"),
+    handledAt: timestamp("handled_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("bank_lines_import_idx").on(t.importId, t.lineDate),
+    // the same line isn't imported twice from overlapping statements
+    uniqueIndex("bank_lines_fingerprint_uq").on(t.orgId, t.fingerprint),
+    // a record matches at most one bank line
+    uniqueIndex("bank_lines_match_uq")
+      .on(t.matchType, t.matchId)
+      .where(sql`${t.matchId} is not null`),
+    check("bank_lines_amount_chk", sql`${t.amountMinor} <> 0`),
+    check("bank_lines_status_chk", sql`${t.status} in ('new','matched','recorded','ignored')`),
+    check(
+      "bank_lines_match_chk",
+      sql`(${t.matchType} is null) = (${t.matchId} is null) and (${t.matchType} is null or ${t.matchType} in ('invoice_payment','finance_entry')) and ((${t.status} in ('matched','recorded')) = (${t.matchId} is not null))`,
+    ),
+  ],
+);
+
+/**
  * Uploaded files (Blueprint: Files). The bytes live in object storage under `storage_key`;
  * this row is the record of who may see them. A file belongs to one thing (its "owner"):
  * a project, or an income/expense record. Files are added or removed, never edited.

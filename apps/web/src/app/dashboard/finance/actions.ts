@@ -1,15 +1,18 @@
 "use server";
 
 import {
+  AppError,
   createCategory,
   createEntry,
   deleteEntry,
   renameCategory,
   setCategoryArchived,
   updateEntry,
+  uploadFile,
 } from "@obd/application";
 import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
+import { getFileStore } from "@/server/file-store";
 import { requireActiveOrg } from "@/server/session";
 import { kindFromSegment } from "./kinds";
 
@@ -28,7 +31,27 @@ export async function createEntryAction(formData: FormData) {
   const k = kindFromSegment(String(formData.get("segment") ?? ""));
   const back = `/dashboard/finance/${k.segment}${formData.get("month") ? `?month=${formData.get("month")}` : ""}`;
   await submit(
-    async () => void (await createEntry(getDb(), actor, org.id, k.kind, fields(formData))),
+    async () => {
+      const { id } = await createEntry(getDb(), actor, org.id, k.kind, fields(formData));
+      // a receipt chosen in the same form is uploaded right after the record is saved
+      const receipt = formData.get("receipt");
+      if (!(receipt instanceof File) || receipt.size === 0) return;
+      const store = getFileStore();
+      const entryPage = `/dashboard/finance/${k.segment}/${id}`;
+      if (!store)
+        return `${entryPage}?error=${encodeURIComponent("Saved. File uploads aren't set up yet, so the receipt wasn't added.")}`;
+      try {
+        await uploadFile(getDb(), store, actor, org.id, {
+          ownerType: "finance_entry",
+          ownerId: id,
+          name: receipt.name,
+          bytes: new Uint8Array(await receipt.arrayBuffer()),
+        });
+      } catch (e) {
+        if (!(e instanceof AppError)) throw e;
+        return `${entryPage}?error=${encodeURIComponent(`Saved, but the receipt wasn't added: ${e.message} You can add it below.`)}`;
+      }
+    },
     {
       ok: back,
       error: `/dashboard/finance/${k.segment}?tab=new`,
