@@ -269,6 +269,13 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
       tryIt(sql`update invoices set status = 'draft', number = null where status = 'issued'`),
     ).rejects.toThrow();
     await expect(tryIt(sql`delete from invoices where status = 'issued'`)).rejects.toThrow();
+    // the demo-cleanup switch (migration 0030) does nothing for the app's own role
+    await expect(
+      withTenant(db, a, async (tx) => {
+        await tx.execute(sql`select set_config('obd.deleting_org', ${a.orgId}, true)`);
+        await tx.execute(sql`delete from invoices where status = 'issued'`);
+      }),
+    ).rejects.toThrow();
     await expect(
       tryIt(
         sql`update invoice_lines set unit_price_minor = 1 where invoice_id in (select id from invoices where status = 'issued')`,

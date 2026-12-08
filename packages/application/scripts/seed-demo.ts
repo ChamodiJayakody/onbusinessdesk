@@ -6,7 +6,8 @@
  *   pnpm --filter @obd/application seed:demo you@example.com
  *
  * `you@example.com` must already have an account (sign up on the site first). You become the
- * Owner of a new business called "Lanka Traders (demo)". Run it again for another demo business.
+ * Owner of a business called "Lanka Traders (demo)". Running it again REPLACES your old demo
+ * business with a fresh one (only demo businesses are removed; see demo-cleanup.ts).
  * The demo teammates are placeholders: they cannot sign in.
  *
  * Uses DATABASE_URL_APP (the app's restricted role, so every rule and check applies) and
@@ -15,6 +16,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { DEMO_NAME, removeDemoBusinesses } from "./demo-cleanup";
 import { createDb } from "@obd/db";
 import { config } from "dotenv";
 import postgres from "postgres";
@@ -101,10 +103,12 @@ async function main() {
   const { db, close } = createDb(APP!, { max: 4 });
   try {
     const owner = await findAccount(admin);
+    const removed = await removeDemoBusinesses(admin, owner.userId);
+    if (removed) console.log(`Removed ${removed} old demo business${removed === 1 ? "" : "es"}.`);
     console.log(`Creating a demo business for ${owner.email}…`);
 
     const org = await createOrganization(db, owner, {
-      name: "Lanka Traders (demo)",
+      name: DEMO_NAME,
       primaryColor: "#1e3a5f",
       secondaryColor: "#111827",
     });
