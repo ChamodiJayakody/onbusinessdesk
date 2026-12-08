@@ -58,7 +58,19 @@ export async function createProject(
   orgId: string,
   input: unknown,
 ): Promise<{ id: string }> {
-  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+  return withTenant(db, { orgId, userId: actor.userId }, (tx) =>
+    insertProject(tx, actor, orgId, input),
+  );
+}
+
+/** createProject inside a transaction that's already open (the sales pipeline uses it). */
+export async function insertProject(
+  tx: Tx,
+  actor: Actor,
+  orgId: string,
+  input: unknown,
+): Promise<{ id: string }> {
+  {
     await authorize(tx, actor, orgId, "project.project.create");
     const data = parseInput(createProjectInput, input);
     await assertContactInOrg(tx, orgId, data.clientId);
@@ -79,7 +91,7 @@ export async function createProject(
       data: { name: data.name },
     });
     return { id: project!.id };
-  });
+  }
 }
 
 export async function updateProject(

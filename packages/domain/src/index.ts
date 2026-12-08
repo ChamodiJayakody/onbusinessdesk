@@ -12,3 +12,4 @@ export * from "./invoice-templates";
 export * from "./time";
 export * from "./calendar";
 export * from "./bank-csv";
+export * from "./sales";

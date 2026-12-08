@@ -140,7 +140,19 @@ export async function createQuote(
   orgId: string,
   input: unknown,
 ): Promise<{ id: string }> {
-  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+  return withTenant(db, { orgId, userId: actor.userId }, (tx) =>
+    insertQuote(tx, actor, orgId, input),
+  );
+}
+
+/** createQuote inside a transaction that's already open (the sales pipeline uses it). */
+export async function insertQuote(
+  tx: Tx,
+  actor: Actor,
+  orgId: string,
+  input: unknown,
+): Promise<{ id: string }> {
+  {
     const scope = await authorize(tx, actor, orgId, "finance.invoice.create");
     const data = parseInput(quoteInput, input);
     const lines = priceLines(data.lines);
@@ -169,7 +181,7 @@ export async function createQuote(
       lines: lines.length,
     });
     return { id: row!.id };
-  });
+  }
 }
 
 export async function updateQuote(

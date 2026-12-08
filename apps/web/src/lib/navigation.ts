@@ -19,6 +19,7 @@ export type NavIcon =
   | "chat"
   | "projects"
   | "clients"
+  | "sales"
   | "overview"
   | "invoices"
   | "quotes"
@@ -64,6 +65,12 @@ const SECTIONS: NavSection[] = [
         href: "/dashboard/clients",
         label: "Clients",
         icon: "clients",
+        permission: "crm.contact.read",
+      },
+      {
+        href: "/dashboard/sales",
+        label: "Sales pipeline",
+        icon: "sales",
         permission: "crm.contact.read",
       },
       {
