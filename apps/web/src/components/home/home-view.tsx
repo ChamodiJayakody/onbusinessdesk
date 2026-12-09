@@ -1,21 +1,17 @@
 import type { FinanceDashboard, HomeSummary, HomeTask, UpcomingEvent } from "@obd/application";
-import { formatEstimate, whenLabel, type Celebration } from "@obd/domain";
+import { formatEstimate } from "@obd/domain";
 import {
   ArrowUpRight,
-  Cake,
   CalendarDays,
   CircleAlert,
   FileText,
   FolderKanban,
   ListChecks,
-  PartyPopper,
   UserPlus,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { CelebrationCard } from "./celebration-card";
-import { MiniCalendar } from "./mini-calendar";
 import { ProgressRing } from "./progress-ring";
 import { TintCard } from "./tint-card";
 import { formatMoney } from "@/lib/money";
@@ -146,10 +142,7 @@ export function HomeView({
   finance,
   weekMinutes = null,
   events = null,
-  calendarMonth = null,
-  celebrations = null,
   orgName = "",
-  meId,
   actionsAllowed,
   today,
   hello,
@@ -160,12 +153,8 @@ export function HomeView({
   weekMinutes?: number | null;
   /** My next events; null when I can't see the calendar. */
   events?: UpcomingEvent[] | null;
-  /** This month's days that have events or due dates (for the mini calendar). */
-  calendarMonth?: { month: string; busyDays: Record<string, number> } | null;
-  /** Team birthdays and work anniversaries around today. */
-  celebrations?: Celebration[] | null;
+  /** The business name; its initials are the faded mark in the hero. */
   orgName?: string;
-  meId?: string;
   actionsAllowed: QuickAction[];
   today: string;
   hello: string;
@@ -250,13 +239,10 @@ export function HomeView({
     .map((w) => w[0]!.toUpperCase())
     .join("");
   const moneyNo = 2;
-  const teamNo = finance ? 3 : 2;
   const chapters = [
     { id: "today", label: "01 Today" },
     ...(finance ? [{ id: "money", label: "02 Money" }] : []),
-    ...(celebrations?.length ? [{ id: "team", label: `0${teamNo} Team` }] : []),
   ];
-  const topCelebration = celebrations?.[0] ?? null;
   const flowMax = finance
     ? Math.max(Number(finance.owed), Number(finance.moneyIn), Number(finance.moneyOut))
     : 0;
@@ -273,7 +259,7 @@ export function HomeView({
             {monogram}
           </span>
         </div>
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_290px] lg:items-start">
+        <div className="grid gap-6">
           <div className="grid content-start gap-4">
             <p className="text-[11px] font-semibold tracking-[0.28em] text-muted-foreground uppercase">
               01 — Today · {dateLine}
@@ -338,27 +324,6 @@ export function HomeView({
               </nav>
             )}
           </div>
-          {(calendarMonth || topCelebration) && (
-            <div className="grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              {calendarMonth && (
-                <MiniCalendar
-                  month={calendarMonth.month}
-                  today={today}
-                  busyDays={calendarMonth.busyDays}
-                />
-              )}
-              {topCelebration && (
-                <div className="lg:-mt-6 lg:-ml-10">
-                  <CelebrationCard
-                    celebration={topCelebration}
-                    more={(celebrations?.length ?? 1) - 1}
-                    orgName={orgName}
-                    meId={meId}
-                  />
-                </div>
-              )}
-            </div>
-          )}
         </div>
         {/* a thin line in the business colour, like the VOM slide progress */}
         <div aria-hidden className="mt-6 h-px bg-[#e6dfd0]">
@@ -487,38 +452,6 @@ export function HomeView({
               </div>
             </TintCard>
           </div>
-        </Chapter>
-      )}
-
-      {celebrations && celebrations.length > 0 && (
-        <Chapter id="team" n={teamNo} label="Team" title="Celebrations this week">
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {celebrations.map((c) => (
-              <li
-                key={`${c.userId}-${c.kind}`}
-                className="flex items-center gap-3 rounded-xl border bg-card p-3"
-              >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#fff1cc] text-[#9a6a00]">
-                  {c.kind === "birthday" ? (
-                    <Cake className="size-5" aria-hidden />
-                  ) : (
-                    <PartyPopper className="size-5" aria-hidden />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{c.name}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {c.kind === "birthday"
-                      ? "Birthday"
-                      : `${c.years} year${c.years === 1 ? "" : "s"} in the team`}
-                  </span>
-                </span>
-                <span className="text-[11px] font-bold tracking-[0.12em] text-[#b07800] uppercase">
-                  {whenLabel(c.daysAway)}
-                </span>
-              </li>
-            ))}
-          </ul>
         </Chapter>
       )}
     </div>
