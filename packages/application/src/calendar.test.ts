@@ -3,6 +3,7 @@ import { addDays, dateIn } from "@obd/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createEvent,
+  eventsOnDay,
   deleteEvent,
   eventFormOptions,
   getCalendar,
@@ -211,5 +212,44 @@ describe.skipIf(!url)("calendar", () => {
     expect(options.projects.map((p) => p.name)).toEqual(["Website"]);
     expect(options.people).toHaveLength(5);
     expect(options.canCreate).toBe(true);
+  });
+  it("lists every event on one day for the home timeline, finished ones too", async () => {
+    const t = await setup();
+    await createEvent(db, t.member, t.orgId, {
+      title: "Early stand-up",
+      startDate: t.day,
+      startTime: "00:15",
+      endTime: "00:30",
+    });
+    await createEvent(db, t.member, t.orgId, {
+      title: "Office closed",
+      allDay: "on",
+      startDate: t.day,
+    });
+    await createEvent(db, t.member, t.orgId, {
+      title: "Overnight run",
+      startDate: addDays(t.day, -1),
+      startTime: "22:00",
+      endDate: t.day,
+      endTime: "02:00",
+    });
+    await createEvent(db, t.member, t.orgId, {
+      title: "Tomorrow",
+      startDate: addDays(t.day, 1),
+      startTime: "09:00",
+    });
+    const day = await eventsOnDay(db, t.member, t.orgId);
+    expect(day.day).toBe(t.day);
+    expect(day.now).toMatch(/^\d\d:\d\d$/);
+    const byTitle = Object.fromEntries(day.events.map((e) => [e.title, e]));
+    expect(Object.keys(byTitle).sort()).toEqual([
+      "Early stand-up",
+      "Office closed",
+      "Overnight run",
+    ]);
+    expect(byTitle["Overnight run"]).toMatchObject({ start: "00:00", end: "02:00" });
+    expect(byTitle["Office closed"]).toMatchObject({ allDay: true, start: null });
+    // viewers can read the calendar but see only what they are invited to or open to all
+    expect(await code(eventsOnDay(db, t.viewer, t.orgId))).not.toBe("FORBIDDEN");
   });
 });

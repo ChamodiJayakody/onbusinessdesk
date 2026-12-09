@@ -164,6 +164,38 @@ export function HomeScene() {
           trend: [],
           projects: [],
         }}
+        day={{
+          day: "2026-11-27",
+          now: "10:40",
+          events: [
+            {
+              id: "e1",
+              title: "Team stand-up",
+              start: "09:30",
+              end: "10:00",
+              allDay: false,
+              location: null,
+            },
+            {
+              id: "e2",
+              title: "Island Foods review",
+              start: "11:00",
+              end: "12:30",
+              allDay: false,
+              location: null,
+            },
+            {
+              id: "e3",
+              title: "Supplier call",
+              start: "15:00",
+              end: "15:45",
+              allDay: false,
+              location: null,
+            },
+          ],
+        }}
+        leave={{ offToday: [{ userId: "k", name: "Kasun Silva" }], toApprove: 1 }}
+        roleKey="owner"
         actionsAllowed={["invoice", "project", "expense", "client"]}
         today="2026-11-27"
         hello="Good morning"

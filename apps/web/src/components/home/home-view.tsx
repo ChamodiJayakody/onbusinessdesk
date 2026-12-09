@@ -1,21 +1,23 @@
-import type { FinanceDashboard, HomeSummary, HomeTask, UpcomingEvent } from "@obd/application";
-import { formatEstimate } from "@obd/domain";
+import type { DayEvent, FinanceDashboard, HomeSummary, HomeTask } from "@obd/application";
+import { formatEstimate, type RoleKey } from "@obd/domain";
 import {
-  ArrowUpRight,
-  CalendarDays,
+  ArrowRight,
+  CalendarClock,
   CircleAlert,
-  FileText,
-  FolderKanban,
+  Hourglass,
   ListChecks,
-  UserPlus,
+  Sparkles,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { ProgressRing } from "./progress-ring";
-import { TintCard } from "./tint-card";
+import { setTaskStatusAction } from "@/app/dashboard/projects/task-actions";
+import { initials } from "@/lib/initials";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { DayTimeline } from "./day-timeline";
+import { NewMenu } from "./new-menu";
+import { ProgressRing } from "./progress-ring";
 
 const TZ = "Asia/Colombo";
 
@@ -48,28 +50,143 @@ function dueLabel(due: string, today: string) {
   };
 }
 
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+export type QuickAction = "invoice" | "project" | "expense" | "client";
+
+const NEW_ITEMS: Record<QuickAction, { label: string; href: string }> = {
+  invoice: { label: "Invoice", href: "/dashboard/finance/invoices/new" },
+  project: { label: "Project", href: "/dashboard/projects?tab=new" },
+  expense: { label: "Expense", href: "/dashboard/finance/expenses?tab=new" },
+  client: { label: "Client", href: "/dashboard/clients?tab=new" },
+};
+
+/** A plain white card with a small title row. */
+function Panel({
+  title,
+  icon: Icon,
+  href,
+  linkLabel = "View all",
+  aside,
+  className,
+  children,
+}: {
+  title: string;
+  icon: LucideIcon;
+  href?: string;
+  linkLabel?: string;
+  aside?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className={cn("grid content-start gap-4 rounded-2xl border bg-card p-5", className)}>
+      <div className="flex items-center gap-2">
+        <Icon className="size-4 text-muted-foreground" aria-hidden />
+        <h2 className="text-sm font-bold">{title}</h2>
+        <span className="ml-auto flex items-center gap-3">
+          {aside}
+          {href && (
+            <Link
+              href={href}
+              className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+            >
+              {linkLabel} →
+            </Link>
+          )}
+        </span>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** One big number. Zero fades back; red is kept for things that are late. */
+function Tile({
+  label,
+  value,
+  sub,
+  href,
+  red,
+  zero,
+}: {
+  label: string;
+  value: string;
+  sub?: string | null;
+  href: string;
+  red?: boolean;
+  zero?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "group grid content-between gap-3 rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgb(0_0_0/0.06)]",
+        zero && "opacity-55 hover:opacity-100",
+        red && !zero && "border-[#f3c4c6] bg-[#fff7f7]",
+      )}
+    >
+      <span className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+        {label}
+        <ArrowRight className="size-3.5 opacity-0 transition group-hover:opacity-100" aria-hidden />
+      </span>
+      <span>
+        <span
+          className={cn(
+            "block font-extrabold tracking-tight tabular-nums",
+            value.length > 6 ? "text-2xl" : "text-4xl",
+            red && !zero && "text-[#c4272d]",
+          )}
+        >
+          {value}
+        </span>
+        {sub && (
+          <span
+            className={cn(
+              "mt-0.5 block text-xs",
+              red && !zero ? "text-[#c4272d]" : "text-muted-foreground",
+            )}
+          >
+            {sub}
+          </span>
+        )}
+      </span>
+    </Link>
+  );
+}
+
 function TaskRow({ task, today }: { task: HomeTask; today: string }) {
   const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
   return (
-    <li className="flex items-center gap-3 border-b border-muted py-2.5 last:border-0">
-      <span
-        aria-hidden
-        className="size-[22px] shrink-0 rounded-full border-[1.5px] border-[#cdd2de]"
-      />
-      <span className="min-w-0 flex-1 text-sm">
-        <span className="block truncate">{task.title}</span>
-        <Link
-          href={`/dashboard/projects/${task.projectId}`}
-          className="block truncate text-xs text-muted-foreground hover:underline"
+    <li className="flex items-center gap-3 py-2.5">
+      <form action={setTaskStatusAction}>
+        <input type="hidden" name="taskId" value={task.id} />
+        <input type="hidden" name="status" value="done" />
+        <input type="hidden" name="back" value="/dashboard" />
+        <button
+          type="submit"
+          aria-label={`Mark "${task.title}" done`}
+          title="Mark done"
+          className="group flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#cdd2de] transition hover:border-[#1d7a52] hover:bg-[#e7f6ef]"
         >
-          {task.projectName}
-        </Link>
-      </span>
+          <svg
+            viewBox="0 0 12 12"
+            className="size-3 text-[#1d7a52] opacity-0 transition group-hover:opacity-100"
+            aria-hidden
+          >
+            <path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
+        </button>
+      </form>
+      <Link href={`/dashboard/tasks/${task.id}`} className="min-w-0 flex-1 text-sm">
+        <span className="block truncate font-medium hover:underline">{task.title}</span>
+        <span className="block truncate text-xs text-muted-foreground">{task.projectName}</span>
+      </Link>
       {due && (
         <span
           className={cn(
             "shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
-            due.late ? "bg-[#ffe9ea] text-destructive" : "bg-muted text-muted-foreground",
+            due.late ? "bg-[#ffe9ea] text-[#c4272d]" : "bg-muted text-muted-foreground",
           )}
         >
           {due.text}
@@ -79,71 +196,31 @@ function TaskRow({ task, today }: { task: HomeTask; today: string }) {
   );
 }
 
-function AttentionRow({
-  label,
-  n,
-  href,
-  red,
-}: {
-  label: string;
-  n: number;
-  href: string;
-  red?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        "flex min-h-9 items-center justify-between rounded-md px-3 text-sm hover:brightness-[0.98]",
-        red ? "bg-[#fff0f0]" : "bg-[#fff8ee]",
-      )}
-    >
-      <span>{label}</span>
-      <strong className={red ? "text-destructive" : "text-[#9a5b00]"}>{n}</strong>
-    </Link>
-  );
+/**
+ * What each role needs first. The day's timeline takes a full row; the other cards share a row.
+ * Owners and Admins start with the day; finance starts with the money; everyone else with
+ * their own tasks.
+ */
+function layoutFor(role: RoleKey | undefined): {
+  dayFirst: boolean;
+  cards: ("tasks" | "money")[];
+} {
+  if (role === "finance_manager") return { dayFirst: false, cards: ["money", "tasks"] };
+  if (role === "owner" || role === "admin") return { dayFirst: true, cards: ["tasks", "money"] };
+  return { dayFirst: false, cards: ["tasks", "money"] };
 }
 
-function Bar({
-  label,
-  value,
-  max,
-  color,
-  money,
-}: {
-  label: string;
-  value: number;
-  max: number;
-  color: string;
-  money: string;
-}) {
-  return (
-    <div className="grid grid-cols-[76px_1fr_auto] items-center gap-2.5 text-[13px]">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="h-2 rounded bg-muted">
-        <span
-          className="block h-2 rounded"
-          style={{
-            width: `${max ? Math.max((value / max) * 100, value ? 3 : 0) : 0}%`,
-            background: color,
-          }}
-        />
-      </span>
-      <strong className="tabular-nums">{money}</strong>
-    </div>
-  );
-}
-
-export type QuickAction = "invoice" | "project" | "expense" | "client";
-
-/** The home page drawn from data; app/dashboard/page.tsx fetches it. */
+/**
+ * Home, drawn from data (app/dashboard/page.tsx fetches it). One headline: the most urgent thing.
+ * Four numbers to scan. Then the day, my next tasks and the money, ordered by role.
+ */
 export function HomeView({
   s,
   finance,
   weekMinutes = null,
-  events = null,
+  day = null,
   leave = null,
-  orgName = "",
+  roleKey,
   actionsAllowed,
   today,
   hello,
@@ -152,29 +229,15 @@ export function HomeView({
   finance: FinanceDashboard | null;
   /** Minutes I logged this week; null when I don't work on tasks. */
   weekMinutes?: number | null;
-  /** My next events; null when I can't see the calendar. */
-  events?: UpcomingEvent[] | null;
+  /** Today's events and the time now; null when I can't see the calendar. */
+  day?: { day: string; now: string; events: DayEvent[] } | null;
   /** Who is off today, and leave requests waiting (null for people who don't approve). */
   leave?: { offToday: { userId: string; name: string }[]; toApprove: number | null } | null;
-  /** The business name; its initials are the faded mark in the hero. */
-  orgName?: string;
+  roleKey?: RoleKey;
   actionsAllowed: QuickAction[];
   today: string;
   hello: string;
 }) {
-  const ALL: Record<QuickAction, { label: string; href: string; icon: LucideIcon }> = {
-    invoice: { label: "New invoice", href: "/dashboard/finance/invoices/new", icon: FileText },
-    project: { label: "New project", href: "/dashboard/projects?tab=new", icon: FolderKanban },
-    expense: {
-      label: "Add expense",
-      href: "/dashboard/finance/expenses?tab=new",
-      icon: ArrowUpRight,
-    },
-    client: { label: "Add client", href: "/dashboard/clients?tab=new", icon: UserPlus },
-  };
-  const actions = actionsAllowed.map((a) => ALL[a]);
-  const done = s.myTasks?.doneToday ?? 0;
-  const ringTotal = done + (s.myTasks?.dueNow ?? 0);
   const firstName = s.myName?.split(/\s+/)[0];
   const dateLine = new Date(`${today}T00:00:00Z`).toLocaleDateString("en-GB", {
     weekday: "long",
@@ -182,321 +245,307 @@ export function HomeView({
     month: "long",
     timeZone: "UTC",
   });
-  const attention = [
-    s.unassignedTasks
-      ? { label: "Unassigned tasks", n: s.unassignedTasks, href: "/dashboard/tasks?tab=open" }
-      : null,
-    s.overdueTasks?.count
+  const my = s.myTasks;
+  const dueToday = my ? Math.max(0, my.dueNow - my.overdue) : 0;
+  const overdueTasks = s.overdueTasks ? s.overdueTasks.count : (my?.overdue ?? 0);
+  const lateProjects = s.projects?.dueSoon.filter((p) => p.overdue).length ?? 0;
+  const toApprove = leave?.toApprove ?? 0;
+  const unassigned = s.unassignedTasks ?? 0;
+  const nowTime = day?.now ?? "00:00";
+  const nextMeeting = day?.events.find((e) => !e.allDay && e.start && e.start >= nowTime);
+
+  // ---- 1. the headline: the single most urgent thing ----
+  type Headline = { text: string; action?: { label: string; href: string }; red?: boolean };
+  const headline: Headline =
+    finance && finance.overdueCount > 0
       ? {
-          label: "Overdue tasks in projects",
-          n: s.overdueTasks.count,
-          href: "/dashboard/tasks?tab=open",
-        }
-      : null,
-    s.projects?.dueSoon.some((p) => p.overdue)
-      ? {
-          label: "Projects past their due date",
-          n: s.projects.dueSoon.filter((p) => p.overdue).length,
-          href: "/dashboard/projects",
+          text: `${plural(finance.overdueCount, "invoice is", "invoices are")} overdue — ${formatMoney(finance.overdue, finance.currency)} to chase.`,
+          action: { label: "See them", href: "/dashboard/finance/invoices?view=overdue" },
           red: true,
         }
-      : null,
-    s.projects?.dueSoon.some((p) => !p.overdue)
-      ? {
-          label: "Projects due in the next two weeks",
-          n: s.projects.dueSoon.filter((p) => !p.overdue).length,
-          href: "/dashboard/projects",
-        }
-      : null,
-    leave?.toApprove
-      ? { label: "Leave waiting for approval", n: leave.toApprove, href: "/dashboard/leave" }
-      : null,
-    finance?.overdueCount
-      ? {
-          label: "Invoices past due",
-          n: finance.overdueCount,
-          href: "/dashboard/finance/invoices?view=overdue",
-          red: true,
-        }
-      : null,
-  ].filter((a) => a !== null);
-  // the hero: a summary sentence, the business's initials as a faded mark, the section chips
-  const dueToday = s.myTasks?.dueNow ?? 0;
-  const eventsToday = events?.filter((e) => e.date === today).length ?? 0;
-  const summaryLine = [
-    s.myTasks
-      ? dueToday
-        ? `${dueToday} task${dueToday === 1 ? "" : "s"} due`
-        : "Nothing due today"
-      : null,
-    events
-      ? eventsToday
-        ? `${eventsToday} meeting${eventsToday === 1 ? "" : "s"} today`
-        : null
-      : null,
-    leave?.offToday.length
-      ? `${leave.offToday
-          .map((p) => p.name.split(" ")[0])
-          .slice(0, 3)
-          .join(
-            ", ",
-          )}${leave.offToday.length > 3 ? ` and ${leave.offToday.length - 3} more` : ""} away today`
-      : null,
-    finance && Number(finance.owed) > 0
-      ? `${formatMoney(finance.owed, finance.currency)} to collect`
-      : null,
-  ].filter((x): x is string => Boolean(x));
-  const monogram = (orgName || firstName || "ob")
-    .split(/\s+/)
-    .filter((w) => /^[\p{L}\p{N}]/u.test(w))
-    .slice(0, 3)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
-  const moneyNo = 2;
-  const chapters = [
-    { id: "today", label: "01 Today" },
-    ...(finance ? [{ id: "money", label: "02 Money" }] : []),
-  ];
+      : my && my.overdue > 0
+        ? {
+            text: `You have ${plural(my.overdue, "overdue task")}.`,
+            action: { label: "Open tasks", href: "/dashboard/tasks" },
+            red: true,
+          }
+        : toApprove > 0
+          ? {
+              text: `${plural(toApprove, "leave request is", "leave requests are")} waiting for your answer.`,
+              action: { label: "Review", href: "/dashboard/leave" },
+            }
+          : unassigned > 0
+            ? {
+                text: `${plural(unassigned, "task has", "tasks have")} no one working on ${unassigned === 1 ? "it" : "them"}.`,
+                action: { label: "Assign", href: "/dashboard/tasks?tab=open" },
+              }
+            : dueToday > 0
+              ? {
+                  text: `${plural(dueToday, "task")} due today.`,
+                  action: { label: "Open tasks", href: "/dashboard/tasks" },
+                }
+              : nextMeeting
+                ? {
+                    text: `Next up at ${nextMeeting.start}: ${nextMeeting.title}.`,
+                    action: {
+                      label: "Open",
+                      href: `/dashboard/calendar/events/${nextMeeting.id}`,
+                    },
+                  }
+                : { text: "All clear today. Nothing needs you right now." };
+  const allClear = !headline.action;
+
+  // ---- 2. four numbers ----
+  const tiles = [
+    my && {
+      key: "due",
+      label: "Due today",
+      value: String(dueToday),
+      sub: my.doneToday ? `${my.doneToday} done so far` : null,
+      href: "/dashboard/tasks",
+      zero: dueToday === 0,
+    },
+    (my || s.overdueTasks) && {
+      key: "late",
+      label: "Overdue",
+      value: String(overdueTasks + lateProjects),
+      sub:
+        overdueTasks + lateProjects === 0
+          ? null
+          : [
+              overdueTasks ? plural(overdueTasks, "task") : null,
+              lateProjects ? plural(lateProjects, "project") : null,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+      href: "/dashboard/tasks?tab=open",
+      red: true,
+      zero: overdueTasks === 0 && lateProjects === 0,
+    },
+    (leave?.toApprove != null || s.unassignedTasks != null) && {
+      key: "waiting",
+      label: "Waiting on you",
+      value: String(toApprove + unassigned),
+      sub:
+        [
+          toApprove ? plural(toApprove, "leave request") : null,
+          unassigned ? `${unassigned} unassigned` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+      href: toApprove ? "/dashboard/leave" : "/dashboard/tasks?tab=open",
+      zero: toApprove + unassigned === 0,
+    },
+    finance && {
+      key: "collect",
+      label: "To collect",
+      value: formatMoney(finance.owed, finance.currency),
+      sub:
+        Number(finance.overdue) > 0 ? `${formatMoney(finance.overdue, "").trim()} overdue` : null,
+      href:
+        finance.overdueCount > 0
+          ? "/dashboard/finance/invoices?view=overdue"
+          : "/dashboard/finance",
+      red: finance.overdueCount > 0,
+      zero: Number(finance.owed) === 0,
+    },
+  ].filter((t) => Boolean(t)) as {
+    key: string;
+    label: string;
+    value: string;
+    sub: string | null;
+    href: string;
+    red?: boolean;
+    zero?: boolean;
+  }[];
+
+  // ---- 3, 4 and the money, in the role's order ----
+  const done = my?.doneToday ?? 0;
+  const ringTotal = done + (my?.dueNow ?? 0);
   const flowMax = finance
     ? Math.max(Number(finance.owed), Number(finance.moneyIn), Number(finance.moneyOut))
     : 0;
+  const dayPanel = day ? (
+    <Panel
+      title="Today"
+      icon={CalendarClock}
+      href="/dashboard/calendar?view=agenda"
+      linkLabel="This week"
+    >
+      <DayTimeline events={day.events} now={day.now} tasksDue={dueToday} />
+    </Panel>
+  ) : null;
+  const cards: Record<"tasks" | "money", React.ReactNode> = {
+    tasks: my ? (
+      <Panel
+        title="My next tasks"
+        icon={ListChecks}
+        href="/dashboard/tasks"
+        aside={
+          ringTotal > 0 ? (
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              <ProgressRing done={done} total={ringTotal} />
+              {done} of {ringTotal} done today
+            </span>
+          ) : null
+        }
+      >
+        {my.upcoming.length === 0 ? (
+          <p className="py-3 text-sm text-muted-foreground">Nothing due this week.</p>
+        ) : (
+          <ul className="divide-y">
+            {my.upcoming.slice(0, 3).map((t) => (
+              <TaskRow key={t.id} task={t} today={today} />
+            ))}
+          </ul>
+        )}
+        {weekMinutes !== null && (
+          <Link href="/dashboard/time" className="text-xs text-muted-foreground hover:underline">
+            {formatEstimate(weekMinutes)} logged this week
+          </Link>
+        )}
+      </Panel>
+    ) : null,
+    money: finance ? (
+      <Panel title="Money" icon={Wallet} href="/dashboard/finance" linkLabel="Overview">
+        <div>
+          <p className="text-xs text-muted-foreground">Clients owe you</p>
+          <p className="text-3xl font-extrabold tracking-tight tabular-nums">
+            {formatMoney(finance.owed, finance.currency)}
+          </p>
+        </div>
+        <div className="grid gap-2.5">
+          {(
+            [
+              ["Overdue", finance.overdue, "#e5484d"],
+              ["In this month", finance.moneyIn, "var(--primary)"],
+              ["Out this month", finance.moneyOut, "#9ca3af"],
+            ] as const
+          ).map(([label, v, color]) => (
+            <div
+              key={label}
+              className="grid grid-cols-[96px_1fr_auto] items-center gap-2.5 text-[13px]"
+            >
+              <span className="text-muted-foreground">{label}</span>
+              <span className="h-1.5 rounded-full bg-muted">
+                <span
+                  className="block h-1.5 rounded-full"
+                  style={{
+                    width: `${flowMax ? Math.max((Number(v) / flowMax) * 100, Number(v) ? 3 : 0) : 0}%`,
+                    background: color,
+                  }}
+                />
+              </span>
+              <strong className="tabular-nums">{formatMoney(v, "").trim()}</strong>
+            </div>
+          ))}
+        </div>
+      </Panel>
+    ) : null,
+  };
+  const layout = layoutFor(roleKey);
+  const shown = layout.cards.filter((k) => cards[k] !== null);
+  const away = leave?.offToday ?? [];
+  const newItems = actionsAllowed.map((a) => NEW_ITEMS[a]);
 
   return (
-    <div className="grid max-w-[1180px] gap-6">
-      {/* the hero: warm glow, the business's initials as a large faded mark, a big greeting */}
-      <section className="relative isolate overflow-hidden rounded-3xl border border-[#ece6da] bg-[#faf7f0] px-5 py-6 sm:px-8 sm:py-8">
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-24 -left-16 size-80 rounded-full bg-brand opacity-25 blur-3xl" />
-          <div className="absolute -right-10 -bottom-32 size-96 rounded-full bg-brand opacity-20 blur-3xl" />
-          <div className="absolute top-10 left-1/3 size-56 rounded-full bg-[#fff1cc] opacity-70 blur-3xl" />
-          <span className="absolute -bottom-10 left-4 text-[180px] leading-none font-black tracking-tighter text-[#17181c]/[0.045] select-none sm:text-[240px]">
-            {monogram}
-          </span>
-        </div>
-        <div className="grid gap-6">
-          <div className="grid content-start gap-4">
-            <p className="text-[11px] font-semibold tracking-[0.28em] text-muted-foreground uppercase">
-              01 — Today · {dateLine}
-            </p>
-            <h1 className="text-4xl leading-[1.05] font-extrabold tracking-tight text-[#17181c] sm:text-5xl">
+    <div className="grid max-w-[1180px] gap-5">
+      {/* the hero: a card on a faint grid, the greeting and the one thing that matters now */}
+      <section className="relative overflow-hidden rounded-3xl border bg-card bg-[linear-gradient(to_right,rgb(23_24_28/0.055)_1px,transparent_1px),linear-gradient(to_bottom,rgb(23_24_28/0.055)_1px,transparent_1px)] bg-[size:32px_32px] px-5 py-6 sm:px-8 sm:py-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="grid gap-2">
+            <p className="text-xs font-medium text-muted-foreground">{dateLine}</p>
+            <h1 className="text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
               {hello}
               {firstName ? `, ${firstName}` : ""}
               <span className="text-brand">.</span>
             </h1>
-            {summaryLine.length > 0 && (
-              <p className="max-w-xl text-[15px] text-[#5b5e66]">{summaryLine.join(" · ")}</p>
+          </div>
+          <NewMenu items={newItems} />
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+          <div
+            className={cn(
+              "flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border bg-card/90 py-2.5 pr-2.5 pl-4 shadow-sm",
+              headline.red && "border-[#f3c4c6] bg-[#fff7f7]",
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              {s.myTasks && ringTotal > 0 && (
-                <span className="flex items-center gap-2 rounded-full border border-white/80 bg-white/70 py-1 pr-3 pl-1 text-xs font-semibold shadow-sm backdrop-blur">
-                  <span className="text-[#17181c]">
-                    <ProgressRing done={done} total={ringTotal} />
-                  </span>
-                  {done} of {ringTotal} done today
-                </span>
-              )}
-              {weekMinutes !== null && (
-                <Link
-                  href="/dashboard/time"
-                  className="rounded-full border border-white/80 bg-white/70 px-3 py-1.5 text-xs font-semibold shadow-sm backdrop-blur hover:bg-white"
-                >
-                  {formatEstimate(weekMinutes)} logged this week
-                </Link>
-              )}
-            </div>
-            {actions.length > 0 && (
-              <nav aria-label="Quick actions" className="flex flex-wrap gap-2 pt-1">
-                {actions.map((a) => (
-                  <Link
-                    key={a.label}
-                    href={a.href}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/80 bg-white/75 px-3.5 text-[12px] font-bold tracking-[0.08em] text-[#17181c] uppercase shadow-[0_2px_8px_rgb(60_50_30/0.08)] backdrop-blur transition hover:bg-white"
-                  >
-                    <a.icon className="size-3.5 text-[#b07800]" aria-hidden />
-                    {a.label}
-                  </Link>
-                ))}
-              </nav>
+          >
+            {allClear ? (
+              <Sparkles className="size-5 text-[#1d7a52]" aria-hidden />
+            ) : headline.red ? (
+              <CircleAlert className="size-5 text-[#c4272d]" aria-hidden />
+            ) : (
+              <Hourglass className="size-5 text-muted-foreground" aria-hidden />
             )}
-            {/* chips: jump to a section */}
-            {chapters.length > 1 && (
-              <nav aria-label="Sections" className="flex flex-wrap items-center gap-1.5 pt-2">
-                {chapters.map((c, i) => (
-                  <a
-                    key={c.id}
-                    href={`#${c.id}`}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-[10.5px] font-bold tracking-[0.18em] uppercase transition",
-                      i === 0
-                        ? "border-brand bg-white/80 text-[#17181c]"
-                        : "border-white/80 bg-white/50 text-muted-foreground hover:bg-white/80 hover:text-foreground",
-                    )}
-                  >
-                    {c.label}
-                  </a>
-                ))}
-              </nav>
+            <p className="text-[15px] font-semibold sm:text-base">{headline.text}</p>
+            {headline.action && (
+              <Link
+                href={headline.action.href}
+                className={cn(
+                  "inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-sm font-semibold",
+                  headline.red
+                    ? "bg-[#c4272d] text-white hover:brightness-110"
+                    : "bg-foreground text-background hover:opacity-90",
+                )}
+              >
+                {headline.action.label} <ArrowRight className="size-3.5" aria-hidden />
+              </Link>
             )}
           </div>
-        </div>
-        {/* a thin line in the business colour, like the VOM slide progress */}
-        <div aria-hidden className="mt-6 h-px bg-[#e6dfd0]">
-          <div className="h-px w-1/3 bg-brand" />
+
+          {/* 6. who is away, as faces */}
+          {away.length > 0 && (
+            <Link href="/dashboard/leave" className="flex items-center gap-2.5 text-sm">
+              <span className="flex -space-x-2">
+                {away.slice(0, 4).map((p) => (
+                  <span
+                    key={p.userId}
+                    title={p.name}
+                    className="flex size-8 items-center justify-center rounded-full border-2 border-card bg-muted text-[11px] font-bold"
+                  >
+                    {initials(p.name)}
+                  </span>
+                ))}
+              </span>
+              <span className="text-muted-foreground">
+                {away
+                  .slice(0, 2)
+                  .map((p) => p.name.split(" ")[0])
+                  .join(", ")}
+                {away.length > 2 ? ` +${away.length - 2}` : ""} away today
+              </span>
+            </Link>
+          )}
         </div>
       </section>
 
-      <Chapter id="today" n={1} label="Today" title="Your work">
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {s.myTasks && (
-            <TintCard tint="blue" icon={ListChecks} title="My next tasks" href="/dashboard/tasks">
-              {s.myTasks.upcoming.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">
-                  Nothing due this week.
-                </p>
-              ) : (
-                <ul>
-                  {s.myTasks.upcoming.slice(0, 5).map((t) => (
-                    <TaskRow key={t.id} task={t} today={today} />
-                  ))}
-                </ul>
-              )}
-            </TintCard>
+      {/* 2. four numbers to scan */}
+      {tiles.length > 0 && (
+        <div
+          className={cn(
+            "grid grid-cols-2 gap-3",
+            tiles.length === 3 ? "lg:grid-cols-3" : tiles.length >= 4 && "lg:grid-cols-4",
           )}
-
-          {events && (
-            <TintCard
-              tint="teal"
-              icon={CalendarDays}
-              title="Coming up"
-              href="/dashboard/calendar?view=agenda"
-              linkLabel="Calendar"
-            >
-              {events.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">
-                  No events in the next two weeks.
-                </p>
-              ) : (
-                <ul className="grid gap-1">
-                  {events.map((e) => (
-                    <li key={e.id}>
-                      <Link
-                        href={`/dashboard/calendar/events/${e.id}`}
-                        className="grid grid-cols-[76px_1fr] items-center gap-2.5 rounded-md px-1 py-1.5 text-[13px] hover:bg-muted/60"
-                      >
-                        <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                          {e.date === today
-                            ? "Today"
-                            : new Date(`${e.date}T00:00:00Z`).toLocaleDateString("en-GB", {
-                                weekday: "short",
-                                day: "numeric",
-                                timeZone: "UTC",
-                              })}
-                          <span className="block font-normal">
-                            {e.allDay ? "All day" : e.start}
-                          </span>
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-semibold">{e.title}</span>
-                          {e.location && (
-                            <span className="block truncate text-muted-foreground">
-                              {e.location}
-                            </span>
-                          )}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </TintCard>
-          )}
-
-          <TintCard tint="amber" icon={CircleAlert} title="Needs attention">
-            {attention.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                All clear. Nothing needs you right now.
-              </p>
-            ) : (
-              <div className="grid gap-2">
-                {attention.map((a) => (
-                  <AttentionRow key={a.label} {...a} />
-                ))}
-              </div>
-            )}
-          </TintCard>
+        >
+          {tiles.map(({ key, ...t }) => (
+            <Tile key={key} {...t} />
+          ))}
         </div>
-      </Chapter>
-
-      {finance && (
-        <Chapter id="money" n={moneyNo} label="Money" title="Where the money stands">
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <TintCard
-              tint="green"
-              icon={Wallet}
-              title="Money"
-              href="/dashboard/finance"
-              linkLabel="Overview"
-            >
-              <p className="text-xs font-semibold text-muted-foreground">Clients owe you</p>
-              <p className="mt-0.5 mb-3.5 text-[28px] font-extrabold tracking-tight tabular-nums">
-                {formatMoney(finance.owed, finance.currency)}
-              </p>
-              <div className="grid gap-2.5">
-                <Bar
-                  label="Overdue"
-                  value={Number(finance.overdue)}
-                  max={flowMax}
-                  color="#f07a7e"
-                  money={formatMoney(finance.overdue, "").trim()}
-                />
-                <Bar
-                  label="In (month)"
-                  value={Number(finance.moneyIn)}
-                  max={flowMax}
-                  color="#1e3a5f"
-                  money={formatMoney(finance.moneyIn, "").trim()}
-                />
-                <Bar
-                  label="Out (month)"
-                  value={Number(finance.moneyOut)}
-                  max={flowMax}
-                  color="#f28a3c"
-                  money={formatMoney(finance.moneyOut, "").trim()}
-                />
-              </div>
-            </TintCard>
-          </div>
-        </Chapter>
       )}
-    </div>
-  );
-}
 
-/** A numbered part of the home page: "02 — MONEY" in small spaced capitals, then a title. */
-function Chapter({
-  id,
-  n,
-  label,
-  title,
-  children,
-}: {
-  id: string;
-  n: number;
-  label: string;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="grid scroll-mt-6 gap-3">
-      <div>
-        <p className="text-[11px] font-semibold tracking-[0.28em] text-muted-foreground uppercase">
-          {String(n).padStart(2, "0")} — {label}
-        </p>
-        <h2 id={`${id}-title`} className="text-lg font-extrabold tracking-tight">
-          {title}
-        </h2>
-      </div>
-      {children}
-    </section>
+      {/* 3, 4 and the money: ordered by what this role needs first */}
+      {layout.dayFirst && dayPanel}
+      {shown.length > 0 && (
+        <div className={cn("grid items-start gap-4", shown.length > 1 && "lg:grid-cols-2")}>
+          {shown.map((k) => (
+            <div key={k} className="grid">
+              {cards[k]}
+            </div>
+          ))}
+        </div>
+      )}
+      {!layout.dayFirst && dayPanel}
+    </div>
   );
 }
