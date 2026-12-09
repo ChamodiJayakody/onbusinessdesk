@@ -16,6 +16,7 @@ import {
 } from "@obd/db";
 import {
   addDays,
+  daysBetween,
   dateIn,
   displayName,
   eventDays,
@@ -32,6 +33,7 @@ import { authorize } from "./authorization";
 import { AppError } from "./errors";
 import { isUuid, optionalText, optionalUuid, parseInput } from "./input";
 import { covers, myProjectIds, scopeOf } from "./invoices";
+import { leaveBetween } from "./leave";
 import type { Actor } from "./organizations";
 import type { Person } from "./tasks";
 
@@ -49,7 +51,7 @@ import type { Person } from "./tasks";
 const FORBIDDEN = () => new AppError("FORBIDDEN", "You don't have permission to do that.");
 const NOT_FOUND = () => new AppError("NOT_FOUND", "Event not found.");
 
-export const CALENDAR_KINDS = ["event", "task", "project", "invoice"] as const;
+export const CALENDAR_KINDS = ["event", "task", "project", "invoice", "leave"] as const;
 export type CalendarKind = (typeof CALENDAR_KINDS)[number];
 
 // ---------- shared ----------
@@ -144,6 +146,7 @@ export async function getCalendar(
       ...(taskScope ? (["task"] as const) : []),
       ...(projectScope ? (["project"] as const) : []),
       ...(invoiceScope ? (["invoice"] as const) : []),
+      "leave",
     ];
     const wanted = new Set((q.kinds ?? available).filter((k) => available.includes(k)));
     const items: CalendarItem[] = [];
@@ -341,6 +344,27 @@ export async function getCalendar(
           sub: i.clientName,
           done: false,
           overdue: i.dueDate < today,
+        });
+      }
+    }
+
+    // approved leave: everyone sees who is off (not the kind or the reason)
+    if (wanted.has("leave")) {
+      for (const l of await leaveBetween(tx, orgId, q.from, q.to)) {
+        if (q.mine && l.userId !== actor.userId) continue;
+        items.push({
+          key: `leave:${l.id}`,
+          kind: "leave",
+          id: l.id,
+          title: `${l.name} on leave${l.halfDay === "am" ? " (morning)" : l.halfDay === "pm" ? " (afternoon)" : ""}`,
+          days: daysBetween(l.startDate, l.endDate).filter((d) => d >= q.from && d <= q.to),
+          allDay: true,
+          start: null,
+          end: null,
+          href: "/dashboard/leave",
+          sub: null,
+          done: false,
+          overdue: false,
         });
       }
     }

@@ -28,6 +28,8 @@ export type NavIcon =
   | "income"
   | "expenses"
   | "bank"
+  | "leave"
+  | "manual"
   | "team"
   | "settings"
   // department icons for the collapsed sidebar
@@ -47,7 +49,10 @@ export type NavSection = {
 const SECTIONS: NavSection[] = [
   {
     title: null, // personal items, not part of any department
-    links: [{ href: "/dashboard", label: "Home", icon: "home" }],
+    links: [
+      { href: "/dashboard", label: "Home", icon: "home" },
+      { href: "/dashboard/manual", label: "User manual", icon: "manual" },
+    ],
   },
   {
     title: "Operations",
@@ -96,6 +101,12 @@ const SECTIONS: NavSection[] = [
         label: "Timesheets",
         icon: "time",
         permission: "project.task.read",
+      },
+      {
+        href: "/dashboard/leave",
+        label: "Leave",
+        icon: "leave",
+        permission: "iam.member.read",
       },
     ],
   },

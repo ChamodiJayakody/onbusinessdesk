@@ -7,6 +7,7 @@ export const KIND_LABELS: Record<CalendarKind, string> = {
   task: "Task due dates",
   project: "Project dates",
   invoice: "Invoices due",
+  leave: "Leave",
 };
 
 /** One colour per kind; overdue things turn red, finished ones are struck through. */
@@ -15,12 +16,14 @@ export const KIND_STYLES: Record<CalendarKind, string> = {
   task: "bg-[#e0ecff] text-[#1e40af] border-[#bfd4fb]",
   project: "bg-[#efe9ff] text-[#5b21b6] border-[#ddd0fb]",
   invoice: "bg-[#fff3d6] text-[#8a4b05] border-[#f6dc9e]",
+  leave: "bg-[#e3f5ec] text-[#17603f] border-[#bfe6d1]",
 };
 export const KIND_DOTS: Record<CalendarKind, string> = {
   event: "bg-primary",
   task: "bg-[#2563eb]",
   project: "bg-[#7c3aed]",
   invoice: "bg-[#d97706]",
+  leave: "bg-[#1d7a52]",
 };
 
 /** A small coloured line in a day cell. */

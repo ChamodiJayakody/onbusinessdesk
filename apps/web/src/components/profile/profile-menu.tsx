@@ -1,6 +1,6 @@
 "use client";
 
-import { CreditCard, LogOut, PanelLeft, UserRound } from "lucide-react";
+import { BookOpen, CreditCard, LogOut, PanelLeft, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -84,6 +84,14 @@ export function ProfileMenu({
             onClick={() => setOpen(false)}
           >
             <UserRound className="size-4 text-muted-foreground" aria-hidden /> Your profile
+          </Link>
+          <Link
+            role="menuitem"
+            href="/dashboard/manual"
+            className={item}
+            onClick={() => setOpen(false)}
+          >
+            <BookOpen className="size-4 text-muted-foreground" aria-hidden /> User manual
           </Link>
           {showBilling && (
             <Link
