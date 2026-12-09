@@ -46,6 +46,12 @@ export const organizations = pgTable(
     defaultInvoiceTemplate: text("default_invoice_template").notNull().default("standard"),
     /** How clients are usually charged for work: "fixed" (a price per job) or "hourly" (time × rate). */
     timeBilling: text("time_billing").notNull().default("fixed"),
+    /** Leave days a year per kind ({annual, casual, sick}); read with @obd/domain readAllowances. */
+    leaveAllowances: jsonb("leave_allowances")
+      .notNull()
+      .default(sql`'{"annual":14,"casual":7,"sick":7}'::jsonb`),
+    /** Which days count as working days for leave: "mon_fri", "mon_sat_half" or "mon_sat". */
+    workWeek: text("work_week").notNull().default("mon_fri"),
     departments: text("departments")
       .array()
       .notNull()
@@ -56,6 +62,10 @@ export const organizations = pgTable(
   (t) => [
     check("organizations_primary_color_chk", sql`${t.primaryColor} ~ '^#[0-9a-fA-F]{6}$'`),
     check("organizations_time_billing_chk", sql`${t.timeBilling} in ('fixed','hourly')`),
+    check(
+      "organizations_work_week_chk",
+      sql`${t.workWeek} in ('mon_fri','mon_sat_half','mon_sat')`,
+    ),
     check("organizations_secondary_color_chk", sql`${t.secondaryColor} ~ '^#[0-9a-fA-F]{6}$'`),
     check(
       "organizations_departments_chk",
@@ -1074,5 +1084,56 @@ export const files = pgTable(
     index("files_owner_idx").on(t.orgId, t.ownerType, t.ownerId),
     check("files_owner_type_chk", sql`${t.ownerType} in ('project','finance_entry')`),
     check("files_size_chk", sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 10485760`),
+  ],
+);
+
+/**
+ * Leave a person asks for. `halfDays` is the working time it uses, counted in half days
+ * (3 days = 6), fixed when the request is made so later changes to the work week don't move it.
+ */
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: text("type").notNull(),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    /** "am" or "pm" for half a day, else null. */
+    halfDay: text("half_day"),
+    halfDays: integer("half_days").notNull(),
+    reason: text("reason"),
+    status: text("status").notNull().default("pending"),
+    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decisionNote: text("decision_note"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("leave_requests_org_user_idx").on(t.orgId, t.userId, t.startDate),
+    index("leave_requests_org_dates_idx").on(t.orgId, t.startDate, t.endDate),
+    check("leave_requests_type_chk", sql`${t.type} in ('annual','casual','sick','unpaid','other')`),
+    check(
+      "leave_requests_status_chk",
+      sql`${t.status} in ('pending','approved','declined','cancelled')`,
+    ),
+    check("leave_requests_dates_chk", sql`${t.endDate} >= ${t.startDate}`),
+    check(
+      "leave_requests_half_chk",
+      sql`${t.halfDay} is null or (${t.halfDay} in ('am','pm') and ${t.endDate} = ${t.startDate})`,
+    ),
+    check("leave_requests_days_chk", sql`${t.halfDays} between 1 and 400`),
+    check("leave_requests_reason_chk", sql`length(${t.reason}) <= 1000`),
+    check("leave_requests_note_chk", sql`length(${t.decisionNote}) <= 500`),
+    check(
+      "leave_requests_decided_chk",
+      sql`${t.status} = 'cancelled' or (${t.status} in ('approved','declined')) = (${t.decidedAt} is not null)`,
+    ),
   ],
 );

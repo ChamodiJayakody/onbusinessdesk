@@ -35,6 +35,8 @@ import {
   createQuote,
   createTask,
   decideQuote,
+  decideLeave,
+  requestLeave,
   inviteMember,
   issueInvoice,
   listCategories,
@@ -1329,6 +1331,39 @@ async function main() {
       await admin`update users set birth_month = ${m2}, birth_day = ${d2}, show_birthday = true where id = ${Dilini.userId}`;
       await admin`update memberships set created_at = (${day(2)}::date - interval '2 years') + interval '9 hours'
         where org_id = ${o} and user_id = ${Nimali.userId}`;
+    }
+
+    // ---------- leave: someone away today, more coming up, two requests waiting ----------
+    {
+      /** The first Monday-to-Friday day on or after the offset. */
+      const weekday = (offset: number) => {
+        let o2 = offset;
+        while ([0, 6].includes(new Date(`${day(o2)}T00:00:00Z`).getUTCDay())) o2++;
+        return o2;
+      };
+      const ask = async (
+        who: Actor,
+        type: string,
+        from: number,
+        length: number,
+        extra: Record<string, unknown> = {},
+      ) => {
+        const start = weekday(from);
+        return requestLeave(db, who, o, {
+          type,
+          startDate: day(start),
+          endDate: day(start + length - 1),
+          ...extra,
+        });
+      };
+      const away = await ask(Tharindu, "annual", 0, 2, { reason: "Sister's wedding in Galle" });
+      await decideLeave(db, owner, o, away.id, { decision: "approve" });
+      const next = await ask(Kasun, "annual", 8, 3, { reason: "Family trip to Ella" });
+      await decideLeave(db, Nimali, o, next.id, { decision: "approve", note: "Enjoy!" });
+      const sick = await ask(Ayesha, "sick", -12, 1);
+      await decideLeave(db, owner, o, sick.id, { decision: "approve" });
+      await ask(Dilini, "casual", 4, 1, { halfDay: "pm", reason: "Bank appointment" });
+      await ask(owner, "annual", 20, 2);
     }
 
     // ---------- people waiting to join ----------

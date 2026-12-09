@@ -142,6 +142,7 @@ export function HomeView({
   finance,
   weekMinutes = null,
   events = null,
+  leave = null,
   orgName = "",
   actionsAllowed,
   today,
@@ -153,6 +154,8 @@ export function HomeView({
   weekMinutes?: number | null;
   /** My next events; null when I can't see the calendar. */
   events?: UpcomingEvent[] | null;
+  /** Who is off today, and leave requests waiting (null for people who don't approve). */
+  leave?: { offToday: { userId: string; name: string }[]; toApprove: number | null } | null;
   /** The business name; its initials are the faded mark in the hero. */
   orgName?: string;
   actionsAllowed: QuickAction[];
@@ -205,6 +208,9 @@ export function HomeView({
           href: "/dashboard/projects",
         }
       : null,
+    leave?.toApprove
+      ? { label: "Leave waiting for approval", n: leave.toApprove, href: "/dashboard/leave" }
+      : null,
     finance?.overdueCount
       ? {
           label: "Invoices past due",
@@ -227,6 +233,14 @@ export function HomeView({
       ? eventsToday
         ? `${eventsToday} meeting${eventsToday === 1 ? "" : "s"} today`
         : null
+      : null,
+    leave?.offToday.length
+      ? `${leave.offToday
+          .map((p) => p.name.split(" ")[0])
+          .slice(0, 3)
+          .join(
+            ", ",
+          )}${leave.offToday.length > 3 ? ` and ${leave.offToday.length - 3} more` : ""} away today`
       : null,
     finance && Number(finance.owed) > 0
       ? `${formatMoney(finance.owed, finance.currency)} to collect`
