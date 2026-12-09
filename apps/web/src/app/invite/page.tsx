@@ -1,4 +1,5 @@
 import { previewInvitation } from "@obd/application";
+import { CinderLatchButton } from "@/components/buttons/cinder-latch-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,7 +39,9 @@ export default async function InvitePage({
               <Label htmlFor="link">Invitation link</Label>
               <Input id="link" name="link" required placeholder="Paste the link you were sent" />
             </div>
-            <Button type="submit">Continue</Button>
+            <CinderLatchButton type="submit" className="w-full">
+              Continue
+            </CinderLatchButton>
           </form>
         </div>
       </AuthFrame>
@@ -77,7 +80,9 @@ export default async function InvitePage({
                 </div>
               )}
               {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit">Accept and join</Button>
+              <CinderLatchButton type="submit" className="w-full">
+                Accept and join
+              </CinderLatchButton>
             </form>
           )}
           {preview.status === "wrong_email" && (

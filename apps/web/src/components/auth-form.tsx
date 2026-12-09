@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AuthFrame } from "@/components/auth-frame";
-import { Button } from "@/components/ui/button";
+import { CinderLatchButton } from "@/components/buttons/cinder-latch-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signIn, signUp } from "@/app/login/actions";
@@ -116,9 +116,9 @@ export function AuthForm({
               {message}
             </p>
           )}
-          <Button type="submit" size="lg">
+          <CinderLatchButton type="submit" className="w-full">
             {signingUp ? "Create account" : "Sign in"}
-          </Button>
+          </CinderLatchButton>
         </form>
 
         <p className="text-center text-sm text-muted-foreground">
