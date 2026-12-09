@@ -64,7 +64,7 @@ export function ProductTour({ scenes }: { scenes: TourScene[] }) {
             className={cn(
               "rounded-md border px-3.5 py-1.5 text-sm font-semibold transition-colors",
               i === index
-                ? "border-primary bg-primary text-white"
+                ? "border-primary bg-primary text-primary-foreground"
                 : "bg-card text-muted-foreground hover:text-foreground",
             )}
           >

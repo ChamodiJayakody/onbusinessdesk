@@ -6,7 +6,7 @@ import { switchOrganization } from "@/app/dashboard/actions";
 import { signOut } from "@/app/login/actions";
 import { BusinessTile } from "@/components/account-menu";
 import { HomeView } from "@/components/home/home-view";
-import { SITE_BACKGROUND, SiteHeader } from "@/components/site/site-header";
+import { EmberPage, SiteHeader } from "@/components/site/site-header";
 import { ScaledPreview } from "@/components/site/scaled-preview";
 import { Button } from "@/components/ui/button";
 import { initials } from "@/lib/initials";
@@ -36,12 +36,16 @@ export default async function ChoosePage() {
       <span className="hidden text-sm text-muted-foreground sm:inline">{actor.email}</span>
       <span
         aria-hidden
-        className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-bold text-white"
+        className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#fbbf24] to-[#f43f5e] text-xs font-bold text-[#1b1206]"
       >
         {initials(myName ?? actor.email)}
       </span>
       <form action={signOut}>
-        <Button variant="outline" size="sm">
+        <Button
+          variant="outline"
+          size="sm"
+          className="border-white/15 bg-transparent text-neutral-100 hover:bg-white/10 hover:text-neutral-50"
+        >
           Sign out
         </Button>
       </form>
@@ -51,7 +55,7 @@ export default async function ChoosePage() {
   // A new person: do they start a business or join one they were invited to?
   if (orgs.length === 0) {
     return (
-      <div className={SITE_BACKGROUND}>
+      <EmberPage>
         {header}
         <main className="mx-auto mt-14 grid w-full max-w-[860px] gap-6">
           <div className="text-center">
@@ -103,14 +107,14 @@ export default async function ChoosePage() {
             </Link>
           </div>
         </main>
-      </div>
+      </EmberPage>
     );
   }
 
   const previews = await Promise.all(orgs.map((o) => previewOf(actor, o.id)));
 
   return (
-    <div className={SITE_BACKGROUND}>
+    <EmberPage>
       {header}
       <main className="mx-auto mt-10 grid w-full max-w-[1100px] gap-6">
         <div>
@@ -180,9 +184,9 @@ export default async function ChoosePage() {
           <li>
             <Link
               href="/onboarding"
-              className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#b7bfcc] bg-card/60 text-primary transition-colors hover:border-primary hover:bg-card sm:aspect-auto sm:h-full sm:min-h-[200px]"
+              className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-white/20 bg-white/[0.03] text-neutral-100 transition-colors hover:border-[#fb923c]/60 hover:bg-white/[0.06] sm:aspect-auto sm:h-full sm:min-h-[200px]"
             >
-              <span className="flex size-14 items-center justify-center rounded-full bg-secondary">
+              <span className="flex size-14 items-center justify-center rounded-full bg-gradient-to-b from-[#3a3a3a] to-[#101010] text-[#fdba74] shadow-[0_10px_24px_rgb(0_0_0/0.4)]">
                 <Plus className="size-7" strokeWidth={2.2} aria-hidden />
               </span>
               <span className="font-bold">New business</span>
@@ -196,6 +200,6 @@ export default async function ChoosePage() {
           </Link>
         </p>
       </main>
-    </div>
+    </EmberPage>
   );
 }

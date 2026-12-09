@@ -11,6 +11,7 @@ import {
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { CinderLatchButton } from "@/components/buttons/cinder-latch-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -131,7 +132,7 @@ export function SetupWizard({
             className={cn(
               "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold",
               i === step
-                ? "border-primary bg-secondary text-primary"
+                ? "border-primary bg-primary/15 text-foreground"
                 : i < step
                   ? "bg-card text-foreground"
                   : "bg-card text-muted-foreground",
@@ -311,9 +312,9 @@ export function SetupWizard({
             )}
             <span className="ml-auto" />
             {last ? (
-              <Button key="create" type="submit">
+              <CinderLatchButton key="create" type="submit" className="px-5 py-2.5 text-[0.95rem]">
                 Create business
-              </Button>
+              </CinderLatchButton>
             ) : (
               <Button key="next" type="button" onClick={next}>
                 Next <ArrowRight className="size-4" aria-hidden />

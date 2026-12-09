@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { Button } from "@/components/ui/button";
+import { CinderLatchButton } from "@/components/buttons/cinder-latch-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { joinFlowAction, type JoinState } from "./actions";
@@ -76,9 +76,9 @@ export function JoinForm({ initialLink }: { initialLink: string }) {
             Go to sign in
           </Link>
         )}
-        <Button type="submit" disabled={pending}>
+        <CinderLatchButton type="submit" disabled={pending} className="w-full">
           {pending ? "Joining…" : "Create account and join"}
-        </Button>
+        </CinderLatchButton>
       </form>
     );
   }
@@ -116,9 +116,9 @@ export function JoinForm({ initialLink }: { initialLink: string }) {
           {s.error}
         </p>
       )}
-      <Button type="submit" disabled={pending}>
+      <CinderLatchButton type="submit" disabled={pending} className="w-full">
         {pending ? "Checking…" : "Continue"}
-      </Button>
+      </CinderLatchButton>
     </form>
   );
 }
