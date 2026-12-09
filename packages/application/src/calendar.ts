@@ -27,7 +27,7 @@ import {
   timeIn,
   zonedTime,
 } from "@obd/domain";
-import { and, asc, eq, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
@@ -766,6 +766,75 @@ export type UpcomingEvent = {
   allDay: boolean;
   location: string | null;
 };
+
+export type DayEvent = {
+  id: string;
+  title: string;
+  /** "09:30"; null for all-day events. */
+  start: string | null;
+  end: string | null;
+  allDay: boolean;
+  location: string | null;
+};
+
+/**
+ * Every event of mine on one day (today by default), including ones already over: the home
+ * page's timeline of the day. Timed events that start before or end after that day are cut
+ * to it (00:00 / 24:00).
+ */
+export async function eventsOnDay(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  day?: string,
+): Promise<{ day: string; now: string; events: DayEvent[] }> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await authorize(tx, actor, orgId, "project.task.read");
+    const tz = await timeZoneOf(tx, orgId);
+    const today = dateIn(new Date(), tz);
+    const d = day && z.iso.date().safeParse(day).success ? day : today;
+    const from = zonedTime(d, "00:00", tz);
+    const to = zonedTime(addDays(d, 1), "00:00", tz);
+    const rows = await tx
+      .select({
+        id: calendarEvents.id,
+        title: calendarEvents.title,
+        startsAt: calendarEvents.startsAt,
+        endsAt: calendarEvents.endsAt,
+        allDay: calendarEvents.allDay,
+        location: calendarEvents.location,
+      })
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.orgId, orgId),
+          visibleToMe(actor, false),
+          lt(calendarEvents.startsAt, to),
+          // timed events must end after the day starts; all-day ones may end right at 00:00
+          // (they are stored ending at the start of their last day, as upcomingEvents reads them)
+          or(
+            gt(calendarEvents.endsAt, from),
+            and(eq(calendarEvents.allDay, true), gte(calendarEvents.endsAt, from)),
+          ),
+        ),
+      )
+      .orderBy(asc(calendarEvents.startsAt))
+      .limit(50);
+    const clip = (at: Date, fallback: string) => (dateIn(at, tz) === d ? timeIn(at, tz) : fallback);
+    return {
+      day: d,
+      now: timeIn(new Date(), tz),
+      events: rows.map((e) => ({
+        id: e.id,
+        title: e.title,
+        start: e.allDay ? null : clip(e.startsAt, "00:00"),
+        end: e.allDay ? null : clip(e.endsAt, "24:00"),
+        allDay: e.allDay,
+        location: e.location,
+      })),
+    };
+  });
+}
 
 /** My next events (invited, made by me, or open to everyone) in the next two weeks. */
 export async function upcomingEvents(

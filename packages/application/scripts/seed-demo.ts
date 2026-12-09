@@ -1037,6 +1037,29 @@ async function main() {
         attendeeIds: [Kasun, Dilini, Tharindu, Nimali].map((p) => p.userId),
       });
     }
+    // today: something for the home page's timeline, open to the whole team
+    await meet(owner, {
+      title: "Morning planning",
+      startDate: day(0),
+      startTime: "08:30",
+      endTime: "09:15",
+      visibility: "everyone",
+    });
+    await meet(Ayesha, {
+      title: "Call with the bank about the POS machines",
+      startDate: day(0),
+      startTime: "11:00",
+      endTime: "12:00",
+      visibility: "everyone",
+    });
+    await meet(Kasun, {
+      title: "Island Foods: staging walkthrough",
+      startDate: day(0),
+      startTime: "15:00",
+      endTime: "16:30",
+      location: "Island Foods office, Colombo 3",
+      attendeeIds: [owner, Kasun, Dilini].map((p) => p.userId),
+    });
     await meet(owner, {
       title: "Website review with Island Foods",
       startDate: day(2),
