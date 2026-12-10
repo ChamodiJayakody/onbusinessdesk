@@ -1,4 +1,4 @@
-import { DEPARTMENTS, buildTheme, type DepartmentKey } from "@obd/domain";
+import { AVAILABLE_DEPARTMENTS, buildTheme, type DepartmentKey } from "@obd/domain";
 import { initials } from "@/lib/initials";
 import { themeStyle } from "@/lib/theme";
 
@@ -21,7 +21,7 @@ export function BrandPreview({
 }) {
   const theme = buildTheme(primary, secondary);
   const shown = name.trim() || "Your business";
-  const sections = DEPARTMENTS.filter((d) => departments.includes(d.key));
+  const sections = AVAILABLE_DEPARTMENTS.filter((d) => departments.includes(d.key));
   return (
     <div
       aria-hidden

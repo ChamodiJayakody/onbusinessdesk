@@ -52,10 +52,6 @@ export const organizations = pgTable(
       .default(sql`'{"annual":14,"casual":7,"sick":7}'::jsonb`),
     /** Which days count as working days for leave: "mon_fri", "mon_sat_half" or "mon_sat". */
     workWeek: text("work_week").notNull().default("mon_fri"),
-    departments: text("departments")
-      .array()
-      .notNull()
-      .default(sql`ARRAY['projects','finance','admin']::text[]`),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -67,10 +63,6 @@ export const organizations = pgTable(
       sql`${t.workWeek} in ('mon_fri','mon_sat_half','mon_sat')`,
     ),
     check("organizations_secondary_color_chk", sql`${t.secondaryColor} ~ '^#[0-9a-fA-F]{6}$'`),
-    check(
-      "organizations_departments_chk",
-      sql`${t.departments} <@ ARRAY['projects','finance','admin']::text[] AND 'admin' = ANY(${t.departments})`,
-    ),
     check("organizations_logo_size_chk", sql`length(${t.logoPng}) <= 170000`),
     check("organizations_tin_chk", sql`${t.tin} ~ '^[0-9]{9}$'`),
     check("organizations_series_chk", sql`${t.invoiceSeriesCode} ~ '^[A-Z0-9]{1,15}$'`),
@@ -1135,5 +1127,33 @@ export const leaveRequests = pgTable(
       "leave_requests_decided_chk",
       sql`${t.status} = 'cancelled' or (${t.status} in ('approved','declined')) = (${t.decidedAt} is not null)`,
     ),
+  ],
+);
+
+/**
+ * A business's departments (Blueprint §18.2 templates): one row per template key, with the name the
+ * business uses for it, a manager and whether it is switched on. Templates whose pages don't exist
+ * yet still get a row (switched on) so nothing is lost when their pages arrive. A business with no
+ * rows (only possible for rows written outside the app) is treated as having every template on.
+ */
+export const departments = pgTable(
+  "departments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    name: text("name").notNull(),
+    managerUserId: uuid("manager_user_id").references(() => users.id, { onDelete: "set null" }),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("departments_org_key_uq").on(t.orgId, t.key),
+    check("departments_key_chk", sql`${t.key} ~ '^[a-z][a-z0-9_-]{1,39}$'`),
+    check("departments_name_chk", sql`length(trim(${t.name})) between 1 and 60`),
+    check("departments_admin_on_chk", sql`${t.key} <> 'admin' or ${t.active}`),
   ],
 );

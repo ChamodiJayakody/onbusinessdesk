@@ -188,10 +188,13 @@ const SECTIONS: NavSection[] = [
 export function sidebarSections(
   access: Access,
   departments: readonly DepartmentKey[] = ALL_DEPARTMENTS,
+  /** Names the business gave its departments (Settings → Departments). */
+  names: Partial<Record<DepartmentKey, string>> = {},
 ): NavSection[] {
   return SECTIONS.filter((s) => !s.department || departments.includes(s.department))
     .map((section) => ({
       ...section,
+      title: (section.department && names[section.department]) || section.title,
       links: section.links.filter(
         (l) => !l.permission || Boolean(access.permissions[l.permission]),
       ),

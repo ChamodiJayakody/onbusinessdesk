@@ -2,6 +2,7 @@
 
 import {
   AppError,
+  updateDepartment,
   deleteInvoiceTemplate,
   renameOrganization,
   saveInvoiceTemplate,
@@ -55,9 +56,22 @@ export async function updateBrandAction(formData: FormData) {
   );
 }
 
-/** Switch departments on or off as the business grows. Switching off only hides the pages. */
-export async function updateDepartmentsAction(formData: FormData) {
-  await brandingChange({ departments: formData.getAll("departments").map(String) }, "departments");
+/** One department: its name, its manager and whether it is on. Switching off only hides pages. */
+export async function updateDepartmentAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  try {
+    await updateDepartment(getDb(), actor, org.id, String(formData.get("key") ?? ""), {
+      name: formData.get("name"),
+      managerUserId: formData.get("managerUserId"),
+      active: formData.get("active"),
+    });
+  } catch (e) {
+    if (e instanceof AppError)
+      redirect(`/dashboard/settings?tab=departments&error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  revalidatePath("/dashboard", "layout");
+  redirect(`/dashboard/settings?tab=departments&message=Saved`);
 }
 
 /** Settings → Tax: VAT registration, TIN, address, phone and the invoice series code. */

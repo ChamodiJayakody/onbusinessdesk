@@ -29,3 +29,4 @@ export * from "./bank";
 export * from "./deals";
 export * from "./celebrations";
 export * from "./leave";
+export * from "./departments";

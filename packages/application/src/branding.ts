@@ -8,6 +8,7 @@ import {
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
+import { activeDepartmentKeys, saveDepartmentChoice } from "./departments";
 import { AppError } from "./errors";
 import type { Actor } from "./organizations";
 
@@ -23,7 +24,7 @@ export function brandingFromRow(row: {
   logoPng: string | null;
   primaryColor: string | null;
   secondaryColor: string | null;
-  departments: string[];
+  departments: string[] | null;
 }): OrgBranding {
   return {
     logoPng: row.logoPng,
@@ -102,16 +103,18 @@ export async function updateBranding(
         logoPng: organizations.logoPng,
         primaryColor: organizations.primaryColor,
         secondaryColor: organizations.secondaryColor,
-        departments: organizations.departments,
+        departments: activeDepartmentKeys(),
       })
       .from(organizations)
       .where(eq(organizations.id, orgId));
 
     const next = brandingFromRow({ ...before!, ...patch });
+    const { departments: chosen, ...look } = patch;
     await tx
       .update(organizations)
-      .set({ ...patch, updatedAt: new Date() })
+      .set({ ...look, updatedAt: new Date() })
       .where(eq(organizations.id, orgId));
+    if (chosen) await saveDepartmentChoice(tx, orgId, chosen);
 
     await tx.insert(auditEvents).values({
       orgId,

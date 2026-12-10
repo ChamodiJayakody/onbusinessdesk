@@ -1,5 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
+import { DepartmentLabel } from "./department-names";
 
 /**
  * The top of every page: an optional back link, the department in small capitals,
@@ -25,7 +26,7 @@ export function PageHeader({
         <div className="min-w-0">
           {eyebrow && (
             <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-              {eyebrow}
+              <DepartmentLabel text={eyebrow} />
             </p>
           )}
           <h1 className="flex min-w-0 items-center gap-2 text-[22px] font-extrabold tracking-tight">
