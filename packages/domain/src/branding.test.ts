@@ -38,9 +38,13 @@ describe("departments", () => {
   it("defaults to all of them", () => {
     expect(normalizeDepartments(null)).toEqual(ALL_DEPARTMENTS);
   });
-  it("always keeps the required one and drops unknown keys", () => {
-    expect(normalizeDepartments(["finance", "nonsense"])).toEqual(["finance", "admin"]);
-    expect(normalizeDepartments([])).toEqual(["admin"]);
+  it("always keeps the required one and the ones without pages, and drops unknown keys", () => {
+    const noPagesYet = ["executive", "sales", "marketing", "people", "support"];
+    expect(normalizeDepartments(["finance", "nonsense"]).sort()).toEqual(
+      [...noPagesYet, "finance", "admin"].sort(),
+    );
+    expect(normalizeDepartments([]).sort()).toEqual([...noPagesYet, "admin"].sort());
+    expect(normalizeDepartments([]).includes("projects")).toBe(false);
   });
 });
 

@@ -36,6 +36,7 @@ import {
   createTask,
   decideQuote,
   decideLeave,
+  updateDepartment,
   requestLeave,
   inviteMember,
   issueInvoice,
@@ -1388,6 +1389,18 @@ async function main() {
       await ask(Dilini, "casual", 4, 1, { halfDay: "pm", reason: "Bank appointment" });
       await ask(owner, "annual", 20, 2);
     }
+
+    // ---------- departments: who runs what ----------
+    await updateDepartment(db, owner, o, "projects", {
+      name: "Operations",
+      managerUserId: Kasun.userId,
+      active: "on",
+    });
+    await updateDepartment(db, owner, o, "finance", {
+      name: "Finance & Accounting",
+      managerUserId: Ayesha.userId,
+      active: "on",
+    });
 
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {

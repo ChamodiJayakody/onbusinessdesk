@@ -12,47 +12,115 @@ export const LOGO_MAX_BYTES = 120_000;
 export const DEFAULT_PRIMARY = "#1e3a5f";
 export const DEFAULT_SECONDARY = "#1b1a18";
 
-export const DEPARTMENT_KEYS = ["projects", "finance", "admin"] as const;
+export const DEPARTMENT_KEYS = [
+  "executive",
+  "projects",
+  "sales",
+  "marketing",
+  "people",
+  "support",
+  "finance",
+  "admin",
+] as const;
 export type DepartmentKey = (typeof DEPARTMENT_KEYS)[number];
 
 export type DepartmentInfo = {
   key: DepartmentKey;
-  /** The sidebar section title (kept in step with apps/web/src/lib/navigation.ts). */
+  /** The default name; a business can rename it (sidebar section title). */
   title: string;
   description: string;
   /** Always on: Team and Settings live here, so a business cannot switch it off. */
   required: boolean;
+  /**
+   * Has pages yet. Departments without pages are hidden from the setup wizard and settings, and
+   * stay switched on, so they appear by themselves once their pages are added.
+   */
+  available: boolean;
 };
 
 export const DEPARTMENTS: readonly DepartmentInfo[] = [
+  {
+    key: "executive",
+    title: "Executive & Strategy",
+    description: "Goals, milestones and the owner's reports.",
+    required: false,
+    available: false,
+  },
   {
     key: "projects",
     title: "Operations",
     description: "Projects, clients and tasks.",
     required: false,
+    available: true,
+  },
+  {
+    key: "sales",
+    title: "Sales & CRM",
+    description: "Clients, deals and follow-ups.",
+    required: false,
+    available: false,
+  },
+  {
+    key: "marketing",
+    title: "Marketing & Growth",
+    description: "Campaigns and content planning.",
+    required: false,
+    available: false,
+  },
+  {
+    key: "people",
+    title: "People & HR",
+    description: "Staff directory, leave and onboarding.",
+    required: false,
+    available: false,
+  },
+  {
+    key: "support",
+    title: "Customer Support",
+    description: "Client tickets and replies.",
+    required: false,
+    available: false,
   },
   {
     key: "finance",
     title: "Finance & Accounting",
     description: "Invoices, payments, income and expenses.",
     required: false,
+    available: true,
   },
   {
     key: "admin",
     title: "IT & Administration",
     description: "Team and settings. Always on.",
     required: true,
+    available: true,
   },
 ];
+
+/** The departments a business can choose today (the ones with pages). */
+export const AVAILABLE_DEPARTMENTS: readonly DepartmentInfo[] = DEPARTMENTS.filter(
+  (d) => d.available,
+);
 
 /** Every business gets all departments unless it chose fewer. */
 export const ALL_DEPARTMENTS: DepartmentKey[] = DEPARTMENTS.map((d) => d.key);
 
-/** Keeps only known keys, removes duplicates and always includes the required ones. */
+export const isDepartmentKey = (v: string): v is DepartmentKey =>
+  (DEPARTMENT_KEYS as readonly string[]).includes(v);
+
+export const departmentInfo = (key: DepartmentKey): DepartmentInfo =>
+  DEPARTMENTS.find((d) => d.key === key)!;
+
+/**
+ * Keeps only known keys, removes duplicates and always includes the required ones and the ones
+ * without pages yet (they can't be chosen, so they stay on until they can).
+ */
 export function normalizeDepartments(input: readonly string[] | null | undefined): DepartmentKey[] {
   if (!input) return [...ALL_DEPARTMENTS];
   const wanted = new Set(input);
-  return DEPARTMENTS.filter((d) => d.required || wanted.has(d.key)).map((d) => d.key);
+  return DEPARTMENTS.filter((d) => d.required || !d.available || wanted.has(d.key)).map(
+    (d) => d.key,
+  );
 }
 
 // ---------- colours ----------

@@ -1,6 +1,7 @@
 import { displayName } from "@obd/domain";
 import type { WorkspaceOrg } from "@obd/application";
 import { cookies } from "next/headers";
+import { DepartmentNamesProvider } from "@/components/department-names";
 import { AppShell } from "@/components/app-shell";
 import { SIDEBAR_COOKIE, SIDEBAR_STYLE_COOKIE } from "@/lib/shell-cookies";
 import { sidebarSections } from "@/lib/navigation";
@@ -24,7 +25,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div style={themeStyle(org)} className="contents">
       <AppShell
-        sections={sidebarSections(access, org.departments)}
+        sections={sidebarSections(access, org.departments, org.departmentNames)}
         email={actor.email}
         myName={displayName(myName, actor.email)}
         avatar={avatarUrl(myAvatarVersion)}
@@ -37,7 +38,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         unreadChat={unreadChat}
         sidebarStyle={sidebarStyle}
       >
-        {children}
+        <DepartmentNamesProvider names={org.departmentNames ?? {}}>
+          {children}
+        </DepartmentNamesProvider>
       </AppShell>
     </div>
   );

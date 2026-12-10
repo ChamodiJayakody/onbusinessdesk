@@ -1,4 +1,5 @@
 import {
+  listDepartments,
   getBillingOverview,
   getStorageUsage,
   getTaxSettings,
@@ -8,7 +9,7 @@ import {
 import { TemplatePreview } from "@/components/settings/template-preview";
 import Link from "next/link";
 import { BillingView } from "@/components/billing/billing-view";
-import { DEPARTMENTS, formatBytes } from "@obd/domain";
+import { formatBytes } from "@obd/domain";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
 import { BrandForm } from "@/components/settings/brand-form";
@@ -17,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { logoUrl } from "@/lib/logo-url";
+import { selectClass } from "@/lib/labels";
 import { roleLabel } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/server/db";
@@ -25,7 +27,7 @@ import {
   deleteTemplateAction,
   renameOrganizationAction,
   setDefaultTemplateAction,
-  updateDepartmentsAction,
+  updateDepartmentAction,
   updateTaxAction,
   updateTimeBillingAction,
 } from "./actions";
@@ -63,11 +65,12 @@ export default async function SettingsPage({
       ? "business"
       : wanted;
   const db = getDb();
-  const [billing, tax, templates, timeBilling] = await Promise.all([
+  const [billing, tax, templates, timeBilling, depts] = await Promise.all([
     tab === "billing" ? getBillingOverview(db, actor, org.id) : null,
     tab === "tax" ? getTaxSettings(db, actor, org.id) : null,
     tab === "templates" ? listInvoiceTemplates(db, actor, org.id) : null,
     tab === "time" ? getTimeBilling(db, actor, org.id) : null,
+    tab === "departments" ? listDepartments(db, actor, org.id) : null,
   ]);
   const storage =
     tab === "storage" && canSeeStorage ? await getStorageUsage(getDb(), actor, org.id) : null;
@@ -179,55 +182,84 @@ export default async function SettingsPage({
           <CardHeader>
             <CardTitle>Departments</CardTitle>
             <CardDescription>
-              Switch departments on as your business grows. Switching one off only hides its pages;
-              nothing is deleted.
+              Name each department the way your business does, give it a manager, and switch it on
+              as you grow.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4">
             {notice}
-            <form action={updateDepartmentsAction} className="grid gap-3">
-              <ul className="grid gap-2">
-                {DEPARTMENTS.map((d) => {
-                  const on = org.departments.includes(d.key);
-                  return (
-                    <li key={d.key}>
-                      <label
-                        className={cn(
-                          "flex items-start gap-3 rounded-md border p-3",
-                          d.required || !canEdit
-                            ? "bg-muted"
-                            : "cursor-pointer hover:border-primary",
-                        )}
-                      >
+            <ul className="grid gap-3">
+              {depts?.departments.map((d) => (
+                <li key={d.key}>
+                  <form
+                    action={updateDepartmentAction}
+                    className={cn("grid gap-3 rounded-xl border p-4", !d.active && "bg-muted/60")}
+                  >
+                    <input type="hidden" name="key" value={d.key} />
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <span className="grid">
+                        <span className="font-bold">{d.name}</span>
+                        <span className="text-sm text-muted-foreground">
+                          {d.description}
+                          {d.name !== d.defaultName ? ` (${d.defaultName})` : ""}
+                        </span>
+                      </span>
+                      <label className="flex items-center gap-2 text-sm font-semibold">
                         <input
                           type="checkbox"
-                          name="departments"
-                          value={d.key}
-                          defaultChecked={on}
+                          name="active"
+                          defaultChecked={d.active}
                           disabled={d.required || !canEdit}
-                          className="mt-1 size-4 accent-primary"
+                          className="size-4 accent-primary"
                         />
-                        {d.required && <input type="hidden" name="departments" value={d.key} />}
-                        <span className="grid">
-                          <span className="font-bold">{d.title}</span>
-                          <span className="text-sm text-muted-foreground">{d.description}</span>
-                        </span>
+                        {d.required && <input type="hidden" name="active" value="on" />}
+                        {d.required ? "Always on" : "On"}
                       </label>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-xs text-muted-foreground">
-                More departments (Sales, Marketing, HR and others) are coming.
-              </p>
-              {canEdit ? (
-                <Button type="submit" className="w-fit">
-                  Save departments
-                </Button>
-              ) : (
-                readOnly
-              )}
-            </form>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-1.5">
+                        <Label htmlFor={`dept-name-${d.key}`}>Name</Label>
+                        <Input
+                          id={`dept-name-${d.key}`}
+                          name="name"
+                          defaultValue={d.name}
+                          placeholder={d.defaultName}
+                          maxLength={60}
+                          disabled={!canEdit}
+                        />
+                      </div>
+                      <div className="grid gap-1.5">
+                        <Label htmlFor={`dept-manager-${d.key}`}>Manager</Label>
+                        <select
+                          id={`dept-manager-${d.key}`}
+                          name="managerUserId"
+                          defaultValue={d.manager?.userId ?? ""}
+                          disabled={!canEdit}
+                          className={selectClass}
+                        >
+                          <option value="">No manager</option>
+                          {depts.people.map((p) => (
+                            <option key={p.userId} value={p.userId}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    {canEdit && (
+                      <Button type="submit" variant="outline" size="sm" className="w-fit">
+                        Save {d.name}
+                      </Button>
+                    )}
+                  </form>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              Switching a department off only hides its pages; nothing is deleted. More departments
+              (Sales &amp; CRM, People &amp; HR and others) appear here as they are added.
+            </p>
+            {!canEdit && readOnly}
           </CardContent>
         </Card>
       )}

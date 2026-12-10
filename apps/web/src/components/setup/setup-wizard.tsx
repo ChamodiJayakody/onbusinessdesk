@@ -3,7 +3,7 @@
 import {
   DEFAULT_PRIMARY,
   DEFAULT_SECONDARY,
-  DEPARTMENTS,
+  AVAILABLE_DEPARTMENTS,
   buildTheme,
   isHexColor,
   type DepartmentKey,
@@ -96,7 +96,9 @@ export function SetupWizard({
   const [logo, setLogo] = useState("");
   const [primary, setPrimary] = useState(DEFAULT_PRIMARY);
   const [secondary, setSecondary] = useState(DEFAULT_SECONDARY);
-  const [departments, setDepartments] = useState<DepartmentKey[]>(DEPARTMENTS.map((d) => d.key));
+  const [departments, setDepartments] = useState<DepartmentKey[]>(
+    AVAILABLE_DEPARTMENTS.map((d) => d.key),
+  );
 
   const colourOk = isHexColor(primary) && isHexColor(secondary);
   const theme = buildTheme(
@@ -253,7 +255,7 @@ export function SetupWizard({
               Switched-off departments are hidden from the sidebar. You can add them later.
             </p>
             <ul className="grid gap-2">
-              {DEPARTMENTS.map((d) => {
+              {AVAILABLE_DEPARTMENTS.map((d) => {
                 const on = departments.includes(d.key);
                 return (
                   <li key={d.key}>

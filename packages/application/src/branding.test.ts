@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { createDb, type Db } from "@obd/db";
+import { AVAILABLE_DEPARTMENTS } from "@obd/domain";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { updateBranding } from "./branding";
 import { AppError } from "./errors";
 import { createOrganization, getOrganizationForMember, listMyOrganizations } from "./organizations";
 
 const url = process.env.DATABASE_URL_APP;
+
+/** The departments a business can choose (the others stay on until they get pages). */
+const choosable = (keys: readonly string[] | undefined) =>
+  (keys ?? []).filter((k) => AVAILABLE_DEPARTMENTS.some((d) => d.key === k));
 
 /** A minimal PNG header of the given size: enough for the server's size check. */
 function logo(width: number, height: number): string {
@@ -32,12 +37,10 @@ describe.skipIf(!url)("business branding", () => {
 
   it("starts with the default look and every department", async () => {
     const org = await createOrganization(db, owner, { name: "Plain Co" });
-    expect(org.branding).toEqual({
-      logoPng: null,
-      primaryColor: null,
-      secondaryColor: null,
-      departments: ["projects", "finance", "admin"],
-    });
+    expect(org.branding).toMatchObject({ logoPng: null, primaryColor: null, secondaryColor: null });
+    expect(choosable(org.branding.departments)).toEqual(["projects", "finance", "admin"]);
+    // the ones without pages yet are on too, so they appear when their pages arrive
+    expect(org.branding.departments).toContain("people");
   });
 
   it("saves the wizard choices when the business is created", async () => {
@@ -49,7 +52,7 @@ describe.skipIf(!url)("business branding", () => {
       departments: ["finance"],
     });
     expect(org.branding.primaryColor).toBe("#0a7d5a");
-    expect(org.branding.departments).toEqual(["finance", "admin"]); // admin is always on
+    expect(choosable(org.branding.departments)).toEqual(["finance", "admin"]); // admin is always on
     const again = await getOrganizationForMember(db, owner, org.id);
     expect(again?.branding.logoPng).toBe(logo(256, 256));
     const listed = (await listMyOrganizations(db, owner)).find((o) => o.id === org.id);
@@ -65,7 +68,7 @@ describe.skipIf(!url)("business branding", () => {
       departments: [],
     });
     expect(org.branding.primaryColor).toBeNull();
-    expect(org.branding.departments).toEqual(["admin"]);
+    expect(choosable(org.branding.departments)).toEqual(["admin"]);
   });
 
   it("rejects a logo of the wrong size, a bad colour and nothing is created", async () => {
@@ -86,7 +89,7 @@ describe.skipIf(!url)("business branding", () => {
       secondaryColor: "#221018",
       departments: ["projects", "admin"],
     });
-    expect(next.departments).toEqual(["projects", "admin"]);
+    expect(choosable(next.departments)).toEqual(["projects", "admin"]);
     const got = await getOrganizationForMember(db, owner, org.id);
     expect(got?.branding.primaryColor).toBe("#aa3355");
   });
@@ -108,12 +111,12 @@ describe.skipIf(!url)("business branding", () => {
     });
     await updateBranding(db, owner, org.id, { departments: ["finance", "projects"] });
     const got = await getOrganizationForMember(db, owner, org.id);
-    expect(got?.branding.departments).toEqual(["projects", "finance", "admin"]);
+    expect(choosable(got?.branding.departments)).toEqual(["projects", "finance", "admin"]);
     expect(got?.branding.logoPng).toBe(logo(256, 256));
     expect(got?.branding.primaryColor).toBe("#0a7d5a");
     await updateBranding(db, owner, org.id, { logoPng: null, primaryColor: "#aa3355" });
     const after = await getOrganizationForMember(db, owner, org.id);
     expect(after?.branding.logoPng).toBeNull();
-    expect(after?.branding.departments).toEqual(["projects", "finance", "admin"]);
+    expect(choosable(after?.branding.departments)).toEqual(["projects", "finance", "admin"]);
   });
 });

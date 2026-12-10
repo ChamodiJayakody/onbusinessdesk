@@ -120,7 +120,7 @@ const CHAPTERS: Chapter[] = [
       {
         name: "Settings",
         href: "/dashboard/settings",
-        text: "Business details, logo and colours, departments, VAT, time tracking rates, invoice templates (including the Sri Lanka VAT template), finance categories, plan and storage.",
+        text: "Business details, logo and colours, departments (rename each one, give it a manager, switch it on or off), VAT, time tracking rates, invoice templates (including the Sri Lanka VAT template), finance categories, plan and storage.",
       },
       {
         name: "Your profile",

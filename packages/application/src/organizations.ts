@@ -12,6 +12,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "./errors";
 import { brandingFromRow, parseBranding, type OrgBranding } from "./branding";
+import { activeDepartmentKeys, saveDepartmentChoice } from "./departments";
 import { DEFAULT_CATEGORIES } from "./finance-defaults";
 
 /** Who is making the request. Comes from the verified login session, never from the browser form. */
@@ -32,7 +33,7 @@ const brandingColumns = {
   logoPng: organizations.logoPng,
   primaryColor: organizations.primaryColor,
   secondaryColor: organizations.secondaryColor,
-  departments: organizations.departments,
+  departments: activeDepartmentKeys(),
 };
 
 /**
@@ -68,8 +69,15 @@ export async function createOrganization(
 
     const [org] = await tx
       .insert(organizations)
-      .values({ id: orgId, name: parsed.data.name, ...branding })
-      .returning({ id: organizations.id, name: organizations.name, ...brandingColumns });
+      .values({
+        id: orgId,
+        name: parsed.data.name,
+        logoPng: branding.logoPng,
+        primaryColor: branding.primaryColor,
+        secondaryColor: branding.secondaryColor,
+      })
+      .returning({ id: organizations.id, name: organizations.name });
+    await saveDepartmentChoice(tx, orgId, branding.departments);
 
     await tx.insert(memberships).values({ orgId, userId: actor.userId, roleKey: "owner" });
     await tx.insert(financeCategories).values(DEFAULT_CATEGORIES.map((c) => ({ orgId, ...c })));
@@ -84,7 +92,7 @@ export async function createOrganization(
       data: { name: parsed.data.name, departments: branding.departments },
     });
 
-    return { id: org!.id, name: org!.name, roleKey: "owner", branding: brandingFromRow(org!) };
+    return { id: org!.id, name: org!.name, roleKey: "owner", branding };
   });
 }
 

@@ -20,6 +20,7 @@ import { AUTHZ_OPTIONS, type Access } from "./authorization";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import type { Actor } from "./organizations";
 import { unreadChatCount } from "./chat";
+import { activeDepartmentKeys, departmentNames } from "./departments";
 import { loadRunningTimer, type RunningTimer } from "./time";
 
 /** A business as the app frame needs it: no logo bytes, only a version for the logo's URL. */
@@ -32,6 +33,8 @@ export type WorkspaceOrg = {
   primaryColor: string | null;
   secondaryColor: string | null;
   departments: DepartmentKey[];
+  /** Names this business gave its departments (filled for the current business only). */
+  departmentNames?: Partial<Record<DepartmentKey, string>>;
   /** Changes when the logo changes; null when there is no logo. */
   logoVersion: string | null;
 };
@@ -73,7 +76,7 @@ export async function loadWorkspace(
         planKey: organizations.planKey,
         primaryColor: organizations.primaryColor,
         secondaryColor: organizations.secondaryColor,
-        departments: organizations.departments,
+        departments: activeDepartmentKeys(),
         // a short fingerprint instead of the logo itself (which can be ~100 KB)
         logoVersion: sql<string | null>`left(md5(${organizations.logoPng}), 10)`,
         myName: users.fullName,
@@ -91,7 +94,7 @@ export async function loadWorkspace(
     const myName = rows[0]?.myName ?? actor.name ?? null;
     const myAvatarVersion = rows[0]?.myAvatarVersion ?? null;
     const orgs: WorkspaceOrg[] = rows.flatMap((r) =>
-      r.id && r.name && r.roleKey && r.departments && r.planKey
+      r.id && r.name && r.roleKey && r.planKey
         ? [
             {
               id: r.id,
@@ -152,12 +155,21 @@ export async function loadWorkspace(
       roleKey: m.roleKey,
       permissions: effectivePermissions(m.roleKey, grants, AUTHZ_OPTIONS),
     };
-    const [runningTimer, unreadChat] = await Promise.all([
+    const [runningTimer, unreadChat, names] = await Promise.all([
       loadRunningTimer(tx, org.id, actor.userId),
       access.permissions["project.task.read"]
         ? unreadChatCount(tx, actor.userId, org.id, access.permissions["project.project.read"])
         : 0,
+      departmentNames(tx, org.id),
     ]);
-    return { myName, myAvatarVersion, orgs, org, access, runningTimer, unreadChat };
+    return {
+      myName,
+      myAvatarVersion,
+      orgs,
+      org: { ...org, departmentNames: names },
+      access,
+      runningTimer,
+      unreadChat,
+    };
   });
 }
