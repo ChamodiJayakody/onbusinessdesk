@@ -220,6 +220,7 @@ export function HomeView({
   weekMinutes = null,
   day = null,
   leave = null,
+  followUps = null,
   roleKey,
   actionsAllowed,
   today,
@@ -233,6 +234,8 @@ export function HomeView({
   day?: { day: string; now: string; events: DayEvent[] } | null;
   /** Who is off today, and leave requests waiting (null for people who don't approve). */
   leave?: { offToday: { userId: string; name: string }[]; toApprove: number | null } | null;
+  /** My follow-ups due today or late; null when I can't see clients. */
+  followUps?: { due: number; overdue: number } | null;
   roleKey?: RoleKey;
   actionsAllowed: QuickAction[];
   today: string;
@@ -251,6 +254,8 @@ export function HomeView({
   const lateProjects = s.projects?.dueSoon.filter((p) => p.overdue).length ?? 0;
   const toApprove = leave?.toApprove ?? 0;
   const unassigned = s.unassignedTasks ?? 0;
+  const followDue = followUps?.due ?? 0;
+  const followLate = followUps?.overdue ?? 0;
   const nowTime = day?.now ?? "00:00";
   const nextMeeting = day?.events.find((e) => !e.allDay && e.start && e.start >= nowTime);
 
@@ -269,30 +274,41 @@ export function HomeView({
             action: { label: "Open tasks", href: "/dashboard/tasks" },
             red: true,
           }
-        : toApprove > 0
+        : followLate > 0
           ? {
-              text: `${plural(toApprove, "leave request is", "leave requests are")} waiting for your answer.`,
-              action: { label: "Review", href: "/dashboard/leave" },
+              text: `${plural(followLate, "follow-up is", "follow-ups are")} late.`,
+              action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
+              red: true,
             }
-          : unassigned > 0
+          : toApprove > 0
             ? {
-                text: `${plural(unassigned, "task has", "tasks have")} no one working on ${unassigned === 1 ? "it" : "them"}.`,
-                action: { label: "Assign", href: "/dashboard/tasks?tab=open" },
+                text: `${plural(toApprove, "leave request is", "leave requests are")} waiting for your answer.`,
+                action: { label: "Review", href: "/dashboard/leave" },
               }
-            : dueToday > 0
+            : unassigned > 0
               ? {
-                  text: `${plural(dueToday, "task")} due today.`,
-                  action: { label: "Open tasks", href: "/dashboard/tasks" },
+                  text: `${plural(unassigned, "task has", "tasks have")} no one working on ${unassigned === 1 ? "it" : "them"}.`,
+                  action: { label: "Assign", href: "/dashboard/tasks?tab=open" },
                 }
-              : nextMeeting
+              : followDue > 0
                 ? {
-                    text: `Next up at ${nextMeeting.start}: ${nextMeeting.title}.`,
-                    action: {
-                      label: "Open",
-                      href: `/dashboard/calendar/events/${nextMeeting.id}`,
-                    },
+                    text: `${plural(followDue, "follow-up")} to do today.`,
+                    action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
                   }
-                : { text: "All clear today. Nothing needs you right now." };
+                : dueToday > 0
+                  ? {
+                      text: `${plural(dueToday, "task")} due today.`,
+                      action: { label: "Open tasks", href: "/dashboard/tasks" },
+                    }
+                  : nextMeeting
+                    ? {
+                        text: `Next up at ${nextMeeting.start}: ${nextMeeting.title}.`,
+                        action: {
+                          label: "Open",
+                          href: `/dashboard/calendar/events/${nextMeeting.id}`,
+                        },
+                      }
+                    : { text: "All clear today. Nothing needs you right now." };
   const allClear = !headline.action;
 
   // ---- 2. four numbers ----
@@ -322,19 +338,25 @@ export function HomeView({
       red: true,
       zero: overdueTasks === 0 && lateProjects === 0,
     },
-    (leave?.toApprove != null || s.unassignedTasks != null) && {
+    (leave?.toApprove != null || s.unassignedTasks != null || followUps) && {
       key: "waiting",
       label: "Waiting on you",
-      value: String(toApprove + unassigned),
+      value: String(toApprove + unassigned + followDue),
       sub:
         [
+          followDue ? plural(followDue, "follow-up") : null,
           toApprove ? plural(toApprove, "leave request") : null,
           unassigned ? `${unassigned} unassigned` : null,
         ]
           .filter(Boolean)
           .join(" · ") || null,
-      href: toApprove ? "/dashboard/leave" : "/dashboard/tasks?tab=open",
-      zero: toApprove + unassigned === 0,
+      href: followDue
+        ? "/dashboard/follow-ups"
+        : toApprove
+          ? "/dashboard/leave"
+          : "/dashboard/tasks?tab=open",
+      red: followLate > 0,
+      zero: toApprove + unassigned + followDue === 0,
     },
     finance && {
       key: "collect",

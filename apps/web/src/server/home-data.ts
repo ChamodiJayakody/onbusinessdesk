@@ -3,6 +3,7 @@ import {
   getFinanceDashboard,
   getHomeSummary,
   leaveAtAGlance,
+  myFollowUpsDue,
   myWeekMinutes,
   eventsOnDay,
   type Access,
@@ -22,12 +23,13 @@ export async function loadHomeData(actor: Actor, orgId: string, access: Access) 
   const db = getDb();
   const may = (p: keyof typeof access.permissions) => Boolean(access.permissions[p]);
 
-  const [s, finance, weekMinutes, day, leave] = await Promise.all([
+  const [s, finance, weekMinutes, day, leave, followUps] = await Promise.all([
     getHomeSummary(db, actor, orgId, today),
     may("finance.dashboard.read") ? getFinanceDashboard(db, actor, orgId, { month, today }) : null,
     may("project.task.read") ? myWeekMinutes(db, actor, orgId) : null,
     may("project.task.read") ? eventsOnDay(db, actor, orgId).catch(() => null) : null,
     leaveAtAGlance(db, actor, orgId).catch(() => null),
+    myFollowUpsDue(db, actor, orgId).catch(() => null),
   ]);
   const actionsAllowed = (
     [
@@ -46,6 +48,7 @@ export async function loadHomeData(actor: Actor, orgId: string, access: Access) 
     weekMinutes,
     day,
     leave,
+    followUps,
     roleKey: access.roleKey,
     actionsAllowed,
     today,

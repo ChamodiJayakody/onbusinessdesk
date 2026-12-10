@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { BackLink, PageHeader } from "@/components/page-header";
 import { DealForm } from "@/components/sales/deal-form";
+import { FollowUpsCard } from "@/components/sales/follow-ups-card";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -96,6 +97,13 @@ export default async function DealPage({
               )}
             </CardContent>
           </Card>
+
+          <FollowUpsCard
+            actor={actor}
+            orgId={org.id}
+            dealId={d.id}
+            back={`/dashboard/sales/${d.id}`}
+          />
 
           {d.canEdit ? (
             <Card>

@@ -16,21 +16,34 @@ type Chapter = { id: string; n: number; title: string; lead: string; pages: Page
 
 const CHAPTERS: Chapter[] = [
   {
-    id: "operations",
+    id: "sales",
     n: 4,
-    title: "Operations",
-    lead: "Where the work happens: who you work for, what you are selling, what has to be done and when.",
+    title: "Sales & CRM",
+    lead: "Winning work: who you are talking to, what you are chasing and what you promised to do next.",
     pages: [
-      {
-        name: "Clients",
-        href: "/dashboard/clients",
-        text: "Your customers and suppliers with their contact details. A client's page shows their projects, quotes and invoices together.",
-      },
       {
         name: "Sales pipeline",
         href: "/dashboard/sales",
         text: "Every deal you are chasing, as a board or a list: New lead → Contacted → Proposal sent → Negotiating → Won or Lost. Drag a card to move it. From a deal, turn a lead into a client, make a quote, or start a project once it is won.",
       },
+      {
+        name: "Follow-ups",
+        href: "/dashboard/follow-ups",
+        text: "Calls, meetings, emails and visits to make by a day, linked to a deal or client and given to someone. Tick them off as you go; late ones show in red and on Home.",
+      },
+      {
+        name: "Clients",
+        href: "/dashboard/clients",
+        text: "Your customers and suppliers with their contact details. A client's page shows their projects, quotes and invoices together.",
+      },
+    ],
+  },
+  {
+    id: "operations",
+    n: 5,
+    title: "Operations",
+    lead: "Where the work happens: projects, tasks, the team's calendar and time.",
+    pages: [
       {
         name: "Projects",
         href: "/dashboard/projects",
@@ -65,7 +78,7 @@ const CHAPTERS: Chapter[] = [
   },
   {
     id: "finance",
-    n: 5,
+    n: 6,
     title: "Finance & accounting",
     lead: "Follows the money from the price you offer to the rupee that lands in the bank.",
     pages: [
@@ -108,7 +121,7 @@ const CHAPTERS: Chapter[] = [
   },
   {
     id: "admin",
-    n: 6,
+    n: 7,
     title: "Administration",
     lead: "Owners and Admins set the business up and decide who can do what.",
     pages: [
@@ -174,6 +187,7 @@ const TOC = [
   { id: "start", label: "Getting started" },
   { id: "around", label: "Finding your way" },
   { id: "flow", label: "How it connects" },
+  { id: "sales", label: "Sales & CRM" },
   { id: "operations", label: "Operations" },
   { id: "finance", label: "Finance" },
   { id: "admin", label: "Administration" },
@@ -431,7 +445,7 @@ export default async function ManualPage() {
 
           <Section
             id="roles"
-            n={7}
+            n={8}
             title="Roles"
             lead="Each person has one role per business. “Their projects” means projects they are a member of."
           >

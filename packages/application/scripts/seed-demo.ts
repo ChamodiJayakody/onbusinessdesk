@@ -37,6 +37,7 @@ import {
   decideQuote,
   decideLeave,
   updateDepartment,
+  createFollowUp,
   requestLeave,
   inviteMember,
   issueInvoice,
@@ -1235,7 +1236,7 @@ async function main() {
       };
       const pick = [islandFoods, ceylonTea, greenMart, islandFoods];
       const c = (i: number) => pick[i % pick.length]!.id;
-      await deal(
+      const carePlan = await deal(
         owner,
         {
           title: "Annual website care plan",
@@ -1248,7 +1249,7 @@ async function main() {
         },
         "proposal",
       );
-      await deal(
+      const loyaltyApp = await deal(
         Kasun,
         {
           title: "Loyalty app for pharmacies",
@@ -1261,6 +1262,42 @@ async function main() {
         },
         "negotiation",
       );
+      // follow-ups: one late, two today, more coming up
+      await createFollowUp(db, owner, o, {
+        title: "Call Island Foods about the renewal",
+        kind: "call",
+        dueDate: day(-1),
+        dealId: carePlan,
+      });
+      await createFollowUp(db, owner, o, {
+        title: "Email the revised care plan quote",
+        kind: "email",
+        dueDate: day(0),
+        dueTime: "16:00",
+        dealId: carePlan,
+      });
+      await createFollowUp(db, owner, o, {
+        title: "Visit Ceylon Tea about the staff portal",
+        kind: "visit",
+        dueDate: day(0),
+        contactId: ceylonTea.id,
+        notes: "Bring the printed mock-ups.",
+      });
+      await createFollowUp(db, Kasun, o, {
+        title: "Loyalty app demo for the branch managers",
+        kind: "meeting",
+        dueDate: day(3),
+        dueTime: "10:30",
+        dealId: loyaltyApp,
+      });
+      await createFollowUp(db, owner, o, {
+        title: "Check in with Green Mart after the launch",
+        kind: "call",
+        dueDate: day(7),
+        contactId: greenMart.id,
+        assigneeId: Dilini.userId,
+      });
+
       await deal(Kasun, {
         title: "Online booking for Hill Country Hotel",
         leadName: "Hill Country Hotel",

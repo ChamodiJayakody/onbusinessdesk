@@ -29,6 +29,8 @@ export type NavIcon =
   | "expenses"
   | "bank"
   | "leave"
+  | "follow-ups"
+  | "dept-sales"
   | "manual"
   | "team"
   | "settings"
@@ -55,6 +57,31 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
+    title: "Sales & CRM",
+    icon: "dept-sales",
+    department: "sales",
+    links: [
+      {
+        href: "/dashboard/sales",
+        label: "Sales pipeline",
+        icon: "sales",
+        permission: "crm.contact.read",
+      },
+      {
+        href: "/dashboard/follow-ups",
+        label: "Follow-ups",
+        icon: "follow-ups",
+        permission: "crm.contact.read",
+      },
+      {
+        href: "/dashboard/clients",
+        label: "Clients",
+        icon: "clients",
+        permission: "crm.contact.read",
+      },
+    ],
+  },
+  {
     title: "Operations",
     icon: "dept-projects",
     department: "projects",
@@ -64,19 +91,6 @@ const SECTIONS: NavSection[] = [
         label: "Projects",
         icon: "projects",
         permission: "project.project.read",
-      },
-      // Clients live here until Sales & CRM gets its own pages
-      {
-        href: "/dashboard/clients",
-        label: "Clients",
-        icon: "clients",
-        permission: "crm.contact.read",
-      },
-      {
-        href: "/dashboard/sales",
-        label: "Sales pipeline",
-        icon: "sales",
-        permission: "crm.contact.read",
       },
       {
         href: "/dashboard/tasks",

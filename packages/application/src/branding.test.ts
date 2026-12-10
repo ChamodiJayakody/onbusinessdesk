@@ -38,7 +38,7 @@ describe.skipIf(!url)("business branding", () => {
   it("starts with the default look and every department", async () => {
     const org = await createOrganization(db, owner, { name: "Plain Co" });
     expect(org.branding).toMatchObject({ logoPng: null, primaryColor: null, secondaryColor: null });
-    expect(choosable(org.branding.departments)).toEqual(["projects", "finance", "admin"]);
+    expect(choosable(org.branding.departments)).toEqual(["projects", "sales", "finance", "admin"]);
     // the ones without pages yet are on too, so they appear when their pages arrive
     expect(org.branding.departments).toContain("people");
   });

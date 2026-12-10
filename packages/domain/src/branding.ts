@@ -58,7 +58,7 @@ export const DEPARTMENTS: readonly DepartmentInfo[] = [
     title: "Sales & CRM",
     description: "Clients, deals and follow-ups.",
     required: false,
-    available: false,
+    available: true,
   },
   {
     key: "marketing",
