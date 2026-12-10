@@ -29,6 +29,8 @@ import {
   CalendarDays,
   MessagesSquare,
   TrendingUp,
+  PhoneCall,
+  Handshake,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -55,6 +57,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   chat: MessagesSquare,
   bank: Landmark,
   sales: TrendingUp,
+  "follow-ups": PhoneCall,
   projects: FolderKanban,
   clients: Users,
   overview: ChartColumn,
@@ -67,6 +70,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   team: UsersRound,
   settings: Settings,
   "dept-projects": Briefcase,
+  "dept-sales": Handshake,
   "dept-finance": Landmark,
   "dept-admin": ServerCog,
 };

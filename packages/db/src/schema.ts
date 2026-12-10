@@ -1157,3 +1157,51 @@ export const departments = pgTable(
     check("departments_admin_on_chk", sql`${t.key} <> 'admin' or ${t.active}`),
   ],
 );
+
+/**
+ * A follow-up: a call, meeting, email or visit someone must make by a day (Sales & CRM), linked
+ * to a deal and/or a client. Done when `doneAt` is set.
+ */
+export const followUps = pgTable(
+  "follow_ups",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    kind: text("kind").notNull().default("call"),
+    dueDate: date("due_date").notNull(),
+    /** "14:30", or null for any time that day. */
+    dueTime: text("due_time"),
+    dealId: uuid("deal_id").references(() => deals.id, { onDelete: "cascade" }),
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "cascade" }),
+    assigneeId: uuid("assignee_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    notes: text("notes"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    doneBy: uuid("done_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("follow_ups_org_assignee_idx").on(t.orgId, t.assigneeId, t.dueDate),
+    index("follow_ups_org_deal_idx").on(t.orgId, t.dealId),
+    index("follow_ups_org_contact_idx").on(t.orgId, t.contactId),
+    check("follow_ups_title_chk", sql`length(trim(${t.title})) between 1 and 200`),
+    check("follow_ups_kind_chk", sql`${t.kind} in ('call','meeting','email','visit','other')`),
+    check(
+      "follow_ups_time_chk",
+      sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
+    ),
+    check("follow_ups_notes_chk", sql`length(${t.notes}) <= 1000`),
+    check(
+      "follow_ups_done_chk",
+      sql`(${t.doneAt} is null) = (${t.doneBy} is null) or ${t.doneBy} is null`,
+    ),
+  ],
+);

@@ -1,4 +1,5 @@
 import { AppError, dealsForContact, getContact } from "@obd/application";
+import { FollowUpsCard } from "@/components/sales/follow-ups-card";
 import { STAGE_LABELS } from "@obd/domain";
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
@@ -56,6 +57,14 @@ export default async function EditContactPage({
           )}
         </CardContent>
       </Card>
+      {contact.kind === "client" && access.permissions["crm.contact.read"] && (
+        <FollowUpsCard
+          actor={actor}
+          orgId={org.id}
+          contactId={contact.id}
+          back={`/dashboard/clients/${contact.id}`}
+        />
+      )}
       {contact.kind === "client" && access.permissions["crm.contact.read"] && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2">

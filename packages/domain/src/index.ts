@@ -15,3 +15,4 @@ export * from "./bank-csv";
 export * from "./sales";
 export * from "./celebrations";
 export * from "./leave";
+export * from "./followups";

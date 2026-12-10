@@ -50,7 +50,7 @@ export default async function ClientsPage({
 
   return (
     <div className="grid w-full gap-4">
-      <PageHeader eyebrow="Operations" title="Clients" />
+      <PageHeader eyebrow="Sales & CRM" title="Clients" />
       <SectionTabs tabs={tabs} active={tab} />
       <FormError message={sp.error} />
 

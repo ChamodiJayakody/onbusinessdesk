@@ -20,7 +20,7 @@ describe.skipIf(!url)("departments", () => {
   it("renames a department, gives it a manager and switches it off", async () => {
     const t = await makeTeam(db, "admin", "member");
     const first = await listDepartments(db, t.admin, t.orgId);
-    expect(first.departments.map((d) => d.key)).toEqual(["projects", "finance", "admin"]);
+    expect(first.departments.map((d) => d.key)).toEqual(["projects", "sales", "finance", "admin"]);
     expect(first.departments.every((d) => d.active)).toBe(true);
 
     await updateDepartment(db, t.admin, t.orgId, "projects", {
