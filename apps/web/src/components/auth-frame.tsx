@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EmberPage } from "./site/site-header";
+import { SitePage } from "./site/site-header";
 import { Logo } from "./logo";
 
 const QUESTIONS = [
@@ -21,30 +21,27 @@ export function AuthFrame({
   children: React.ReactNode;
 }) {
   return (
-    <EmberPage className="flex flex-col gap-9 pt-5">
-      <header className="mx-auto flex w-full max-w-[1040px] items-center rounded-2xl border border-white/10 bg-white/[0.05] py-2.5 pr-3 pl-5 backdrop-blur-md">
+    <SitePage className="flex flex-col gap-9 pt-5">
+      <header className="sticky top-3 z-30 mx-auto flex w-full max-w-[1040px] items-center rounded-full border border-white/70 bg-white/65 py-2 pr-3 pl-5 shadow-[0_1px_2px_rgb(23_24_28/0.04),0_10px_30px_rgb(23_24_28/0.08)] backdrop-blur-md">
         <Link href="/" aria-label="onbusinessdesk home">
-          <Logo tone="dark" />
+          <Logo tone="light" />
         </Link>
       </header>
       <div className="mx-auto flex w-full max-w-[1180px] flex-1 flex-wrap items-center justify-center gap-12">
         {hero && (
           <section className="hidden max-w-[560px] flex-[1_1_460px] flex-col gap-5 lg:flex">
-            <span className="inline-flex items-center gap-2 self-start rounded-full border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs font-bold tracking-[0.16em] text-[#e9d8c6] uppercase">
-              <span
-                aria-hidden
-                className="size-[7px] rounded-full bg-[#fb923c] shadow-[0_0_10px_#fb923c]"
-              />
+            <span className="inline-flex items-center gap-2 self-start rounded-full border border-[#e7e3dc] bg-white px-3.5 py-2 text-xs font-bold tracking-[0.16em] text-[#3c3f47] uppercase">
+              <span aria-hidden className="size-[7px] rounded-full bg-[#fb923c]" />
               Business OS for small teams
             </span>
-            <h1 className="text-[56px] leading-[1.03] font-extrabold tracking-[-0.035em] text-neutral-50">
+            <h1 className="text-[56px] leading-[1.03] font-extrabold tracking-[-0.035em] text-[#17181c]">
               Your whole business, on{" "}
               <span className="bg-gradient-to-r from-[#fbbf24] via-[#fb923c] to-[#f43f5e] bg-clip-text text-transparent">
                 one desk
               </span>
               <span className="text-[#fb923c]">.</span>
             </h1>
-            <p className="max-w-[500px] text-lg leading-relaxed text-neutral-400">
+            <p className="max-w-[500px] text-lg leading-relaxed text-[#5b5e66]">
               Projects, tasks, clients, invoices and payments in one place, with the right access
               for every person on your team.
             </p>
@@ -52,7 +49,7 @@ export function AuthFrame({
               {QUESTIONS.map((q) => (
                 <span
                   key={q.text}
-                  className={`${q.align} inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-neutral-100 shadow-[0_10px_30px_rgb(0_0_0/0.3)] backdrop-blur`}
+                  className={`${q.align} inline-flex items-center gap-2 rounded-full border border-[#e7e3dc] bg-white px-4 py-2.5 text-sm font-semibold text-[#17181c] shadow-[0_1px_2px_rgb(23_24_28/0.04),0_10px_30px_rgb(23_24_28/0.07)]`}
                 >
                   <span aria-hidden className={`size-[7px] rounded-full ${q.dot}`} />
                   {q.text}
@@ -61,10 +58,10 @@ export function AuthFrame({
             </div>
           </section>
         )}
-        <main className="w-full max-w-[440px] rounded-2xl bg-card p-7 shadow-[0_30px_80px_rgb(0_0_0/0.5)] ring-1 ring-white/10 sm:p-8">
+        <main className="w-full max-w-[440px] rounded-2xl bg-card p-7 border border-[#e7e3dc] shadow-[0_2px_4px_rgb(23_24_28/0.04),0_24px_60px_rgb(23_24_28/0.10)] sm:p-8">
           {children}
         </main>
       </div>
-    </EmberPage>
+    </SitePage>
   );
 }

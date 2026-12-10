@@ -241,27 +241,3 @@
     transform: translateY(-8px);
   }
 }
-
-/*
- * Pages outside a business (front page, sign in, your businesses, setting one up) sit on the
- * Dark Ember background. Text on the page itself is light; anything on a white card keeps the
- * normal dark text, so forms and previews read as before.
- */
-[data-ember] {
-  --foreground: #f4efe9;
-  --muted-foreground: #b6aca3;
-  --border: rgb(255 255 255 / 0.12);
-  --primary: #fbbf24;
-  --primary-foreground: #1b1206;
-  --ring: #fbbf24;
-  color: var(--foreground);
-}
-[data-ember] :is(.bg-card, [data-light]) {
-  --foreground: #17181c;
-  --muted-foreground: #5b5e66;
-  --border: #e5e2dc;
-  --primary: #1e3a5f;
-  --primary-foreground: #ffffff;
-  --ring: #1e3a5f;
-  color: var(--foreground);
-}
