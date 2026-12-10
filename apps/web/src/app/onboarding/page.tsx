@@ -1,4 +1,4 @@
-import { EmberPage, SiteHeader } from "@/components/site/site-header";
+import { SitePage, SiteHeader } from "@/components/site/site-header";
 import { SetupWizard } from "@/components/setup/setup-wizard";
 import { loadMyWorkspace } from "@/server/session";
 import { createOrganizationAction } from "./actions";
@@ -12,7 +12,7 @@ export default async function OnboardingPage({
   const { error } = await searchParams;
   const hasBusiness = orgs.length > 0;
   return (
-    <EmberPage>
+    <SitePage>
       <SiteHeader />
       <main className="mt-10">
         <SetupWizard
@@ -22,6 +22,6 @@ export default async function OnboardingPage({
           email={actor.email}
         />
       </main>
-    </EmberPage>
+    </SitePage>
   );
 }

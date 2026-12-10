@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { DarkEmberBackground } from "@/components/background-gradient/dark-ember-background";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
 
-/** The dark glass bar at the top of the public pages: the logo on the left, links on the right. */
+/** The see-through pill at the top of the public pages: the logo on the left, links on the right. */
 export function SiteHeader({ children }: { children?: React.ReactNode }) {
   return (
-    <header className="relative z-20 mx-auto flex w-full max-w-[1100px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] py-2 pr-2 pl-4 shadow-[0_10px_30px_rgb(0_0_0/0.25)] backdrop-blur-md">
+    <header className="sticky top-3 z-30 mx-auto flex w-full max-w-[1100px] items-center gap-3 rounded-full border border-white/70 bg-white/65 py-1.5 pr-1.5 pl-4 shadow-[0_1px_2px_rgb(23_24_28/0.04),0_10px_30px_rgb(23_24_28/0.08)] backdrop-blur-md">
       <Link href="/" aria-label="onbusinessdesk home">
-        <Logo tone="dark" />
+        <Logo tone="light" />
       </Link>
       <div className="ml-auto flex items-center gap-2">{children}</div>
     </header>
@@ -16,11 +15,20 @@ export function SiteHeader({ children }: { children?: React.ReactNode }) {
 }
 
 /**
- * Every page outside a business (the front page, sign in, your businesses, setting one up)
- * sits on the Dark Ember background. `data-ember` switches the page text to light colours
- * (see globals.css); white cards on it keep their normal colours.
+ * Every page outside a business (the front page, sign in, your businesses, setting one up):
+ * a plain warm page; the content sits on white grid cards with soft shadows. Buttons and links
+ * use dark ink instead of the app's blue, so nothing blue shows before you're in a business.
+ * (The Dark Ember background in components/background-gradient is kept for later.)
  */
-export function EmberPage({
+const INK = {
+  "--primary": "#17181c",
+  "--primary-foreground": "#ffffff",
+  "--ring": "#17181c",
+  "--secondary": "#f1ede6",
+  "--secondary-foreground": "#17181c",
+} as React.CSSProperties;
+
+export function SitePage({
   className,
   children,
 }: {
@@ -28,11 +36,11 @@ export function EmberPage({
   children: React.ReactNode;
 }) {
   return (
-    <DarkEmberBackground
-      data-ember=""
-      className={cn("min-h-screen px-4 pt-4 pb-12 sm:px-8", className)}
+    <div
+      style={INK}
+      className={cn("min-h-screen bg-[#f3f1ec] px-4 pt-4 pb-12 text-[#17181c] sm:px-8", className)}
     >
       {children}
-    </DarkEmberBackground>
+    </div>
   );
 }
