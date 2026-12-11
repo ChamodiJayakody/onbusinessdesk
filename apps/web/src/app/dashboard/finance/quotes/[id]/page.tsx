@@ -167,7 +167,7 @@ export default async function QuotePage({
       )}
 
       {/* the quote itself: this part is what gets printed */}
-      <Card className="print:border-0 print:shadow-none">
+      <Card data-paper className="print:border-0 print:shadow-none">
         <CardContent className="grid gap-8 p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <p className="text-lg font-semibold">{q.business}</p>

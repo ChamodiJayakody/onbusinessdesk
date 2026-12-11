@@ -353,3 +353,69 @@
     0 12px 32px rgb(22 51 68 / 0.07);
   backdrop-filter: blur(18px) saturate(1.2);
 }
+
+/*
+ * The Synthex look on every page inside a business. Pages build their cards from the shared
+ * Card component or a plain "rounded + border + bg-card" box; both become frosted glass here,
+ * so every page picks the look up without its own changes. Menus and pop-ups (absolute or fixed)
+ * stay solid so they stay readable.
+ */
+[data-app-shell]
+  main
+  :is(
+    [data-slot="card"],
+    .rounded-lg.border.bg-card,
+    .rounded-xl.border.bg-card,
+    .rounded-2xl.border.bg-card
+  ):not(.absolute, .fixed, [data-paper]) {
+  background: rgb(255 255 255 / 0.66);
+  border-color: rgb(255 255 255 / 0.85);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px color-mix(in oklab, var(--sx-ink) 5%, transparent),
+    0 10px 28px color-mix(in oklab, var(--sx-ink) 7%, transparent);
+}
+[data-app-shell]
+  main
+  :is([data-slot="card"], .rounded-xl.border.bg-card, .rounded-2xl.border.bg-card):not(
+    .absolute,
+    .fixed
+  ) {
+  border-radius: 20px;
+}
+[data-app-shell] main .rounded-lg.border.bg-card:not(.absolute, .fixed) {
+  border-radius: 14px;
+}
+/* a card inside a card: a touch whiter, no shadow of its own */
+[data-app-shell]
+  main
+  :is([data-slot="card"], .border.bg-card)
+  :is(.rounded-lg.border.bg-card, .rounded-xl.border.bg-card):not(.absolute, .fixed) {
+  background: rgb(255 255 255 / 0.75);
+  box-shadow: none;
+  border-color: color-mix(in oklab, var(--sx-ink) 8%, transparent);
+}
+/* big figures on any page (totals, balances, counts): thin Urbanist like Home */
+[data-app-shell] main :is(.text-xl.font-bold, .text-2xl, .text-3xl, .text-4xl).tabular-nums {
+  font-family: var(--font-figures);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+}
+[data-app-shell] main .text-xl.font-bold.tabular-nums {
+  font-size: 1.65rem;
+}
+/* tables: a light header row and hairline dividers */
+[data-app-shell] main table thead tr {
+  background: transparent;
+}
+[data-app-shell] main table th {
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+/* cooler neutrals that sit with the wash, in the light (Synthex) sidebar */
+[data-app-shell][data-sidebar="light"] main {
+  --muted: color-mix(in oklab, var(--primary) 6%, #eef2f3);
+  --muted-foreground: color-mix(in oklab, var(--primary) 22%, #535e67); /* 5.4:1 on white */
+  --border: color-mix(in oklab, var(--primary) 9%, #e2e8ea);
+  --input: color-mix(in oklab, var(--primary) 12%, #d6dde0);
+}

@@ -105,7 +105,7 @@ export default async function InvoicePage({
       )}
 
       {/* The invoice itself: this part is what gets printed. */}
-      <Card className="print:border-0 print:shadow-none">
+      <Card data-paper className="print:border-0 print:shadow-none">
         <CardContent className="grid gap-8 p-8">
           <p className="-mt-4 -mb-4 text-xs text-muted-foreground print:hidden">
             Template: {inv.look.name}

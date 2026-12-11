@@ -52,12 +52,7 @@ function Stat({
         >
           {label}
         </span>
-        <span
-          className={cn(
-            "block truncate text-[22px] font-extrabold tracking-tight tabular-nums",
-            danger && "text-destructive",
-          )}
-        >
+        <span className={cn("figures block truncate text-[26px]", danger && "text-destructive")}>
           {value}
         </span>
       </span>
