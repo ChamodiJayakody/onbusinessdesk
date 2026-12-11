@@ -23,11 +23,14 @@ export function LeaveForm({
   action,
   today,
   workWeek,
+  closedDays = [],
   left,
 }: {
   action: (formData: FormData) => Promise<void>;
   today: string;
   workWeek: WorkWeek;
+  /** Holidays the business closes on (YYYY-MM-DD), which don't use up leave. */
+  closedDays?: string[];
   /** Days left this year for each limited kind (counting waiting requests). */
   left: Partial<Record<LeaveType, number>>;
 }) {
@@ -41,8 +44,9 @@ export function LeaveForm({
     endDate: oneDay ? start : end,
     halfDay: oneDay && half ? half : null,
   };
-  const problem = start && end ? leaveDatesProblem(r, workWeek) : null;
-  const days = start && end && !problem ? leaveDays(r, workWeek) : 0;
+  const closed = new Set(closedDays);
+  const problem = start && end ? leaveDatesProblem(r, workWeek, closed) : null;
+  const days = start && end && !problem ? leaveDays(r, workWeek, closed) : 0;
   const remaining = isLimitedLeaveType(type) ? left[type] : undefined;
   const over = remaining !== undefined && days > remaining;
 

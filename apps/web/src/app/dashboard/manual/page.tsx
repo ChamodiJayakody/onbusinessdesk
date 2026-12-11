@@ -62,23 +62,46 @@ const CHAPTERS: Chapter[] = [
       {
         name: "Calendar",
         href: "/dashboard/calendar",
-        text: "Everything with a date in one place: events, task and project dates, invoices due and approved leave. Month or Agenda view; filter by kind or show only your things.",
+        text: "Everything with a date in one place: events, task and project dates, invoices due, approved leave and holidays. Month or Agenda view; filter by kind or show only your things.",
       },
       {
         name: "Timesheets",
         href: "/dashboard/time",
         text: "Your week of logged time, day by day. Fix an entry or add time you forgot to track. Billable time on hourly projects can be turned into an invoice.",
       },
+    ],
+  },
+  {
+    id: "people",
+    n: 6,
+    title: "People & HR",
+    lead: "Who works here, their time off, the holidays, and getting new people started.",
+    pages: [
+      {
+        name: "Staff directory",
+        href: "/dashboard/people",
+        text: "Everyone in the business by department, with job title, manager, kind of job, how long they have worked here and work phone. Each person fills in their own private details (personal phone and email, address, emergency contact). Only they and HR see those; HR also keeps private notes. Roles and access stay in Team & access, so an Admin who manages access doesn't see private details unless the Owner gives them HR.",
+      },
       {
         name: "Leave",
         href: "/dashboard/leave",
-        text: "Ask for annual, casual, sick, unpaid or other leave, for whole days or half a day. See what is left, who is away, and the state of your requests. Owners and Admins approve requests and set allowances and the working week.",
+        text: "Ask for annual, casual, sick, unpaid or other leave, for whole days or half a day. See what is left, who is away, and the state of your requests. Your manager approves your requests (or your department's manager if you have none); HR sees and decides every request and sets allowances and the working week. Holidays the business closes on don't count.",
+      },
+      {
+        name: "Holidays",
+        href: "/dashboard/holidays",
+        text: "Poya days, public and mercantile holidays and the business's own days off, by year. HR adds Sri Lanka's gazetted list in one click (choosing every public holiday, or Poya and mercantile days only), marks the days the business stays open, and adds its own. Holidays also show in the Calendar and on Home.",
+      },
+      {
+        name: "Onboarding",
+        href: "/dashboard/onboarding",
+        text: "A checklist for each new person: appointment letter, EPF and ETF, accounts, meeting the team. HR changes the steps for each person and ticks theirs off; the new person sees their checklist and ticks the steps meant for them.",
       },
     ],
   },
   {
     id: "finance",
-    n: 6,
+    n: 7,
     title: "Finance & accounting",
     lead: "Follows the money from the price you offer to the rupee that lands in the bank.",
     pages: [
@@ -121,14 +144,14 @@ const CHAPTERS: Chapter[] = [
   },
   {
     id: "admin",
-    n: 7,
+    n: 8,
     title: "Administration",
     lead: "Owners and Admins set the business up and decide who can do what.",
     pages: [
       {
-        name: "Team",
+        name: "Team & access",
         href: "/dashboard/members",
-        text: "Everyone in the business and their role. Invite by email, link or join code; change roles; give one person an extra permission; disable someone who has left.",
+        text: "Everyone in the business and their role. Invite by email, link or join code; change roles; give one person an extra permission (such as HR, to see private staff details and run onboarding); disable someone who has left.",
       },
       {
         name: "Settings",
@@ -149,13 +172,13 @@ const ROLES: { key: RoleKey; name: string; sees: string; can: string }[] = [
     key: "owner",
     name: "Owner",
     sees: "Everything",
-    can: "Everything, including plan and billing",
+    can: "Everything, including plan, billing and HR (private staff details, onboarding)",
   },
   {
     key: "admin",
     name: "Admin",
     sees: "All projects, clients, team and settings",
-    can: "Run the team and settings, approve leave. Finance only if the Owner grants it",
+    can: "Run the team and settings, approve leave and set holidays. Finance and HR only if the Owner grants them",
   },
   {
     key: "finance_manager",
@@ -189,6 +212,7 @@ const TOC = [
   { id: "flow", label: "How it connects" },
   { id: "sales", label: "Sales & CRM" },
   { id: "operations", label: "Operations" },
+  { id: "people", label: "People & HR" },
   { id: "finance", label: "Finance" },
   { id: "admin", label: "Administration" },
   { id: "roles", label: "Roles" },
@@ -319,7 +343,10 @@ export default async function ManualPage() {
           >
             <ul className="grid gap-2 text-sm sm:grid-cols-2">
               {[
-                ["Sidebar sections", "Operations, Finance & Accounting, IT & Administration."],
+                [
+                  "Sidebar sections",
+                  "Sales & CRM, Operations, People & HR, Finance & Accounting, IT & Administration.",
+                ],
                 ["Collapse button", "Top of the sidebar: shrink it to icons."],
                 ["Business switcher", "Bottom of the sidebar: your business and role."],
                 [
@@ -445,7 +472,7 @@ export default async function ManualPage() {
 
           <Section
             id="roles"
-            n={8}
+            n={9}
             title="Roles"
             lead="Each person has one role per business. “Their projects” means projects they are a member of."
           >

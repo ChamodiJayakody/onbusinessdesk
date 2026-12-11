@@ -68,7 +68,7 @@ function CancelButton({ id }: { id: string }) {
   );
 }
 
-/** Leave: your allowance, asking for days off, who is away, and approvals for Owners and Admins. */
+/** Leave: your allowance, asking for days off, who is away, and approvals for HR and managers. */
 export default async function LeavePage({
   searchParams,
 }: {
@@ -83,7 +83,7 @@ export default async function LeavePage({
   return (
     <div className="grid w-full max-w-[1200px] gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageHeader eyebrow="Operations" title="Leave" />
+        <PageHeader eyebrow="People & HR" title="Leave" />
         <nav
           aria-label="Year"
           className="flex items-center gap-1 rounded-xl border bg-muted/70 p-1"
@@ -139,7 +139,7 @@ export default async function LeavePage({
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="grid gap-4">
-          {p.canManage && (
+          {p.canDecide && (
             <TintCard tint="amber" icon={Hourglass} title="Waiting for your answer">
               {p.toApprove.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No requests waiting.</p>
@@ -237,8 +237,14 @@ export default async function LeavePage({
             )}
           </TintCard>
 
-          {p.canManage && p.all.length > 0 && (
-            <TintCard tint="purple" icon={Plane} title={`Everyone's leave in ${p.year}`}>
+          {p.canDecide && p.all.length > 0 && (
+            <TintCard
+              tint="purple"
+              icon={Plane}
+              title={
+                p.canManage ? `Everyone's leave in ${p.year}` : `Your team's leave in ${p.year}`
+              }
+            >
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
@@ -279,11 +285,26 @@ export default async function LeavePage({
 
         <div className="grid gap-4">
           <section className="rounded-xl border bg-card p-4">
-            <h2 className="mb-3 font-bold">Ask for leave</h2>
+            <h2 className="mb-1 font-bold">Ask for leave</h2>
+            <p className="mb-3 text-xs text-muted-foreground">
+              {p.approver ? (
+                <>{p.approver.name} approves your requests. </>
+              ) : (
+                <>Your requests go to whoever runs HR. </>
+              )}
+              Holidays we close on don&apos;t count.{" "}
+              <Link
+                href="/dashboard/holidays"
+                className="font-semibold underline-offset-2 hover:underline"
+              >
+                See holidays
+              </Link>
+            </p>
             <LeaveForm
               action={requestLeaveAction}
               today={p.today}
               workWeek={p.workWeek}
+              closedDays={p.closedDays}
               left={left}
             />
           </section>

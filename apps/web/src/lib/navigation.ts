@@ -4,8 +4,8 @@ import { ALL_DEPARTMENTS, type DepartmentKey, type PermissionKey } from "@obd/do
 /**
  * Sidebar sections follow the department templates in Blueprint §18.2 (decided at the 17 Nov 2026
  * progress meeting). A link shows only if the person holds its permission, and a section shows only if
- * it has at least one visible link. Templates with no pages yet (Executive & Strategy, Operations,
- * Sales & CRM, Marketing & Growth, People & HR, Customer Support) stay hidden until they get pages.
+ * it has at least one visible link. Templates with no pages yet (Executive & Strategy, Marketing &
+ * Growth, Customer Support) stay hidden until they get pages.
  *
  * These are navigation sections only. Putting people *in* departments (membership, managers,
  * department-scoped data) is phase 2. Pages and use cases still check every permission themselves.
@@ -31,6 +31,10 @@ export type NavIcon =
   | "leave"
   | "follow-ups"
   | "dept-sales"
+  | "people"
+  | "holidays"
+  | "onboarding"
+  | "dept-people"
   | "manual"
   | "team"
   | "settings"
@@ -116,11 +120,36 @@ const SECTIONS: NavSection[] = [
         icon: "time",
         permission: "project.task.read",
       },
+    ],
+  },
+  {
+    title: "People & HR",
+    icon: "dept-people",
+    department: "people",
+    links: [
+      {
+        href: "/dashboard/people",
+        label: "Staff directory",
+        icon: "people",
+        permission: "hr.staff.read",
+      },
       {
         href: "/dashboard/leave",
         label: "Leave",
         icon: "leave",
         permission: "iam.member.read",
+      },
+      {
+        href: "/dashboard/holidays",
+        label: "Holidays",
+        icon: "holidays",
+        permission: "hr.staff.read",
+      },
+      {
+        href: "/dashboard/onboarding",
+        label: "Onboarding",
+        icon: "onboarding",
+        permission: "hr.staff.read",
       },
     ],
   },
@@ -184,7 +213,12 @@ const SECTIONS: NavSection[] = [
     icon: "dept-admin",
     department: "admin",
     links: [
-      { href: "/dashboard/members", label: "Team", icon: "team", permission: "iam.member.read" },
+      {
+        href: "/dashboard/members",
+        label: "Team & access",
+        icon: "team",
+        permission: "iam.member.read",
+      },
       {
         href: "/dashboard/settings",
         label: "Settings",

@@ -8,7 +8,9 @@ import {
   type Tx,
 } from "@obd/db";
 import {
+  addDays,
   dateIn,
+  daysBetween,
   displayName,
   HALF_DAYS,
   isLimitedLeaveType,
@@ -32,14 +34,18 @@ import { AppError } from "./errors";
 import { optionalText, parseInput } from "./input";
 import { scopeOf } from "./invoices";
 import type { Actor } from "./organizations";
+import { closedDaysBetween, holidaysBetween, leaveApproverOf, leaveReportsOf } from "./people";
 import type { Person } from "./tasks";
 
 /**
- * Leave requests. Until the permission sheet gets its own rows:
+ * Leave requests (People & HR):
  *  - everyone in the business may ask for their own leave and sees who is off (approved leave)
- *  - people who can change roles (Owners and Admins) see every request, approve or decline
- *    them, and set the yearly allowances and the working week
- * Only managers see the kind of leave and the reason on someone else's request.
+ *  - people with `hr.leave.manage` (Owners and Admins, or anyone the Owner gives it to) see every
+ *    request, approve or decline them, and set the yearly allowances and the working week
+ *  - a person's manager (Staff directory), or their department's manager when they have none,
+ *    sees and decides that person's requests
+ * Only those approvers see the kind of leave and the reason on someone else's request. Holidays the
+ * business closes on don't use up leave.
  */
 
 const NOT_FOUND = () => new AppError("NOT_FOUND", "Leave request not found.");
@@ -47,9 +53,12 @@ const FORBIDDEN = () => new AppError("FORBIDDEN", "You don't have permission to 
 
 async function rights(tx: Tx, actor: Actor, orgId: string) {
   await authorize(tx, actor, orgId, "iam.member.read");
-  const manage = await scopeOf(tx, actor, orgId, "iam.member.change_role");
-  return { canManage: manage === "ALL" };
+  const manage = await scopeOf(tx, actor, orgId, "hr.leave.manage");
+  const reports = await leaveReportsOf(tx, orgId, actor.userId);
+  return { canManage: manage === "ALL", reports };
 }
+type Rights = Awaited<ReturnType<typeof rights>>;
+const approves = (r: Rights, userId: string) => r.canManage || r.reports.has(userId);
 
 async function orgLeave(tx: Tx, orgId: string) {
   const [org] = await tx
@@ -125,8 +134,14 @@ export type LeavePage = {
   toApprove: LeaveRequestRow[];
   /** Approved leave from today on, for everyone. */
   upcoming: LeaveRequestRow[];
-  /** Everyone's leave this year (managers only, else empty). */
+  /** Everyone's leave this year (HR), or your team's (managers), else empty. */
   all: LeaveRequestRow[];
+  /** Holidays the business closes on, from today to the end of next year. */
+  closedDays: string[];
+  /** Who approves your requests (your manager), or null when HR does. */
+  approver: Person | null;
+  /** You decide leave for some people (HR or a manager). */
+  canDecide: boolean;
   canManage: boolean;
 };
 
@@ -169,9 +184,10 @@ type Row = {
   createdAt: Date;
 };
 
-function toRow(r: Row, actor: Actor, canManage: boolean, today: string): LeaveRequestRow {
+function toRow(r: Row, actor: Actor, rt: Rights, today: string): LeaveRequestRow {
   const mine = r.userId === actor.userId;
-  const seeDetail = mine || canManage;
+  const canManage = rt.canManage;
+  const seeDetail = mine || approves(rt, r.userId);
   const status = r.status as LeaveStatus;
   return {
     id: r.id,
@@ -190,7 +206,7 @@ function toRow(r: Row, actor: Actor, canManage: boolean, today: string): LeaveRe
     canCancel:
       (mine || canManage) &&
       (status === "pending" || (status === "approved" && r.startDate > today)),
-    canDecide: canManage && status === "pending",
+    canDecide: approves(rt, r.userId) && status === "pending",
   };
 }
 
@@ -202,7 +218,10 @@ export async function getLeave(
   input: unknown = {},
 ): Promise<LeavePage> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    const { canManage } = await rights(tx, actor, orgId);
+    const rt = await rights(tx, actor, orgId);
+    const { canManage } = rt;
+    const team = [...rt.reports];
+    const decides = canManage || team.length > 0;
     const q = parseInput(pageInput, input ?? {});
     const { today, allowances, workWeek } = await orgLeave(tx, orgId);
     const year = q.year ?? Number(today.slice(0, 4));
@@ -213,7 +232,8 @@ export async function getLeave(
       .from(leaveRequests)
       .innerJoin(users, eq(users.id, leaveRequests.userId))
       .$dynamic();
-    const map = (rows: Row[]) => rows.map((r) => toRow(r, actor, canManage, today));
+    const map = (rows: Row[]) => rows.map((r) => toRow(r, actor, rt, today));
+    const whose = canManage ? undefined : inArray(leaveRequests.userId, team);
 
     const mine = map(
       await base
@@ -242,17 +262,17 @@ export async function getLeave(
         .orderBy(asc(leaveRequests.startDate))
         .limit(50),
     );
-    const toApprove = canManage
+    const toApprove = decides
       ? map(
           await tx
             .select(rowColumns)
             .from(leaveRequests)
             .innerJoin(users, eq(users.id, leaveRequests.userId))
-            .where(and(eq(leaveRequests.orgId, orgId), eq(leaveRequests.status, "pending")))
+            .where(and(eq(leaveRequests.orgId, orgId), eq(leaveRequests.status, "pending"), whose))
             .orderBy(asc(leaveRequests.startDate)),
         )
       : [];
-    const all = canManage
+    const all = decides
       ? map(
           await tx
             .select(rowColumns)
@@ -263,6 +283,7 @@ export async function getLeave(
                 eq(leaveRequests.orgId, orgId),
                 gte(leaveRequests.endDate, from),
                 lte(leaveRequests.startDate, to),
+                whose,
               ),
             )
             .orderBy(desc(leaveRequests.startDate))
@@ -297,15 +318,24 @@ export async function getLeave(
       toApprove,
       upcoming,
       all,
+      closedDays: [
+        ...(await closedDaysBetween(tx, orgId, today, `${Number(today.slice(0, 4)) + 1}-12-31`)),
+      ].sort(),
+      approver: await leaveApproverOf(tx, orgId, actor.userId),
+      canDecide: decides,
       canManage,
     };
   });
 }
 
-/** For Home: who is off today, and (for managers) how many requests wait for a decision. */
+/**
+ * For Home: who is off today, how many requests wait for your decision (null if you decide none),
+ * and today's or the next holiday within a week.
+ */
 export async function leaveAtAGlance(db: Db, actor: Actor, orgId: string) {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    const { canManage } = await rights(tx, actor, orgId);
+    const rt = await rights(tx, actor, orgId);
+    const decides = rt.canManage || rt.reports.size > 0;
     const { today } = await orgLeave(tx, orgId);
     const off = await tx
       .select({ userId: users.id, fullName: users.fullName, email: users.email })
@@ -319,15 +349,25 @@ export async function leaveAtAGlance(db: Db, actor: Actor, orgId: string) {
           gte(leaveRequests.endDate, today),
         ),
       );
-    const [waiting] = canManage
+    const [waiting] = decides
       ? await tx
           .select({ n: sql<number>`count(*)::int` })
           .from(leaveRequests)
-          .where(and(eq(leaveRequests.orgId, orgId), eq(leaveRequests.status, "pending")))
+          .where(
+            and(
+              eq(leaveRequests.orgId, orgId),
+              eq(leaveRequests.status, "pending"),
+              rt.canManage ? undefined : inArray(leaveRequests.userId, [...rt.reports]),
+            ),
+          )
       : [{ n: 0 }];
+    const [next] = await holidaysBetween(tx, orgId, today, addDays(today, 7));
     return {
       offToday: off.map((p) => ({ userId: p.userId, name: displayName(p.fullName, p.email) })),
-      toApprove: canManage ? (waiting?.n ?? 0) : null,
+      toApprove: decides ? (waiting?.n ?? 0) : null,
+      holiday: next
+        ? { name: next.name, date: next.date, inDays: daysBetween(today, next.date).length - 1 }
+        : null,
     };
   });
 }
@@ -371,7 +411,7 @@ const requestInput = z.object({
   reason: optionalText(1000),
 });
 
-/** Ask for leave for yourself. It waits for an Owner or Admin to approve it. */
+/** Ask for leave for yourself. It waits for your manager or HR to approve it. */
 export async function requestLeave(db: Db, actor: Actor, orgId: string, input: unknown) {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     await rights(tx, actor, orgId);
@@ -382,9 +422,10 @@ export async function requestLeave(db: Db, actor: Actor, orgId: string, input: u
       halfDay: q.halfDay,
     };
     const { allowances, workWeek } = await orgLeave(tx, orgId);
-    const problem = leaveDatesProblem(r, workWeek);
+    const closed = await closedDaysBetween(tx, orgId, r.startDate, r.endDate);
+    const problem = leaveDatesProblem(r, workWeek, closed);
     if (problem) throw new AppError("VALIDATION", problem);
-    const days = leaveDays(r, workWeek);
+    const days = leaveDays(r, workWeek, closed);
 
     const clash = await tx
       .select({ id: leaveRequests.id })
@@ -480,13 +521,14 @@ const decideInput = z.object({
   note: optionalText(500),
 });
 
-/** Approve or decline a waiting request (Owners and Admins). */
+/** Approve or decline a waiting request (HR, or the person's manager). */
 export async function decideLeave(db: Db, actor: Actor, orgId: string, id: string, input: unknown) {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    const { canManage } = await rights(tx, actor, orgId);
-    if (!canManage) throw FORBIDDEN();
+    const rt = await rights(tx, actor, orgId);
+    if (!rt.canManage && rt.reports.size === 0) throw FORBIDDEN();
     const q = parseInput(decideInput, input);
     const row = await loadRequest(tx, orgId, id);
+    if (!approves(rt, row.userId)) throw NOT_FOUND();
     if (row.status !== "pending")
       throw new AppError("VALIDATION", "This request has already been decided.");
     if (q.decision === "approve") {
@@ -530,7 +572,7 @@ const settingsInput = z.object({
   workWeek: z.enum(WORK_WEEKS, "Choose the working week"),
 });
 
-/** The yearly allowances and which days are working days (Owners and Admins). */
+/** The yearly allowances and which days are working days (HR). */
 export async function updateLeaveSettings(db: Db, actor: Actor, orgId: string, input: unknown) {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     const { canManage } = await rights(tx, actor, orgId);

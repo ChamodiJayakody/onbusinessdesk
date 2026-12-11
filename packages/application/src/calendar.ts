@@ -34,6 +34,7 @@ import { AppError } from "./errors";
 import { isUuid, optionalText, optionalUuid, parseInput } from "./input";
 import { covers, myProjectIds, scopeOf } from "./invoices";
 import { leaveBetween } from "./leave";
+import { holidaysBetween } from "./people";
 import type { Actor } from "./organizations";
 import type { Person } from "./tasks";
 
@@ -363,6 +364,26 @@ export async function getCalendar(
           end: null,
           href: "/dashboard/leave",
           sub: null,
+          done: false,
+          overdue: false,
+        });
+      }
+    }
+
+    // holidays go with leave (days off): everyone sees them, even in "only mine"
+    if (wanted.has("leave")) {
+      for (const h of await holidaysBetween(tx, orgId, q.from, q.to)) {
+        items.push({
+          key: `holiday:${h.id}`,
+          kind: "leave",
+          id: h.id,
+          title: h.name,
+          days: [h.date],
+          allDay: true,
+          start: null,
+          end: null,
+          href: "/dashboard/holidays",
+          sub: h.dayOff ? "Holiday" : "Holiday (we're open)",
           done: false,
           overdue: false,
         });

@@ -20,7 +20,7 @@ import { DEMO_NAME, removeDemoBusinesses } from "./demo-cleanup";
 import { createDb } from "@obd/db";
 import { config } from "dotenv";
 import postgres from "postgres";
-import { parseEstimate, weekStart } from "@obd/domain";
+import { parseEstimate, SRI_LANKA_HOLIDAYS, weekStart } from "@obd/domain";
 import {
   acceptInvitation,
   addProjectMember,
@@ -38,6 +38,13 @@ import {
   decideLeave,
   updateDepartment,
   createFollowUp,
+  getOnboarding,
+  importSriLankaHolidays,
+  listStaff,
+  setOnboardingStepDone,
+  startOnboarding,
+  updateStaffPrivate,
+  updateStaffWork,
   requestLeave,
   inviteMember,
   issueInvoice,
@@ -1394,12 +1401,26 @@ async function main() {
         where org_id = ${o} and user_id = ${Nimali.userId}`;
     }
 
+    // ---------- holidays: Sri Lanka's gazetted days for this year and the next ----------
+    for (const year of Object.keys(SRI_LANKA_HOLIDAYS)) {
+      await importSriLankaHolidays(db, owner, o, { year, set: "all" });
+    }
+    const holidayDates = new Set(
+      Object.values(SRI_LANKA_HOLIDAYS)
+        .flat()
+        .map((h) => h.date),
+    );
+
     // ---------- leave: someone away today, more coming up, two requests waiting ----------
     {
-      /** The first Monday-to-Friday day on or after the offset. */
+      /** The first working day (not a weekend or a holiday) on or after the offset. */
       const weekday = (offset: number) => {
         let o2 = offset;
-        while ([0, 6].includes(new Date(`${day(o2)}T00:00:00Z`).getUTCDay())) o2++;
+        while (
+          [0, 6].includes(new Date(`${day(o2)}T00:00:00Z`).getUTCDay()) ||
+          holidayDates.has(day(o2))
+        )
+          o2++;
         return o2;
       };
       const ask = async (
@@ -1438,6 +1459,76 @@ async function main() {
       managerUserId: Ayesha.userId,
       active: "on",
     });
+
+    // ---------- People & HR: the staff directory, private details, onboarding ----------
+    {
+      const { departments } = await listStaff(db, owner, o);
+      const dep = (name: string) => departments.find((d) => d.name === name)?.id ?? "";
+      const work = (who: Actor, values: Record<string, string>) =>
+        updateStaffWork(db, owner, o, who.userId, values);
+      await work(owner, {
+        jobTitle: "Managing Director",
+        employmentType: "full_time",
+        startDate: day(-6 * 365),
+        workPhone: "011 234 5678",
+      });
+      await work(Nimali, {
+        jobTitle: "Office Manager",
+        departmentId: dep("IT & Administration"),
+        managerUserId: owner.userId,
+        employmentType: "full_time",
+        startDate: day(-4 * 365),
+        workPhone: "011 234 5679",
+      });
+      await work(Kasun, {
+        jobTitle: "Project Manager",
+        departmentId: dep("Operations"),
+        managerUserId: owner.userId,
+        employmentType: "full_time",
+        startDate: day(-3 * 365 - 40),
+        workPhone: "077 345 6789",
+      });
+      await work(Ayesha, {
+        jobTitle: "Accountant",
+        departmentId: dep("Finance & Accounting"),
+        managerUserId: owner.userId,
+        employmentType: "full_time",
+        startDate: day(-2 * 365),
+      });
+      await work(Dilini, {
+        jobTitle: "UI Designer",
+        departmentId: dep("Operations"),
+        managerUserId: Kasun.userId,
+        employmentType: "full_time",
+        startDate: day(-400),
+      });
+      await work(Tharindu, {
+        jobTitle: "Junior Developer",
+        departmentId: dep("Operations"),
+        managerUserId: Kasun.userId,
+        employmentType: "intern",
+        startDate: day(-45),
+      });
+      await updateStaffPrivate(db, owner, o, owner.userId, {
+        personalPhone: "077 111 2233",
+        homeAddress: "12 Lake Road, Kandy",
+        emergencyName: "Sunethra Perera",
+        emergencyRelation: "Wife",
+        emergencyPhone: "077 444 5566",
+      });
+      await updateStaffPrivate(db, Dilini, o, Dilini.userId, {
+        personalPhone: "071 987 6543",
+        emergencyName: "Ruwan Fernando",
+        emergencyRelation: "Father",
+        emergencyPhone: "071 222 3344",
+      });
+      // Tharindu joined six weeks ago: half his checklist is done
+      await startOnboarding(db, owner, o, Tharindu.userId);
+      const [list] = (await getOnboarding(db, owner, o)).checklists;
+      for (const step of list?.steps.slice(0, 5) ?? []) {
+        await setOnboardingStepDone(db, owner, o, step.id, true);
+      }
+    }
 
     // ---------- people waiting to join ----------
     await inviteMember(db, owner, o, {

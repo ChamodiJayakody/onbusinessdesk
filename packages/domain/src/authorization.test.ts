@@ -3,18 +3,18 @@ import { canAssignRole, effectivePermissions, resolveScope, scopeCovers } from "
 import { PERMISSIONS, ROLE_KEYS, ROLE_PERMISSIONS, type PermissionKey } from "./permissions";
 
 describe("permission catalogue", () => {
-  it("matches the final sheet (79 permissions, counts per role)", () => {
-    expect(Object.keys(PERMISSIONS)).toHaveLength(79);
+  it("matches the final sheet (82 permissions: 79 + 3 People & HR rows, counts per role)", () => {
+    expect(Object.keys(PERMISSIONS)).toHaveLength(82);
     const counts = Object.fromEntries(
       ROLE_KEYS.map((r) => [r, Object.keys(ROLE_PERMISSIONS[r]).length]),
     );
     expect(counts).toEqual({
-      owner: 79,
-      admin: 39,
-      finance_manager: 47,
-      project_manager: 34,
-      member: 14,
-      viewer: 6,
+      owner: 82,
+      admin: 42,
+      finance_manager: 50,
+      project_manager: 37,
+      member: 17,
+      viewer: 7,
     });
   });
 
@@ -65,6 +65,7 @@ describe("effectivePermissions", () => {
   it("lists what a Viewer can do in the pilot", () => {
     expect(Object.keys(effectivePermissions("viewer")).sort()).toEqual([
       "file.file.read",
+      "hr.staff.read",
       "iam.member.read",
       "iam.role.read",
       "org.settings.read",

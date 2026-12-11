@@ -20,7 +20,13 @@ describe.skipIf(!url)("departments", () => {
   it("renames a department, gives it a manager and switches it off", async () => {
     const t = await makeTeam(db, "admin", "member");
     const first = await listDepartments(db, t.admin, t.orgId);
-    expect(first.departments.map((d) => d.key)).toEqual(["projects", "sales", "finance", "admin"]);
+    expect(first.departments.map((d) => d.key)).toEqual([
+      "projects",
+      "sales",
+      "people",
+      "finance",
+      "admin",
+    ]);
     expect(first.departments.every((d) => d.active)).toBe(true);
 
     await updateDepartment(db, t.admin, t.orgId, "projects", {
@@ -44,7 +50,7 @@ describe.skipIf(!url)("departments", () => {
     expect(ws.org?.departmentNames?.projects).toBe("Delivery");
     expect(ws.org?.departments).toContain("projects");
     expect(ws.org?.departments).not.toContain("finance");
-    expect(ws.org?.departments).toContain("people"); // no pages yet: stays on
+    expect(ws.org?.departments).toContain("support"); // no pages yet: stays on
 
     // the setup/settings switches keep names and managers
     await updateBranding(db, t.owner, t.orgId, { departments: ["projects", "finance"] });
@@ -71,7 +77,7 @@ describe.skipIf(!url)("departments", () => {
       ),
     ).toBe("VALIDATION");
     // departments without pages yet can't be changed
-    expect(await code(updateDepartment(db, t.admin, t.orgId, "people", { active: "" }))).toBe(
+    expect(await code(updateDepartment(db, t.admin, t.orgId, "support", { active: "" }))).toBe(
       "NOT_FOUND",
     );
     expect(await code(updateDepartment(db, t.admin, t.orgId, "nonsense", { active: "on" }))).toBe(

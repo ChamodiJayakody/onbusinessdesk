@@ -1205,3 +1205,127 @@ export const followUps = pgTable(
     ),
   ],
 );
+
+/**
+ * Staff details for one person in one business (People & HR). The first group is the staff
+ * directory everyone can see; the private group (personal contact, address, emergency contact, HR
+ * notes) is shown only to the person themselves and to people with `hr.staff.manage`.
+ */
+export const staffProfiles = pgTable(
+  "staff_profiles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // directory
+    jobTitle: text("job_title"),
+    departmentId: uuid("department_id").references(() => departments.id, { onDelete: "set null" }),
+    managerUserId: uuid("manager_user_id").references(() => users.id, { onDelete: "set null" }),
+    employmentType: text("employment_type"),
+    startDate: date("start_date"),
+    workPhone: text("work_phone"),
+    // private
+    personalPhone: text("personal_phone"),
+    personalEmail: text("personal_email"),
+    homeAddress: text("home_address"),
+    emergencyName: text("emergency_name"),
+    emergencyRelation: text("emergency_relation"),
+    emergencyPhone: text("emergency_phone"),
+    hrNotes: text("hr_notes"),
+    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("staff_profiles_org_user_uq").on(t.orgId, t.userId),
+    index("staff_profiles_org_manager_idx").on(t.orgId, t.managerUserId),
+    check(
+      "staff_profiles_type_chk",
+      sql`${t.employmentType} is null or ${t.employmentType} in ('full_time','part_time','contract','intern')`,
+    ),
+    check(
+      "staff_profiles_not_own_manager_chk",
+      sql`${t.managerUserId} is distinct from ${t.userId}`,
+    ),
+    check("staff_profiles_title_chk", sql`length(${t.jobTitle}) <= 80`),
+    check(
+      "staff_profiles_short_chk",
+      sql`greatest(length(${t.workPhone}), length(${t.personalPhone}), length(${t.emergencyPhone}), length(${t.emergencyRelation})) <= 40`,
+    ),
+    check(
+      "staff_profiles_mid_chk",
+      sql`greatest(length(${t.personalEmail}), length(${t.emergencyName})) <= 120`,
+    ),
+    check("staff_profiles_address_chk", sql`length(${t.homeAddress}) <= 300`),
+    check("staff_profiles_notes_chk", sql`length(${t.hrNotes}) <= 2000`),
+  ],
+);
+
+/** A day the business is closed or marks: Poya days, public holidays, its own holidays. */
+export const publicHolidays = pgTable(
+  "public_holidays",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    date: date("date").notNull(),
+    name: text("name").notNull(),
+    kind: text("kind").notNull().default("public"),
+    /** The business is closed, so leave doesn't count this day. */
+    dayOff: boolean("day_off").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("public_holidays_org_date_name_uq").on(t.orgId, t.date, t.name),
+    check("public_holidays_name_chk", sql`length(trim(${t.name})) between 1 and 80`),
+    check("public_holidays_kind_chk", sql`${t.kind} in ('poya','public','mercantile','company')`),
+  ],
+);
+
+/** One new person's onboarding checklist. */
+export const onboardingChecklists = pgTable(
+  "onboarding_checklists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("onboarding_checklists_org_user_uq").on(t.orgId, t.userId)],
+);
+
+/** A step on an onboarding checklist, ticked by HR or by the new person. */
+export const onboardingSteps = pgTable(
+  "onboarding_steps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    checklistId: uuid("checklist_id")
+      .notNull()
+      .references(() => onboardingChecklists.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    owner: text("owner").notNull().default("hr"),
+    position: integer("position").notNull().default(0),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    doneBy: uuid("done_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("onboarding_steps_checklist_idx").on(t.checklistId, t.position),
+    check("onboarding_steps_label_chk", sql`length(trim(${t.label})) between 1 and 160`),
+    check("onboarding_steps_owner_chk", sql`${t.owner} in ('hr','person')`),
+  ],
+);

@@ -31,3 +31,4 @@ export * from "./celebrations";
 export * from "./leave";
 export * from "./departments";
 export * from "./followups";
+export * from "./people";

@@ -3,6 +3,7 @@ import { formatEstimate, type RoleKey } from "@obd/domain";
 import {
   ArrowRight,
   CalendarClock,
+  CalendarHeart,
   CircleAlert,
   Hourglass,
   ListChecks,
@@ -221,6 +222,7 @@ export function HomeView({
   day = null,
   leave = null,
   followUps = null,
+  onboarding = 0,
   roleKey,
   actionsAllowed,
   today,
@@ -232,8 +234,14 @@ export function HomeView({
   weekMinutes?: number | null;
   /** Today's events and the time now; null when I can't see the calendar. */
   day?: { day: string; now: string; events: DayEvent[] } | null;
-  /** Who is off today, and leave requests waiting (null for people who don't approve). */
-  leave?: { offToday: { userId: string; name: string }[]; toApprove: number | null } | null;
+  /** Who is off today, leave requests waiting (null for people who don't approve), next holiday. */
+  leave?: {
+    offToday: { userId: string; name: string }[];
+    toApprove: number | null;
+    holiday?: { name: string; date: string; inDays: number } | null;
+  } | null;
+  /** Your own onboarding steps still to do. */
+  onboarding?: number;
   /** My follow-ups due today or late; null when I can't see clients. */
   followUps?: { due: number; overdue: number } | null;
   roleKey?: RoleKey;
@@ -290,25 +298,30 @@ export function HomeView({
                   text: `${plural(unassigned, "task has", "tasks have")} no one working on ${unassigned === 1 ? "it" : "them"}.`,
                   action: { label: "Assign", href: "/dashboard/tasks?tab=open" },
                 }
-              : followDue > 0
+              : onboarding > 0
                 ? {
-                    text: `${plural(followDue, "follow-up")} to do today.`,
-                    action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
+                    text: `Welcome! ${plural(onboarding, "onboarding step")} for you to finish.`,
+                    action: { label: "Open checklist", href: "/dashboard/onboarding" },
                   }
-                : dueToday > 0
+                : followDue > 0
                   ? {
-                      text: `${plural(dueToday, "task")} due today.`,
-                      action: { label: "Open tasks", href: "/dashboard/tasks" },
+                      text: `${plural(followDue, "follow-up")} to do today.`,
+                      action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
                     }
-                  : nextMeeting
+                  : dueToday > 0
                     ? {
-                        text: `Next up at ${nextMeeting.start}: ${nextMeeting.title}.`,
-                        action: {
-                          label: "Open",
-                          href: `/dashboard/calendar/events/${nextMeeting.id}`,
-                        },
+                        text: `${plural(dueToday, "task")} due today.`,
+                        action: { label: "Open tasks", href: "/dashboard/tasks" },
                       }
-                    : { text: "All clear today. Nothing needs you right now." };
+                    : nextMeeting
+                      ? {
+                          text: `Next up at ${nextMeeting.start}: ${nextMeeting.title}.`,
+                          action: {
+                            label: "Open",
+                            href: `/dashboard/calendar/events/${nextMeeting.id}`,
+                          },
+                        }
+                      : { text: "All clear today. Nothing needs you right now." };
   const allClear = !headline.action;
 
   // ---- 2. four numbers ----
@@ -515,6 +528,26 @@ export function HomeView({
               </Link>
             )}
           </div>
+
+          {/* the next holiday this week */}
+          {leave?.holiday && (
+            <Link
+              href="/dashboard/holidays"
+              className="flex items-center gap-2 text-sm text-muted-foreground"
+            >
+              <CalendarHeart className="size-4 text-brand" aria-hidden />
+              <span>
+                <span className="font-semibold text-foreground">
+                  {leave.holiday.inDays === 0
+                    ? "Today"
+                    : leave.holiday.inDays === 1
+                      ? "Tomorrow"
+                      : `In ${leave.holiday.inDays} days`}
+                </span>
+                : {leave.holiday.name}
+              </span>
+            </Link>
+          )}
 
           {/* 6. who is away, as faces */}
           {away.length > 0 && (

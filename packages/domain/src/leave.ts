@@ -69,13 +69,25 @@ export function daysBetween(from: string, to: string): string[] {
   return out;
 }
 
-/** How many working days a request uses: half a day, or the working days in the range. */
+/** Days the business is closed (its public holidays), which leave doesn't use up. */
+export type ClosedDays = ReadonlySet<string>;
+const NO_CLOSED_DAYS: ClosedDays = new Set();
+
+/** 0 on a weekend day or a holiday, else the working-day weight. */
+export const dayWeight = (iso: string, week: WorkWeek, closed: ClosedDays = NO_CLOSED_DAYS) =>
+  closed.has(iso) ? 0 : workingWeight(iso, week);
+
+/**
+ * How many working days a request uses: half a day, or the working days in the range. Holidays the
+ * business closes on don't count.
+ */
 export function leaveDays(
   r: { startDate: string; endDate: string; halfDay?: HalfDay | null },
   week: WorkWeek,
+  closed: ClosedDays = NO_CLOSED_DAYS,
 ): number {
-  if (r.halfDay) return Math.min(workingWeight(r.startDate, week), 0.5);
-  return daysBetween(r.startDate, r.endDate).reduce((s, d) => s + workingWeight(d, week), 0);
+  if (r.halfDay) return Math.min(dayWeight(r.startDate, week, closed), 0.5);
+  return daysBetween(r.startDate, r.endDate).reduce((s, d) => s + dayWeight(d, week, closed), 0);
 }
 
 export const MAX_LEAVE_SPAN_DAYS = 90;
@@ -84,13 +96,17 @@ export const MAX_LEAVE_SPAN_DAYS = 90;
 export function leaveDatesProblem(
   r: { startDate: string; endDate: string; halfDay?: HalfDay | null },
   week: WorkWeek,
+  closed: ClosedDays = NO_CLOSED_DAYS,
 ): string | null {
   if (r.endDate < r.startDate) return "The last day can't be before the first day.";
   if (r.halfDay && r.endDate !== r.startDate)
     return "A half day must start and end on the same day.";
   if (daysBetween(r.startDate, r.endDate).length > MAX_LEAVE_SPAN_DAYS)
     return `Ask for at most ${MAX_LEAVE_SPAN_DAYS} days at a time.`;
-  if (leaveDays(r, week) === 0) return "Those days are not working days.";
+  if (leaveDays(r, week, closed) === 0)
+    return closed.size && leaveDays(r, week) > 0
+      ? "Those days are holidays, so you don't need leave."
+      : "Those days are not working days.";
   return null;
 }
 
