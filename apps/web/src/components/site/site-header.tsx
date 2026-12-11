@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/cn";
 import { PlusGridBackground } from "./plus-grid-background";
+import { ScrollReveal } from "./scroll-reveal";
 
 /** The see-through pill at the top of the public pages: the logo on the left, links on the right. */
 export function SiteHeader({ children }: { children?: React.ReactNode }) {
@@ -40,11 +41,12 @@ export function SitePage({
     <div
       style={INK}
       className={cn(
-        "relative isolate min-h-screen bg-[#faf9f6] px-4 pt-4 pb-12 text-[#17181c] sm:px-8",
+        "relative isolate min-h-screen bg-white px-4 pt-4 pb-12 text-[#17181c] sm:px-8",
         className,
       )}
     >
       <PlusGridBackground />
+      <ScrollReveal />
       {children}
     </div>
   );
