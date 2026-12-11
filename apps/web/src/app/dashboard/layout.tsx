@@ -15,7 +15,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     await requireActiveOrg();
   const cookieStore = await cookies();
   const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
-  const sidebarStyle = cookieStore.get(SIDEBAR_STYLE_COOKIE)?.value === "light" ? "light" : "dark";
+  const sidebarStyle = cookieStore.get(SIDEBAR_STYLE_COOKIE)?.value === "dark" ? "dark" : "light";
   const toBusiness = (o: WorkspaceOrg) => ({
     id: o.id,
     name: o.name,

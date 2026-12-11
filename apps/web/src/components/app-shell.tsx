@@ -193,7 +193,7 @@ export function AppShell({
   initialCollapsed,
   runningTimer,
   unreadChat = 0,
-  sidebarStyle = "dark",
+  sidebarStyle = "light",
   children,
 }: {
   sections: NavSection[];
@@ -208,7 +208,7 @@ export function AppShell({
   runningTimer: RunningTimer | null;
   /** Unread chat messages: a badge on the Chat link. */
   unreadChat?: number;
-  /** Dark or light sidebar: each person's choice (profile menu). */
+  /** Light (the default) or dark sidebar: each person's choice (profile menu). */
   sidebarStyle?: "dark" | "light";
   children: React.ReactNode;
 }) {
@@ -344,7 +344,7 @@ export function AppShell({
           ) : (
             <div key={section.title ?? "personal"} className="grid gap-1">
               {section.title && (
-                <p className="px-3 pt-3 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-frame-muted uppercase">
+                <p className="px-3 pt-3 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-frame-muted uppercase in-data-[sidebar=light]:text-[11.5px] in-data-[sidebar=light]:font-medium in-data-[sidebar=light]:tracking-normal in-data-[sidebar=light]:normal-case">
                   {section.title}
                 </p>
               )}
@@ -400,16 +400,16 @@ export function AppShell({
                     className={cn(
                       "flex min-h-9 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
                       isActive
-                        ? "bg-frame-active font-semibold text-frame-active-fg"
-                        : "font-medium text-frame-foreground hover:bg-frame-hover hover:text-frame-strong",
+                        ? "bg-frame-active font-semibold text-frame-active-fg in-data-[sidebar=light]:rounded-xl in-data-[sidebar=light]:font-medium in-data-[sidebar=light]:shadow-[0_6px_18px_rgb(22_51_68/0.08)]"
+                        : "font-medium text-frame-foreground hover:bg-frame-hover hover:text-frame-strong in-data-[sidebar=light]:rounded-xl in-data-[sidebar=light]:font-normal",
                     )}
                   >
                     <span
                       className={cn(
                         "flex size-[30px] items-center justify-center rounded-md",
                         isActive
-                          ? "bg-frame-active-icon text-frame-active-icon-fg"
-                          : "bg-frame-hover",
+                          ? "bg-frame-active-icon text-frame-active-icon-fg in-data-[sidebar=light]:rounded-lg"
+                          : "bg-frame-hover in-data-[sidebar=light]:bg-transparent",
                       )}
                     >
                       <Icon className="size-4" aria-hidden />
@@ -418,7 +418,7 @@ export function AppShell({
                     {isActive && (
                       <span
                         aria-hidden
-                        className="sidebar-dot ml-auto size-1.5 rounded-full bg-current"
+                        className="sidebar-dot ml-auto size-1.5 rounded-full bg-brand"
                       />
                     )}
                     <UnreadPill count={badgeFor(link.href)} />
@@ -525,7 +525,7 @@ export function AppShell({
             className="absolute inset-0 bg-black/50"
             onClick={() => setMenuOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-[284px] bg-frame shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 w-[284px] bg-frame shadow-2xl in-data-[sidebar=light]:bg-[#e9f0f0]/95 in-data-[sidebar=light]:backdrop-blur-xl">
             {sidebar(false)}
           </aside>
         </div>
@@ -552,7 +552,7 @@ export function AppShell({
           </button>
           <Logo business={{ name: current.name, logoUrl: current.logoUrl ?? null }} />
         </header>
-        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:my-2 md:mr-2 md:rounded-xl md:ring-1 md:ring-frame-line md:p-6 md:pr-20 print:m-0 print:rounded-none print:bg-white print:p-0">
+        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:my-2 md:mr-2 md:rounded-xl md:ring-1 md:ring-frame-line md:p-6 md:pr-20 in-data-[sidebar=light]:bg-white/45 in-data-[sidebar=light]:backdrop-blur-xl md:in-data-[sidebar=light]:rounded-[26px] print:m-0 print:rounded-none print:bg-white print:p-0">
           {children}
         </main>
       </div>

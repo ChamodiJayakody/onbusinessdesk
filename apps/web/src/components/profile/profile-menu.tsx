@@ -17,7 +17,7 @@ export function ProfileMenu({
   email,
   avatar,
   showBilling,
-  sidebarStyle = "dark",
+  sidebarStyle = "light",
 }: {
   name: string;
   email: string;
@@ -131,7 +131,7 @@ export function ProfileMenu({
                     className={
                       style === "dark"
                         ? "size-3 rounded-sm bg-[#1b1a18]"
-                        : "size-3 rounded-sm border border-[#d9d5ce] bg-[#faf9f6]"
+                        : "size-3 rounded-sm border border-[#c9d6d6] bg-[#e3ece9]"
                     }
                   />
                   {style === "dark" ? "Dark" : "Light"}
