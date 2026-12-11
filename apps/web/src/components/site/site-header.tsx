@@ -40,7 +40,7 @@ export function SitePage({
     <div
       style={INK}
       className={cn(
-        "relative isolate min-h-screen bg-[#f3f1ec] px-4 pt-4 pb-12 text-[#17181c] sm:px-8",
+        "relative isolate min-h-screen bg-[#faf9f6] px-4 pt-4 pb-12 text-[#17181c] sm:px-8",
         className,
       )}
     >
