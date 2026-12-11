@@ -5,7 +5,8 @@
 
 /*
  * onbusinessdesk theme. A frame (sidebar; dark or light, each person chooses) around a light content sheet.
- * Font: Plus Jakarta Sans (self-hosted from @fontsource, so no request to Google).
+ * Fonts: Plus Jakarta Sans for text; Urbanist, thin, for big figures (both self-hosted from
+ * @fontsource, so no request to Google).
  * Components only use these tokens, so a colour changes here, once.
  */
 :root {
@@ -49,22 +50,29 @@
 }
 
 /*
- * The light sidebar (each person chooses in their profile menu): an off-white frame whose active
- * item is filled with the business colour, like a highlighter. Set on the shell element, so it
- * wins over a business's own dark frame colour.
+ * The light sidebar, everyone's default (each person can switch to dark in their profile menu):
+ * the Synthex look. A cool slate-to-mint wash behind a frosted sidebar and a frosted content
+ * sheet; the active item is a white glass pill whose icon tile is the business colour. Set on the
+ * shell element, so it wins over a business's own dark frame colour.
  */
 [data-sidebar="light"] {
-  --frame: #faf9f6;
-  --frame-foreground: #3c3f47;
-  --frame-muted: #6f727a; /* 4.8:1 */
-  --frame-line: rgb(0 0 0 / 0.08);
-  --frame-hover: rgb(0 0 0 / 0.045);
-  --frame-hover-strong: rgb(0 0 0 / 0.07);
-  --frame-strong: #17181c;
-  --frame-active: var(--brand);
-  --frame-active-fg: var(--brand-foreground);
-  --frame-active-icon: rgb(0 0 0 / 0.07);
+  --frame: #e9f0f0;
+  --frame-foreground: #3d4a52;
+  --frame-muted: #61707a; /* 4.9:1 on the wash */
+  --frame-line: rgb(255 255 255 / 0.7);
+  --frame-hover: rgb(255 255 255 / 0.45);
+  --frame-hover-strong: rgb(255 255 255 / 0.65);
+  --frame-strong: #163344;
+  --frame-active: rgb(255 255 255 / 0.85);
+  --frame-active-fg: #163344;
+  --frame-active-icon: var(--brand);
   --frame-active-icon-fg: var(--brand-foreground);
+}
+/* the wash behind everything, fixed so it doesn't move with long pages */
+[data-app-shell][data-sidebar="light"] {
+  background:
+    radial-gradient(60vw 50vh at 85% 0%, rgb(255 255 255 / 0.55), transparent 70%),
+    linear-gradient(180deg, #d5e2e6 0%, #e3ece9 45%, #eef4f1 100%) fixed;
 }
 /* the small dot after the active item, only in the light sidebar */
 .sidebar-dot {
@@ -77,6 +85,7 @@
 @theme inline {
   --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-figures: "Urbanist Variable", "Plus Jakarta Sans Variable", ui-sans-serif, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -303,4 +312,23 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* ---------- the Synthex look inside a business ---------- */
+/* big figures: thin Urbanist with tight letters and even digits */
+@utility figures {
+  font-family: var(--font-figures);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+/* a frosted glass card: translucent white, a bright top edge, a soft cool shadow */
+@utility glass {
+  background: rgb(255 255 255 / 0.62);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 1px 2px rgb(22 51 68 / 0.04),
+    0 12px 32px rgb(22 51 68 / 0.07);
+  backdrop-filter: blur(18px) saturate(1.2);
 }

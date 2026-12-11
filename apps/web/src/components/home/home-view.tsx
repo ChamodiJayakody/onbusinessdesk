@@ -62,7 +62,7 @@ const NEW_ITEMS: Record<QuickAction, { label: string; href: string }> = {
   client: { label: "Client", href: "/dashboard/clients?tab=new" },
 };
 
-/** A plain white card with a small title row. */
+/** A frosted glass card (Synthex look) with a light title row and a round "open" button. */
 function Panel({
   title,
   icon: Icon,
@@ -81,18 +81,20 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("grid content-start gap-4 rounded-2xl border bg-card p-5", className)}>
-      <div className="flex items-center gap-2">
-        <Icon className="size-4 text-muted-foreground" aria-hidden />
-        <h2 className="text-sm font-bold">{title}</h2>
+    <section className={cn("glass grid content-start gap-4 rounded-[24px] p-5 sm:p-6", className)}>
+      <div className="flex items-center gap-2.5">
+        <span className="flex size-8 items-center justify-center rounded-full bg-white/70 shadow-[inset_0_0_0_1px_rgb(22_51_68/0.06)]">
+          <Icon className="size-4 text-[#3d4a52]" aria-hidden />
+        </span>
+        <h2 className="text-[15px] font-medium text-[#163344]">{title}</h2>
         <span className="ml-auto flex items-center gap-3">
           {aside}
           {href && (
             <Link
               href={href}
-              className="text-xs font-semibold text-muted-foreground hover:text-foreground"
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-white/70 px-3 text-xs font-medium text-[#3d4a52] shadow-[inset_0_0_0_1px_rgb(22_51_68/0.06)] transition hover:bg-white hover:text-[#163344]"
             >
-              {linkLabel} →
+              {linkLabel} <ArrowRight className="size-3" aria-hidden />
             </Link>
           )}
         </span>
@@ -122,21 +124,22 @@ function Tile({
     <Link
       href={href}
       className={cn(
-        "group grid content-between gap-3 rounded-2xl border bg-card p-4 transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgb(0_0_0/0.06)]",
-        zero && "opacity-55 hover:opacity-100",
-        red && !zero && "border-[#f3c4c6] bg-[#fff7f7]",
+        "glass group grid content-between gap-4 rounded-[22px] p-4 transition hover:bg-white/80 sm:p-5",
+        zero && "opacity-70 hover:opacity-100",
       )}
     >
-      <span className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+      <span className="flex items-center justify-between text-[13px] text-[#4f5d66]">
         {label}
-        <ArrowRight className="size-3.5 opacity-0 transition group-hover:opacity-100" aria-hidden />
+        <span className="flex size-7 items-center justify-center rounded-full bg-white/70 opacity-0 transition group-hover:opacity-100">
+          <ArrowRight className="size-3.5" aria-hidden />
+        </span>
       </span>
       <span>
         <span
           className={cn(
-            "block font-extrabold tracking-tight tabular-nums",
-            value.length > 6 ? "text-2xl" : "text-4xl",
-            red && !zero && "text-[#c4272d]",
+            "figures block leading-none text-[#163344]",
+            value.length > 9 ? "text-[28px]" : value.length > 6 ? "text-[34px]" : "text-[46px]",
+            red && !zero && "text-[#b3262c]",
           )}
         >
           {value}
@@ -144,8 +147,10 @@ function Tile({
         {sub && (
           <span
             className={cn(
-              "mt-0.5 block text-xs",
-              red && !zero ? "text-[#c4272d]" : "text-muted-foreground",
+              "mt-2 inline-block text-xs",
+              red && !zero
+                ? "rounded-lg bg-[#b3262c]/10 px-2 py-0.5 leading-snug font-medium text-[#b3262c]"
+                : "text-[#5b6a73]",
             )}
           >
             {sub}
@@ -156,10 +161,65 @@ function Tile({
   );
 }
 
+/**
+ * What clients owe, on a half-ring gauge (Synthex style): the red part of the ring is the share
+ * that is overdue, also written in the small pill above the number.
+ */
+function MoneyGauge({ owed, overdue, label }: { owed: number; overdue: number; label: string }) {
+  const pct = owed > 0 ? Math.min(100, Math.round((overdue / owed) * 100)) : 0;
+  return (
+    <div className="relative mx-auto w-full max-w-[300px]">
+      <svg viewBox="0 0 240 128" className="w-full" aria-hidden>
+        <path
+          d="M20 118a100 100 0 0 1 200 0"
+          fill="none"
+          stroke="rgb(22 51 68 / 0.1)"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        {pct > 0 && (
+          <path
+            d="M20 118a100 100 0 0 1 200 0"
+            fill="none"
+            stroke="#b3262c"
+            strokeWidth="5"
+            strokeLinecap="round"
+            pathLength={100}
+            strokeDasharray={`${pct} 100`}
+          />
+        )}
+      </svg>
+      <div className="absolute inset-x-0 bottom-0 grid justify-items-center gap-1.5 text-center">
+        <span
+          className={cn(
+            "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+            pct > 0 ? "bg-[#b3262c] text-white" : "bg-[#163344] text-white",
+          )}
+        >
+          {pct > 0 ? `${pct}% overdue` : "Nothing overdue"}
+        </span>
+        <span
+          className={cn(
+            "figures leading-none text-[#163344]",
+            label.length > 14 ? "text-[26px]" : "text-[32px]",
+          )}
+        >
+          {label}
+        </span>
+        <span className="text-xs text-[#5b6a73]">Clients owe you</span>
+      </div>
+    </div>
+  );
+}
+
+/** The hero's wash: slate blue at the top, fading through sea-glass to mint (the Synthex palette). */
+const HERO_BG =
+  "radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.28), transparent 70%), linear-gradient(180deg, #3d6475 0%, #5b8392 30%, #9dbcbe 60%, #d9e8e4 88%, #e6f0ec 100%)";
+
 function TaskRow({ task, today }: { task: HomeTask; today: string }) {
   const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="flex items-center gap-3 py-3">
       <form action={setTaskStatusAction}>
         <input type="hidden" name="taskId" value={task.id} />
         <input type="hidden" name="status" value="done" />
@@ -187,7 +247,7 @@ function TaskRow({ task, today }: { task: HomeTask; today: string }) {
         <span
           className={cn(
             "shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
-            due.late ? "bg-[#ffe9ea] text-[#c4272d]" : "bg-muted text-muted-foreground",
+            due.late ? "bg-[#b3262c]/10 text-[#b3262c]" : "bg-white/75 text-[#4f5d66]",
           )}
         >
           {due.text}
@@ -428,7 +488,7 @@ export function HomeView({
         {my.upcoming.length === 0 ? (
           <p className="py-3 text-sm text-muted-foreground">Nothing due this week.</p>
         ) : (
-          <ul className="divide-y">
+          <ul className="divide-y divide-[#163344]/[0.07]">
             {my.upcoming.slice(0, 3).map((t) => (
               <TaskRow key={t.id} task={t} today={today} />
             ))}
@@ -443,35 +503,36 @@ export function HomeView({
     ) : null,
     money: finance ? (
       <Panel title="Money" icon={Wallet} href="/dashboard/finance" linkLabel="Overview">
-        <div>
-          <p className="text-xs text-muted-foreground">Clients owe you</p>
-          <p className="text-3xl font-extrabold tracking-tight tabular-nums">
-            {formatMoney(finance.owed, finance.currency)}
-          </p>
-        </div>
+        <MoneyGauge
+          owed={Number(finance.owed)}
+          overdue={Number(finance.overdue)}
+          label={formatMoney(finance.owed, finance.currency)}
+        />
         <div className="grid gap-2.5">
           {(
             [
-              ["Overdue", finance.overdue, "#e5484d"],
+              ["Overdue", finance.overdue, "#b3262c"],
               ["In this month", finance.moneyIn, "var(--primary)"],
-              ["Out this month", finance.moneyOut, "#9ca3af"],
+              ["Out this month", finance.moneyOut, "#9fb0b8"],
             ] as const
           ).map(([label, v, color]) => (
             <div
               key={label}
               className="grid grid-cols-[96px_1fr_auto] items-center gap-2.5 text-[13px]"
             >
-              <span className="text-muted-foreground">{label}</span>
-              <span className="h-1.5 rounded-full bg-muted">
+              <span className="text-[#5b6a73]">{label}</span>
+              <span className="h-1 rounded-full bg-[#163344]/[0.08]">
                 <span
-                  className="block h-1.5 rounded-full"
+                  className="block h-1 rounded-full"
                   style={{
                     width: `${flowMax ? Math.max((Number(v) / flowMax) * 100, Number(v) ? 3 : 0) : 0}%`,
                     background: color,
                   }}
                 />
               </span>
-              <strong className="tabular-nums">{formatMoney(v, "").trim()}</strong>
+              <strong className="figures text-[15px] font-normal text-[#163344]">
+                {formatMoney(v, "").trim()}
+              </strong>
             </div>
           ))}
         </div>
@@ -484,13 +545,17 @@ export function HomeView({
   const newItems = actionsAllowed.map((a) => NEW_ITEMS[a]);
 
   return (
-    <div className="grid max-w-[1180px] gap-5">
-      {/* the hero: a card on a faint grid, the greeting and the one thing that matters now */}
-      <section className="relative overflow-hidden rounded-3xl border bg-card bg-[linear-gradient(to_right,rgb(23_24_28/0.055)_1px,transparent_1px),linear-gradient(to_bottom,rgb(23_24_28/0.055)_1px,transparent_1px)] bg-[size:32px_32px] px-5 py-6 sm:px-8 sm:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="grid gap-2">
-            <p className="text-xs font-medium text-muted-foreground">{dateLine}</p>
-            <h1 className="text-3xl leading-tight font-extrabold tracking-tight sm:text-4xl">
+    <div className="grid max-w-[1180px] gap-5 text-[#163344]">
+      {/* the hero: a slate-to-mint wash with the greeting, the one thing that matters now and the
+          four numbers to scan, on glass */}
+      <section
+        className="relative overflow-hidden rounded-[30px] px-4 pt-6 pb-4 shadow-[0_20px_50px_rgb(22_51_68/0.12)] sm:px-7 sm:pt-8 sm:pb-6"
+        style={{ background: HERO_BG }}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4 px-1">
+          <div className="grid gap-1.5">
+            <p className="text-xs font-medium tracking-wide text-white/80">{dateLine}</p>
+            <h1 className="text-[30px] leading-tight font-semibold tracking-tight text-white sm:text-[36px]">
               {hello}
               {firstName ? `, ${firstName}` : ""}
               <span className="text-brand">.</span>
@@ -499,29 +564,29 @@ export function HomeView({
           <NewMenu items={newItems} />
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 px-1">
           <div
             className={cn(
-              "flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border bg-card/90 py-2.5 pr-2.5 pl-4 shadow-sm",
-              headline.red && "border-[#f3c4c6] bg-[#fff7f7]",
+              "flex min-w-0 flex-wrap items-center gap-3 rounded-full border py-2 pr-2 pl-4 backdrop-blur-md",
+              headline.red ? "border-white/25 bg-[#7a1c22]/45" : "border-white/25 bg-[#163344]/30",
             )}
           >
             {allClear ? (
-              <Sparkles className="size-5 text-[#1d7a52]" aria-hidden />
+              <Sparkles className="size-5 text-white" aria-hidden />
             ) : headline.red ? (
-              <CircleAlert className="size-5 text-[#c4272d]" aria-hidden />
+              <CircleAlert className="size-5 text-white" aria-hidden />
             ) : (
-              <Hourglass className="size-5 text-muted-foreground" aria-hidden />
+              <Hourglass className="size-5 text-white" aria-hidden />
             )}
-            <p className="text-[15px] font-semibold sm:text-base">{headline.text}</p>
+            <p className="text-[15px] font-medium text-white sm:text-base">{headline.text}</p>
             {headline.action && (
               <Link
                 href={headline.action.href}
                 className={cn(
-                  "inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-sm font-semibold",
+                  "inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-sm font-semibold transition",
                   headline.red
-                    ? "bg-[#c4272d] text-white hover:brightness-110"
-                    : "bg-foreground text-background hover:opacity-90",
+                    ? "bg-white text-[#b3262c] hover:bg-white/90"
+                    : "bg-white text-[#163344] hover:bg-white/90",
                 )}
               >
                 {headline.action.label} <ArrowRight className="size-3.5" aria-hidden />
@@ -529,65 +594,70 @@ export function HomeView({
             )}
           </div>
 
-          {/* the next holiday this week */}
-          {leave?.holiday && (
-            <Link
-              href="/dashboard/holidays"
-              className="flex items-center gap-2 text-sm text-muted-foreground"
-            >
-              <CalendarHeart className="size-4 text-brand" aria-hidden />
-              <span>
-                <span className="font-semibold text-foreground">
-                  {leave.holiday.inDays === 0
-                    ? "Today"
-                    : leave.holiday.inDays === 1
-                      ? "Tomorrow"
-                      : `In ${leave.holiday.inDays} days`}
-                </span>
-                : {leave.holiday.name}
-              </span>
-            </Link>
-          )}
-
-          {/* 6. who is away, as faces */}
-          {away.length > 0 && (
-            <Link href="/dashboard/leave" className="flex items-center gap-2.5 text-sm">
-              <span className="flex -space-x-2">
-                {away.slice(0, 4).map((p) => (
-                  <span
-                    key={p.userId}
-                    title={p.name}
-                    className="flex size-8 items-center justify-center rounded-full border-2 border-card bg-muted text-[11px] font-bold"
-                  >
-                    {initials(p.name)}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {/* the next holiday this week */}
+            {leave?.holiday && (
+              <Link
+                href="/dashboard/holidays"
+                className="flex items-center gap-2 text-sm text-white/90 hover:text-white"
+              >
+                <CalendarHeart className="size-4" aria-hidden />
+                <span>
+                  <span className="font-semibold">
+                    {leave.holiday.inDays === 0
+                      ? "Today"
+                      : leave.holiday.inDays === 1
+                        ? "Tomorrow"
+                        : `In ${leave.holiday.inDays} days`}
                   </span>
-                ))}
-              </span>
-              <span className="text-muted-foreground">
-                {away
-                  .slice(0, 2)
-                  .map((p) => p.name.split(" ")[0])
-                  .join(", ")}
-                {away.length > 2 ? ` +${away.length - 2}` : ""} away today
-              </span>
-            </Link>
-          )}
-        </div>
-      </section>
+                  : {leave.holiday.name}
+                </span>
+              </Link>
+            )}
 
-      {/* 2. four numbers to scan */}
-      {tiles.length > 0 && (
-        <div
-          className={cn(
-            "grid grid-cols-2 gap-3",
-            tiles.length === 3 ? "lg:grid-cols-3" : tiles.length >= 4 && "lg:grid-cols-4",
-          )}
-        >
-          {tiles.map(({ key, ...t }) => (
-            <Tile key={key} {...t} />
-          ))}
+            {/* who is away, as faces */}
+            {away.length > 0 && (
+              <Link
+                href="/dashboard/leave"
+                className="flex items-center gap-2.5 text-sm text-white/90 hover:text-white"
+              >
+                <span className="flex -space-x-2">
+                  {away.slice(0, 4).map((p) => (
+                    <span
+                      key={p.userId}
+                      title={p.name}
+                      className="flex size-8 items-center justify-center rounded-full border-2 border-white/70 bg-white/85 text-[11px] font-bold text-[#163344]"
+                    >
+                      {initials(p.name)}
+                    </span>
+                  ))}
+                </span>
+                <span>
+                  {away
+                    .slice(0, 2)
+                    .map((p) => p.name.split(" ")[0])
+                    .join(", ")}
+                  {away.length > 2 ? ` +${away.length - 2}` : ""} away today
+                </span>
+              </Link>
+            )}
+          </div>
         </div>
-      )}
+
+        {/* four numbers to scan, on glass over the mint end of the wash */}
+        {tiles.length > 0 && (
+          <div
+            className={cn(
+              "mt-8 grid grid-cols-2 gap-3",
+              tiles.length === 3 ? "lg:grid-cols-3" : tiles.length >= 4 && "lg:grid-cols-4",
+            )}
+          >
+            {tiles.map(({ key, ...t }) => (
+              <Tile key={key} {...t} />
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* 3, 4 and the money: ordered by what this role needs first */}
       {layout.dayFirst && dayPanel}

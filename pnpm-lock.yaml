@@ -23,6 +23,9 @@ importers:
       '@fontsource-variable/plus-jakarta-sans':
         specifier: 5.3.0
         version: 5.3.0
+      '@fontsource-variable/urbanist':
+        specifier: 5.3.1
+        version: 5.3.1
       '@obd/application':
         specifier: workspace:*
         version: link:../../packages/application
@@ -764,6 +767,9 @@ packages:
 
   '@fontsource-variable/plus-jakarta-sans@5.3.0':
     resolution: {integrity: sha512-/l/4r0yyWK9JzAlmA0LiYgGgmJe/Gswt4jTJEzr5QhJfwMbvJZDmYWyW0M4X7yCK69BajMVlV/Lx8g7WDc1+sw==}
+
+  '@fontsource-variable/urbanist@5.3.1':
+    resolution: {integrity: sha512-AFSOQIHZRTNhKOG1u8ci9E3aQW1kYQ7k7VaCU7zL4nLYL1wEB+LG6SYFpRFjmaBJjWS9pNNSzUrcUttRPG6MBA==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3575,6 +3581,8 @@ snapshots:
       levn: 0.4.1
 
   '@fontsource-variable/plus-jakarta-sans@5.3.0': {}
+
+  '@fontsource-variable/urbanist@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

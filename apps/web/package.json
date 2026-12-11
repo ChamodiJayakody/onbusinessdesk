@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "5.3.0",
+    "@fontsource-variable/urbanist": "5.3.1",
     "@obd/application": "workspace:*",
     "@obd/db": "workspace:*",
     "@obd/domain": "workspace:*",
