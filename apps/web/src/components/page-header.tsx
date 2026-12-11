@@ -25,11 +25,11 @@ export function PageHeader({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           {eyebrow && (
-            <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
+            <p className="text-xs font-medium text-muted-foreground">
               <DepartmentLabel text={eyebrow} />
             </p>
           )}
-          <h1 className="flex min-w-0 items-center gap-2 text-[22px] font-extrabold tracking-tight">
+          <h1 className="flex min-w-0 items-center gap-2 text-[24px] font-semibold tracking-tight">
             <span className="truncate">{title}</span>
             {/* the business colour, as a small mark after the title */}
             <span
@@ -50,7 +50,7 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
   return (
     <Link
       href={href}
-      className="inline-flex w-fit items-center gap-1 rounded-full border bg-card py-1 pr-3 pl-2 text-[13px] font-semibold text-muted-foreground hover:text-foreground print:hidden"
+      className="inline-flex w-fit items-center gap-1 rounded-full border border-white/80 bg-white/70 py-1 pr-3 pl-2 text-[13px] font-medium text-muted-foreground shadow-[0_4px_12px_rgb(0_0_0/0.04)] hover:bg-white hover:text-foreground print:hidden"
     >
       <ChevronLeft className="size-4" aria-hidden />
       {children}

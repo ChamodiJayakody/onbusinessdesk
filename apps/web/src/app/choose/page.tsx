@@ -51,7 +51,7 @@ export default async function ChoosePage() {
   // A new person: do they start a business or join one they were invited to?
   if (orgs.length === 0) {
     return (
-      <SitePage>
+      <SitePage plain>
         {header}
         <main className="mx-auto mt-14 grid w-full max-w-[860px] gap-6">
           <div className="text-center">
@@ -110,7 +110,7 @@ export default async function ChoosePage() {
   const previews = await Promise.all(orgs.map((o) => previewOf(actor, o.id)));
 
   return (
-    <SitePage>
+    <SitePage plain>
       {header}
       <main className="mx-auto mt-10 grid w-full max-w-[1100px] gap-6">
         <div>

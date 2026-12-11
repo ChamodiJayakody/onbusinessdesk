@@ -163,7 +163,7 @@ export default async function FinanceOverviewPage({
                     </div>
                     <div className="h-1.5 rounded-full bg-muted" aria-hidden>
                       <div
-                        className="h-full rounded-full bg-[#257de0] dark:bg-[#338ced]"
+                        className="h-full rounded-full bg-primary"
                         style={{ width: `${(Number(c.total) / maxCategory) * 100}%` }}
                       />
                     </div>

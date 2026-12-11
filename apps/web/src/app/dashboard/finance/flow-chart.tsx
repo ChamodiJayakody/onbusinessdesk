@@ -19,8 +19,7 @@ export function FlowChart({ trend, currency }: { trend: MonthFlow[]; currency: s
   return (
     <div className="flow-chart grid gap-3">
       <style>{`
-        .flow-chart { --series-in: #257de0; --series-out: #f47230; }
-        @media (prefers-color-scheme: dark) { .flow-chart { --series-in: #338ced; --series-out: #e76624; } }
+        .flow-chart { --series-in: var(--primary); --series-out: color-mix(in oklab, var(--primary) 32%, #c3c9ce); }
       `}</style>
       <div className="flex gap-4 text-xs text-muted-foreground" aria-hidden>
         <span className="flex items-center gap-1.5">

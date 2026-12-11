@@ -32,9 +32,12 @@ const INK = {
 
 export function SitePage({
   className,
+  plain = false,
   children,
 }: {
   className?: string;
+  /** A calm white page with no moving colour shapes (the business list). */
+  plain?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -45,7 +48,7 @@ export function SitePage({
         className,
       )}
     >
-      <PlusGridBackground />
+      {!plain && <PlusGridBackground />}
       <ScrollReveal />
       {children}
     </div>

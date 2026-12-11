@@ -22,7 +22,7 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
     <div className="flex flex-wrap items-center justify-between gap-3">
       <nav
         aria-label="Sub-sections"
-        className="flex max-w-full flex-wrap gap-1 rounded-xl border bg-muted/70 p-1"
+        className="flex max-w-full flex-wrap gap-1 rounded-full border border-white/80 bg-white/50 p-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.9)]"
       >
         {lists.map((t) => {
           const on = t.key === active;
@@ -32,10 +32,10 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
               href={t.href}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
+                "flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm transition-colors",
                 on
-                  ? "border-brand/50 bg-card text-foreground shadow-[0_1px_3px_rgb(23_24_28/0.08)]"
-                  : "border-transparent text-muted-foreground hover:bg-card/60 hover:text-foreground",
+                  ? "border-white bg-white font-medium text-foreground shadow-[0_4px_14px_rgb(0_0_0/0.06)]"
+                  : "border-transparent text-muted-foreground hover:bg-white/60 hover:text-foreground",
               )}
             >
               {t.label}
@@ -58,9 +58,9 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
           href={create.href}
           aria-current={create.key === active ? "page" : undefined}
           className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-md px-3.5 text-sm font-semibold transition-colors",
+            "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors",
             create.key === active
-              ? "bg-secondary text-secondary-foreground"
+              ? "border border-white bg-white text-foreground shadow-[0_4px_14px_rgb(0_0_0/0.06)]"
               : "bg-primary text-primary-foreground hover:bg-primary/90",
           )}
         >
