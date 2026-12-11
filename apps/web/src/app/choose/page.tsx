@@ -122,6 +122,7 @@ export default async function ChoosePage() {
             const preview = previews[i];
             return (
               <li
+                data-reveal
                 key={o.id}
                 style={themeStyle(o)}
                 className="group relative overflow-hidden rounded-lg border bg-card transition-shadow focus-within:ring-2 focus-within:ring-primary hover:border-primary"
@@ -177,7 +178,7 @@ export default async function ChoosePage() {
               </li>
             );
           })}
-          <li>
+          <li data-reveal>
             <Link
               href="/onboarding"
               className="flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-[#cfc9bf] bg-white/70 text-[#17181c] transition-colors hover:border-[#fb923c]/70 hover:bg-white sm:aspect-auto sm:h-full sm:min-h-[200px]"

@@ -132,13 +132,13 @@ function GridCard({
 }) {
   return (
     <div
+      data-reveal
       className={cn(
         "relative isolate overflow-hidden rounded-3xl border",
         GRID,
         SHADOW,
         tone === "warm" ? "border-[#f3d9a8] bg-[#fffaf0]" : "border-[#e7e3dc] bg-white",
-        lift &&
-          "transition-shadow hover:shadow-[0_2px_4px_rgb(23_24_28/0.05),0_18px_40px_rgb(23_24_28/0.11)]",
+        lift && "hover:shadow-[0_2px_4px_rgb(23_24_28/0.05),0_18px_40px_rgb(23_24_28/0.11)]",
         className,
       )}
     >
