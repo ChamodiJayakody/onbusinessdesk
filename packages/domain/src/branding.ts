@@ -72,7 +72,7 @@ export const DEPARTMENTS: readonly DepartmentInfo[] = [
     title: "People & HR",
     description: "Staff directory, leave and onboarding.",
     required: false,
-    available: false,
+    available: true,
   },
   {
     key: "support",

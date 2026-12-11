@@ -489,6 +489,25 @@ export const PERMISSIONS = {
     phase: "phase2",
     stepUp: false,
   },
+  // People & HR rows, added by hand on 11 Dec 2026 (add them to the sheet when it is next updated)
+  "hr.staff.read": {
+    module: "People & HR",
+    description: "See the staff directory (job titles, departments, managers, work phone)",
+    phase: "pilot",
+    stepUp: false,
+  },
+  "hr.staff.manage": {
+    module: "People & HR",
+    description: "See and edit private staff details and run onboarding checklists",
+    phase: "pilot",
+    stepUp: false,
+  },
+  "hr.leave.manage": {
+    module: "People & HR",
+    description: "Approve everyone's leave, set allowances and public holidays",
+    phase: "pilot",
+    stepUp: false,
+  },
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -575,6 +594,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "agents.run.founder_briefing": "ALL",
     "credits.topup.purchase": "ALL",
     "meeting.room.use": "ALL",
+    "hr.staff.read": "ALL",
+    "hr.staff.manage": "ALL",
+    "hr.leave.manage": "ALL",
   },
   admin: {
     "org.settings.read": "ALL",
@@ -616,6 +638,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "agents.run.coo": "GRANT",
     "credits.wallet.read": "ALL",
     "meeting.room.use": "GRANT",
+    "hr.staff.read": "ALL",
+    "hr.staff.manage": "GRANT",
+    "hr.leave.manage": "ALL",
   },
   finance_manager: {
     "org.settings.read": "ALL",
@@ -665,6 +690,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "agents.activity.read": "OWN",
     "credits.wallet.read": "ALL",
     "meeting.room.use": "GRANT",
+    "hr.staff.read": "ALL",
+    "hr.staff.manage": "GRANT",
+    "hr.leave.manage": "GRANT",
   },
   project_manager: {
     "org.settings.read": "ALL",
@@ -701,6 +729,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "agents.activity.read": "OWN",
     "agents.run.project_coordinator": "GRANT",
     "meeting.room.use": "GRANT",
+    "hr.staff.read": "ALL",
+    "hr.staff.manage": "GRANT",
+    "hr.leave.manage": "GRANT",
   },
   member: {
     "org.settings.read": "ALL",
@@ -717,6 +748,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "file.file.delete": "OWN",
     "agents.run.workspace_assistant": "ALL",
     "agents.activity.read": "OWN",
+    "hr.staff.read": "ALL",
+    "hr.staff.manage": "GRANT",
+    "hr.leave.manage": "GRANT",
   },
   viewer: {
     "org.settings.read": "ALL",
@@ -725,5 +759,6 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "project.project.read": "PROJ",
     "project.task.read": "PROJ",
     "file.file.read": "LINKED",
+    "hr.staff.read": "ALL",
   },
 };

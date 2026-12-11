@@ -39,7 +39,7 @@ describe("departments", () => {
     expect(normalizeDepartments(null)).toEqual(ALL_DEPARTMENTS);
   });
   it("always keeps the required one and the ones without pages, and drops unknown keys", () => {
-    const noPagesYet = ["executive", "marketing", "people", "support"];
+    const noPagesYet = ["executive", "marketing", "support"];
     expect(normalizeDepartments(["finance", "nonsense"]).sort()).toEqual(
       [...noPagesYet, "finance", "admin"].sort(),
     );

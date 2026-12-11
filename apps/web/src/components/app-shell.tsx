@@ -31,6 +31,10 @@ import {
   TrendingUp,
   PhoneCall,
   Handshake,
+  Contact,
+  CalendarHeart,
+  ClipboardCheck,
+  HeartHandshake,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -58,6 +62,10 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   bank: Landmark,
   sales: TrendingUp,
   "follow-ups": PhoneCall,
+  people: Contact,
+  holidays: CalendarHeart,
+  onboarding: ClipboardCheck,
+  "dept-people": HeartHandshake,
   projects: FolderKanban,
   clients: Users,
   overview: ChartColumn,

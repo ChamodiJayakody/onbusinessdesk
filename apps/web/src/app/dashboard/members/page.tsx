@@ -178,7 +178,7 @@ export default async function MembersPage({
 
   return (
     <div className="grid w-full gap-4">
-      <PageHeader eyebrow="IT & Administration" title="Team" />
+      <PageHeader eyebrow="IT & Administration" title="Team & access" />
       <SectionTabs tabs={tabs} active={tab} />
       {sp.error && (
         <p className="rounded-md border border-destructive p-3 text-sm text-destructive">
