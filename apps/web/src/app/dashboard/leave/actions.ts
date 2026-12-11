@@ -14,15 +14,24 @@ import { requireActiveOrg } from "@/server/session";
 
 const LEAVE = "/dashboard/leave";
 
-async function run(work: () => Promise<unknown>, message: string): Promise<never> {
+/** Runs the change; on a problem, goes back to the form it came from (`onError`) with the message. */
+async function run(
+  work: () => Promise<unknown>,
+  message: string,
+  onError = LEAVE,
+  onDone = LEAVE,
+): Promise<never> {
   try {
     await work();
   } catch (e) {
-    if (e instanceof AppError) redirect(`${LEAVE}?error=${encodeURIComponent(e.message)}`);
+    if (e instanceof AppError)
+      redirect(
+        `${onError}${onError.includes("?") ? "&" : "?"}error=${encodeURIComponent(e.message)}`,
+      );
     throw e;
   }
   revalidatePath("/dashboard", "layout");
-  redirect(`${LEAVE}?message=${encodeURIComponent(message)}`);
+  redirect(`${onDone}${onDone.includes("?") ? "&" : "?"}message=${encodeURIComponent(message)}`);
 }
 
 export async function requestLeaveAction(formData: FormData) {
@@ -36,7 +45,8 @@ export async function requestLeaveAction(formData: FormData) {
         halfDay: formData.get("halfDay"),
         reason: formData.get("reason"),
       }),
-    "Leave requested. It will show as approved once an Owner or Admin says yes.",
+    "Leave requested. It will show as approved once your manager says yes.",
+    `${LEAVE}?tab=ask`,
   );
 }
 
@@ -72,5 +82,7 @@ export async function leaveSettingsAction(formData: FormData) {
         workWeek: formData.get("workWeek"),
       }),
     "Leave settings saved",
+    `${LEAVE}?tab=settings&edit=1`,
+    `${LEAVE}?tab=settings`,
   );
 }

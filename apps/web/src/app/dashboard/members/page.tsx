@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { displayName } from "@obd/domain";
 import {
   grantablePermissions,
@@ -83,19 +84,25 @@ export default async function MembersPage({
 
   const roleControl = (m: MemberRow) =>
     canManage(m) && can("iam.member.change_role") ? (
-      <form action={changeRoleAction} className="flex items-center gap-2">
-        <input type="hidden" name="userId" value={m.userId} />
-        <select name="roleKey" defaultValue={m.roleKey} aria-label="Role" className={selectClass}>
-          {assignable.map((r) => (
-            <option key={r.key} value={r.key}>
-              {r.label}
-            </option>
-          ))}
-        </select>
-        <Button size="sm" variant="outline">
-          Save
-        </Button>
-      </form>
+      <details className="group">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
+          <span>{roleLabel(m.roleKey)}</span>
+          <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground group-open:hidden hover:bg-muted hover:text-foreground">
+            <Pencil className="size-3" aria-hidden /> Change
+          </span>
+        </summary>
+        <form action={changeRoleAction} className="mt-2 flex items-center gap-2">
+          <input type="hidden" name="userId" value={m.userId} />
+          <select name="roleKey" defaultValue={m.roleKey} aria-label="Role" className={selectClass}>
+            {assignable.map((r) => (
+              <option key={r.key} value={r.key}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <Button size="sm">Save</Button>
+        </form>
+      </details>
     ) : (
       <span>{roleLabel(m.roleKey)}</span>
     );

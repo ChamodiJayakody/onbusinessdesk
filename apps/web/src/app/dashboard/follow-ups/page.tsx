@@ -18,7 +18,11 @@ export default async function FollowUpsPage({
 }) {
   const { actor, org } = await requireActiveOrg();
   const sp = await searchParams;
-  const f = await listFollowUps(getDb(), actor, org.id, { view: sp.view, mine: sp.mine });
+  const adding = sp.view === "new";
+  const f = await listFollowUps(getDb(), actor, org.id, {
+    view: adding ? undefined : sp.view,
+    mine: sp.mine,
+  });
   const mineOnly = sp.mine === "1";
   const qs = (view: string, mine = mineOnly) =>
     `/dashboard/follow-ups?view=${view}${mine ? "&mine=1" : ""}`;
@@ -32,14 +36,24 @@ export default async function FollowUpsPage({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SectionTabs
-          active={f.view}
+          active={adding ? "new" : f.view}
           tabs={[
             { key: "due", href: qs("due"), label: "Due", count: f.counts.due },
             { key: "upcoming", href: qs("upcoming"), label: "Upcoming", count: f.counts.upcoming },
             { key: "done", href: qs("done"), label: "Done" },
+            ...(f.canCreate
+              ? [
+                  {
+                    key: "new",
+                    href: "/dashboard/follow-ups?view=new",
+                    label: "New follow-up",
+                    create: true,
+                  },
+                ]
+              : []),
           ]}
         />
-        {f.seeAll && (
+        {f.seeAll && !adding && (
           <Link
             href={qs(f.view, !mineOnly)}
             className={cn(
@@ -52,7 +66,20 @@ export default async function FollowUpsPage({
         )}
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+      {adding && f.canCreate ? (
+        <section className="w-full max-w-xl rounded-xl border bg-card p-5">
+          <h2 className="mb-3 font-bold">New follow-up</h2>
+          <FollowUpForm
+            today={f.today}
+            back="/dashboard/follow-ups?view=new"
+            done={qs("upcoming")}
+            people={f.people}
+            deals={f.deals}
+            contacts={f.contacts}
+            meId={actor.userId}
+          />
+        </section>
+      ) : (
         <section className="rounded-xl border bg-card px-4">
           {f.view === "due" && f.counts.overdue > 0 && (
             <p className="border-b py-2.5 text-sm font-semibold text-[#c4272d]">
@@ -76,21 +103,7 @@ export default async function FollowUpsPage({
             </ul>
           )}
         </section>
-
-        {f.canCreate && (
-          <section className="rounded-xl border bg-card p-4">
-            <h2 className="mb-3 font-bold">New follow-up</h2>
-            <FollowUpForm
-              today={f.today}
-              back={back}
-              people={f.people}
-              deals={f.deals}
-              contacts={f.contacts}
-              meId={actor.userId}
-            />
-          </section>
-        )}
-      </div>
+      )}
     </div>
   );
 }

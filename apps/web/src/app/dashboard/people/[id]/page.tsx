@@ -1,6 +1,13 @@
 import { AppError, getStaff } from "@obd/application";
 import { EMPLOYMENT_TYPE_LABELS, EMPLOYMENT_TYPES } from "@obd/domain";
-import { ArrowLeft, BriefcaseBusiness, ClipboardCheck, Lock, UsersRound } from "lucide-react";
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  ClipboardCheck,
+  Lock,
+  Pencil,
+  UsersRound,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updateStaffPrivateAction, updateStaffWorkAction } from "@/app/dashboard/people/actions";
@@ -54,6 +61,16 @@ function Field({
   );
 }
 
+function EditLink({ href }: { href: string }) {
+  return (
+    <Button asChild variant="outline" size="sm">
+      <Link href={href}>
+        <Pencil className="size-3.5" aria-hidden /> Edit
+      </Link>
+    </Button>
+  );
+}
+
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-4 border-b py-2 text-sm last:border-0">
@@ -71,7 +88,7 @@ export default async function StaffPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; message?: string }>;
+  searchParams: Promise<{ edit?: string; error?: string; message?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
   const { id } = await params;
@@ -81,6 +98,13 @@ export default async function StaffPage({
     throw e;
   });
   const back = `/dashboard/people/${s.person.userId}`;
+  const editing =
+    sp.edit === "work" && s.canEditWork
+      ? "work"
+      : sp.edit === "private" && s.canEditPrivate
+        ? "private"
+        : null;
+  const first = s.isMe ? "you" : s.person.name.split(" ")[0];
 
   return (
     <div className="grid w-full max-w-[1100px] gap-5">
@@ -105,13 +129,17 @@ export default async function StaffPage({
       <div className="grid items-start gap-4 lg:grid-cols-2">
         {/* work details: everyone sees, HR edits */}
         <section className="rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="mb-3 flex items-center gap-2 font-bold">
-            <BriefcaseBusiness className="size-4 text-muted-foreground" aria-hidden /> Work
-          </h2>
-          {s.canEditWork ? (
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 font-bold">
+              <BriefcaseBusiness className="size-4 text-muted-foreground" aria-hidden /> Work
+            </h2>
+            {s.canEditWork && editing !== "work" && <EditLink href={`${back}?edit=work`} />}
+          </div>
+          {editing === "work" ? (
             <form action={updateStaffWorkAction} className="grid gap-3">
               <input type="hidden" name="userId" value={s.person.userId} />
-              <input type="hidden" name="back" value={back} />
+              <input type="hidden" name="back" value={`${back}?edit=work`} />
+              <input type="hidden" name="done" value={back} />
               <Field name="jobTitle" label="Job title" value={s.jobTitle} max={80} />
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
@@ -171,9 +199,12 @@ export default async function StaffPage({
                 Their manager approves their leave. With no manager, their department&apos;s manager
                 does, else HR.
               </p>
-              <Button type="submit" variant="outline" className="justify-self-start">
-                Save work details
-              </Button>
+              <div className="flex gap-2">
+                <Button type="submit">Save work details</Button>
+                <Button asChild variant="ghost">
+                  <Link href={back}>Cancel</Link>
+                </Button>
+              </div>
             </form>
           ) : (
             <dl>
@@ -199,86 +230,117 @@ export default async function StaffPage({
           {/* private details: the person and HR only */}
           {s.private && (
             <section className="rounded-2xl border bg-card p-5 shadow-sm">
-              <h2 className="mb-1 flex items-center gap-2 font-bold">
-                <Lock className="size-4 text-muted-foreground" aria-hidden /> Private details
-              </h2>
+              <div className="mb-1 flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 font-bold">
+                  <Lock className="size-4 text-muted-foreground" aria-hidden /> Private details
+                </h2>
+                {s.canEditPrivate && editing !== "private" && (
+                  <EditLink href={`${back}?edit=private`} />
+                )}
+              </div>
               <p className="mb-3 text-xs text-muted-foreground">
-                Only {s.isMe ? "you" : s.person.name.split(" ")[0]} and HR see these. Team &amp;
-                access admins don&apos;t.
+                Only {first} and HR see these. Team &amp; access admins don&apos;t.
               </p>
-              <form action={updateStaffPrivateAction} className="grid gap-3">
-                <input type="hidden" name="userId" value={s.person.userId} />
-                <input type="hidden" name="back" value={back} />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field
-                    name="personalPhone"
-                    label="Personal phone"
-                    value={s.private.personalPhone}
-                    max={40}
-                  />
-                  <Field
-                    name="personalEmail"
-                    label="Personal email"
-                    type="email"
-                    value={s.private.personalEmail}
-                    max={120}
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="homeAddress">Home address</Label>
-                  <textarea
-                    id="homeAddress"
-                    name="homeAddress"
-                    rows={2}
-                    maxLength={300}
-                    defaultValue={s.private.homeAddress ?? ""}
-                    className={fieldClass}
-                  />
-                </div>
-                <p className="pt-1 text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-                  In an emergency, call
-                </p>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <Field
-                    name="emergencyName"
-                    label="Name"
-                    value={s.private.emergencyName}
-                    max={120}
-                  />
-                  <Field
-                    name="emergencyRelation"
-                    label="Relation"
-                    value={s.private.emergencyRelation}
-                    max={40}
-                    placeholder="Mother"
-                  />
-                  <Field
-                    name="emergencyPhone"
-                    label="Phone"
-                    value={s.private.emergencyPhone}
-                    max={40}
-                  />
-                </div>
-                {s.canEditWork && (
+              {editing === "private" ? (
+                <form action={updateStaffPrivateAction} className="grid gap-3">
+                  <input type="hidden" name="userId" value={s.person.userId} />
+                  <input type="hidden" name="back" value={`${back}?edit=private`} />
+                  <input type="hidden" name="done" value={back} />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field
+                      name="personalPhone"
+                      label="Personal phone"
+                      value={s.private.personalPhone}
+                      max={40}
+                    />
+                    <Field
+                      name="personalEmail"
+                      label="Personal email"
+                      type="email"
+                      value={s.private.personalEmail}
+                      max={120}
+                    />
+                  </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="hrNotes">HR notes</Label>
+                    <Label htmlFor="homeAddress">Home address</Label>
                     <textarea
-                      id="hrNotes"
-                      name="hrNotes"
-                      rows={3}
-                      maxLength={2000}
-                      defaultValue={s.hrNotes ?? ""}
+                      id="homeAddress"
+                      name="homeAddress"
+                      rows={2}
+                      maxLength={300}
+                      defaultValue={s.private.homeAddress ?? ""}
                       className={fieldClass}
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Only HR sees these, not {s.isMe ? "you" : s.person.name.split(" ")[0]}.
-                    </p>
                   </div>
-                )}
-                <Button type="submit" variant="outline" className="justify-self-start">
-                  Save private details
-                </Button>
-              </form>
+                  <p className="pt-1 text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                    In an emergency, call
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field
+                      name="emergencyName"
+                      label="Name"
+                      value={s.private.emergencyName}
+                      max={120}
+                    />
+                    <Field
+                      name="emergencyRelation"
+                      label="Relation"
+                      value={s.private.emergencyRelation}
+                      max={40}
+                      placeholder="Mother"
+                    />
+                    <Field
+                      name="emergencyPhone"
+                      label="Phone"
+                      value={s.private.emergencyPhone}
+                      max={40}
+                    />
+                  </div>
+                  {s.canEditWork && (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor="hrNotes">HR notes</Label>
+                      <textarea
+                        id="hrNotes"
+                        name="hrNotes"
+                        rows={3}
+                        maxLength={2000}
+                        defaultValue={s.hrNotes ?? ""}
+                        className={fieldClass}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Only HR sees these, not {s.isMe ? "you" : s.person.name.split(" ")[0]}.
+                      </p>
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <Button type="submit">Save private details</Button>
+                    <Button asChild variant="ghost">
+                      <Link href={back}>Cancel</Link>
+                    </Button>
+                  </div>
+                </form>
+              ) : (
+                <dl>
+                  <Row label="Personal phone" value={s.private.personalPhone} />
+                  <Row label="Personal email" value={s.private.personalEmail} />
+                  <Row label="Home address" value={s.private.homeAddress} />
+                  <Row
+                    label="In an emergency"
+                    value={
+                      s.private.emergencyName
+                        ? [
+                            s.private.emergencyName,
+                            s.private.emergencyRelation ? `(${s.private.emergencyRelation})` : null,
+                            s.private.emergencyPhone,
+                          ]
+                            .filter(Boolean)
+                            .join(" ")
+                        : null
+                    }
+                  />
+                  {s.canEditWork && <Row label="HR notes" value={s.hrNotes} />}
+                </dl>
+              )}
             </section>
           )}
 

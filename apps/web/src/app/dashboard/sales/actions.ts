@@ -59,7 +59,7 @@ export async function createDealAction(formData: FormData) {
 export async function updateDealAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
   const id = String(formData.get("id") ?? "");
-  await run(`${SALES}/${id}`, async () => {
+  await run(`${SALES}/${id}?edit=1`, async () => {
     await updateDeal(getDb(), actor, org.id, id, readDeal(formData));
     return `${SALES}/${id}?message=Saved`;
   });

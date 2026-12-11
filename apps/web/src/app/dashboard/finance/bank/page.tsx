@@ -3,6 +3,7 @@ import { Landmark, Upload } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
+import { SectionTabs } from "@/components/section/section-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
@@ -27,21 +28,41 @@ const shortDate = (iso: string | null) =>
 export default async function BankPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; message?: string }>;
+  searchParams: Promise<{ tab?: string; error?: string; message?: string }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
   if (!access.permissions["finance.payment.read"]) notFound();
   const canImport = Boolean(access.permissions["finance.payment.post"]);
   const sp = await searchParams;
   const { imports, accounts } = await listStatements(getDb(), actor, org.id);
+  const importing = canImport && sp.tab === "import";
 
   return (
     <div className="grid w-full max-w-5xl gap-4">
       <PageHeader eyebrow="Finance & Accounting" title="Bank statements" />
+      {canImport && (
+        <SectionTabs
+          active={importing ? "import" : "list"}
+          tabs={[
+            {
+              key: "list",
+              label: "Statements",
+              href: "/dashboard/finance/bank",
+              count: imports.length,
+            },
+            {
+              key: "import",
+              label: "Import a statement",
+              href: "/dashboard/finance/bank?tab=import",
+              create: true,
+            },
+          ]}
+        />
+      )}
       <FormError message={sp.error} />
       <Notice message={sp.message} />
 
-      {canImport && (
+      {importing && (
         <Card>
           <CardHeader>
             <CardTitle>Import a statement</CardTitle>
@@ -97,86 +118,87 @@ export default async function BankPage({
         </Card>
       )}
 
-      {imports.length === 0 ? (
-        <div className="grid justify-items-center gap-2 rounded-lg border border-dashed bg-card p-10 text-center">
-          <Landmark className="size-8 text-muted-foreground" aria-hidden />
-          <p className="font-semibold">No statements yet</p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Import one to check that every payment and expense in the bank is also in the app.
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2.5 font-semibold">Account</th>
-                <th className="px-4 py-2.5 font-semibold">Period</th>
-                <th className="px-4 py-2.5 font-semibold">Lines</th>
-                <th className="px-4 py-2.5 font-semibold">Still to do</th>
-                <th className="px-4 py-2.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {imports.map((i) => (
-                <tr key={i.id} className="hover:bg-muted/40">
-                  <td className="px-4 py-2.5">
-                    <Link
-                      href={`/dashboard/finance/bank/${i.id}`}
-                      className="font-semibold hover:underline"
-                    >
-                      {i.accountName}
-                    </Link>
-                    <span className="block text-xs text-muted-foreground">{i.fileName}</span>
-                  </td>
-                  <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
-                    {i.status === "mapping"
-                      ? "Waiting for the column check"
-                      : `${shortDate(i.firstDate)} – ${shortDate(i.lastDate)}`}
-                  </td>
-                  <td className="px-4 py-2.5 tabular-nums">
-                    {i.status === "mapping" ? "—" : i.lineCount}
-                    {i.skippedCount > 0 && (
-                      <span className="text-xs text-muted-foreground">
-                        {" "}
-                        (+{i.skippedCount} skipped)
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {i.status === "mapping" ? (
+      {!importing &&
+        (imports.length === 0 ? (
+          <div className="grid justify-items-center gap-2 rounded-lg border border-dashed bg-card p-10 text-center">
+            <Landmark className="size-8 text-muted-foreground" aria-hidden />
+            <p className="font-semibold">No statements yet</p>
+            <p className="max-w-md text-sm text-muted-foreground">
+              Import one to check that every payment and expense in the bank is also in the app.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-lg border bg-card">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5 font-semibold">Account</th>
+                  <th className="px-4 py-2.5 font-semibold">Period</th>
+                  <th className="px-4 py-2.5 font-semibold">Lines</th>
+                  <th className="px-4 py-2.5 font-semibold">Still to do</th>
+                  <th className="px-4 py-2.5" />
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {imports.map((i) => (
+                  <tr key={i.id} className="hover:bg-muted/40">
+                    <td className="px-4 py-2.5">
                       <Link
                         href={`/dashboard/finance/bank/${i.id}`}
-                        className="font-semibold text-primary hover:underline"
+                        className="font-semibold hover:underline"
                       >
-                        Check columns
+                        {i.accountName}
                       </Link>
-                    ) : i.todo > 0 ? (
-                      <span className="rounded-full bg-[#fff3d6] px-2 py-0.5 text-xs font-semibold text-[#8a4b05]">
-                        {i.todo} to do
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-[#e2f5ea] px-2 py-0.5 text-xs font-semibold text-[#13703f]">
-                        All done
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    {canImport && (
-                      <form action={deleteStatementAction}>
-                        <input type="hidden" name="id" value={i.id} />
-                        <Button type="submit" size="sm" variant="ghost">
-                          Remove
-                        </Button>
-                      </form>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      <span className="block text-xs text-muted-foreground">{i.fileName}</span>
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
+                      {i.status === "mapping"
+                        ? "Waiting for the column check"
+                        : `${shortDate(i.firstDate)} – ${shortDate(i.lastDate)}`}
+                    </td>
+                    <td className="px-4 py-2.5 tabular-nums">
+                      {i.status === "mapping" ? "—" : i.lineCount}
+                      {i.skippedCount > 0 && (
+                        <span className="text-xs text-muted-foreground">
+                          {" "}
+                          (+{i.skippedCount} skipped)
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      {i.status === "mapping" ? (
+                        <Link
+                          href={`/dashboard/finance/bank/${i.id}`}
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          Check columns
+                        </Link>
+                      ) : i.todo > 0 ? (
+                        <span className="rounded-full bg-[#fff3d6] px-2 py-0.5 text-xs font-semibold text-[#8a4b05]">
+                          {i.todo} to do
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-[#e2f5ea] px-2 py-0.5 text-xs font-semibold text-[#13703f]">
+                          All done
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      {canImport && (
+                        <form action={deleteStatementAction}>
+                          <input type="hidden" name="id" value={i.id} />
+                          <Button type="submit" size="sm" variant="ghost">
+                            Remove
+                          </Button>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { CinderLatchLink } from "@/components/buttons/cinder-latch-link";
 import { SitePage, SiteHeader } from "@/components/site/site-header";
 import { ProductTour } from "@/components/site/product-tour";
 import { CalendarScene, HomeScene, InvoiceScene } from "@/components/site/tour-scenes";
+import { CARD_GRID } from "@/components/site/grid-lines";
 import { cn } from "@/lib/cn";
 
 /** The smaller features, each with its own glow colour. */
@@ -106,12 +107,7 @@ const STEPS = [
   },
 ];
 
-/**
- * The cards' grid lines: 44px like the page background, pinned to the window (bg-fixed) and
- * moved to its crossings at (22, 22), so each line runs through the "+" marks outside the card.
- */
-const GRID =
-  "bg-[linear-gradient(to_right,rgb(23_24_28/0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgb(23_24_28/0.05)_1px,transparent_1px)] bg-[size:44px_44px] bg-fixed bg-[position:22px_22px]";
+const GRID = CARD_GRID;
 const SHADOW = "shadow-[0_1px_2px_rgb(23_24_28/0.04),0_10px_30px_rgb(23_24_28/0.07)]";
 
 /**

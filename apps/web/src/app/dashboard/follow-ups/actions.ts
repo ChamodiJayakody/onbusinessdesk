@@ -24,7 +24,10 @@ async function run(formData: FormData, work: () => Promise<unknown>, message?: s
     throw e;
   }
   revalidatePath("/dashboard", "layout");
-  redirect(message ? withParam(back, "message", message) : back);
+  // a form in its own tab goes to the list once saved (`done`); problems stay on the form
+  const after = String(formData.get("done") ?? "");
+  const target = after.startsWith("/dashboard/") && !after.startsWith("//") ? after : back;
+  redirect(message ? withParam(target, "message", message) : target);
 }
 
 export async function createFollowUpAction(formData: FormData) {

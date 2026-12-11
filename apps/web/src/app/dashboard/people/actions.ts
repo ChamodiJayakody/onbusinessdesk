@@ -43,7 +43,10 @@ async function run(
     throw e;
   }
   revalidatePath("/dashboard", "layout");
-  redirect(message ? withParam(back, "message", message) : back);
+  // a form in its own tab goes back to the list once saved (`done`); problems stay on the form
+  const after = String(formData.get("done") ?? "");
+  const target = after.startsWith("/dashboard/") && !after.startsWith("//") ? after : back;
+  redirect(message ? withParam(target, "message", message) : target);
 }
 
 const field = (formData: FormData, name: string) => formData.get(name);

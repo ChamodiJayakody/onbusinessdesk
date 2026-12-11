@@ -167,6 +167,7 @@ export function FollowUpRow({
 export function FollowUpForm({
   today,
   back,
+  done,
   people,
   deals = [],
   contacts = [],
@@ -176,6 +177,8 @@ export function FollowUpForm({
 }: {
   today: string;
   back: string;
+  /** Where to go once saved, when that isn't `back` (a form in its own tab). */
+  done?: string;
   people: { userId: string; name: string }[];
   deals?: { id: string; title: string }[];
   contacts?: { id: string; name: string }[];
@@ -186,6 +189,7 @@ export function FollowUpForm({
   return (
     <form action={createFollowUpAction} className="grid gap-3">
       <input type="hidden" name="back" value={back} />
+      {done && <input type="hidden" name="done" value={done} />}
       {dealId && <input type="hidden" name="dealId" value={dealId} />}
       {contactId && <input type="hidden" name="contactId" value={contactId} />}
       <div className="grid gap-1.5">

@@ -44,7 +44,7 @@ export async function updateEventAction(formData: FormData) {
   try {
     await updateEvent(getDb(), actor, org.id, id, readEvent(formData));
   } catch (e) {
-    fail(`/dashboard/calendar/events/${id}`, e);
+    fail(`/dashboard/calendar/events/${id}?edit=1`, e);
   }
   revalidatePath("/dashboard", "layout");
   redirect(`/dashboard/calendar/events/${id}?message=Saved`);

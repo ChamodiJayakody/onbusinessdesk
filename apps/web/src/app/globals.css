@@ -55,24 +55,45 @@
  * sheet; the active item is a white glass pill whose icon tile is the business colour. Set on the
  * shell element, so it wins over a business's own dark frame colour.
  */
+/*
+ * The Synthex colours, mixed from each business's own: deep ink and the hero's top from its main
+ * colour (--primary), the soft end of the wash from its second colour (--brand). Declared where
+ * the business theme reaches (the shell, and Home previews), so each business gets its own.
+ */
+[data-app-shell],
+.sx {
+  --sx-ink: color-mix(in oklab, var(--primary) 68%, #0b1418);
+  --sx-ink-soft: color-mix(in oklab, var(--primary) 28%, #55616a);
+  --sx-deep: color-mix(in oklab, var(--primary) 80%, #0b1418);
+  --sx-mid: color-mix(in oklab, var(--primary) 52%, #ffffff);
+  --sx-soft: color-mix(in oklab, var(--brand) 14%, #f3f6f5);
+  --sx-wash-top: color-mix(in oklab, var(--primary) 20%, #eef2f2);
+  --sx-wash-bottom: color-mix(in oklab, var(--brand) 9%, #f3f6f5);
+}
 [data-sidebar="light"] {
-  --frame: #e9f0f0;
-  --frame-foreground: #3d4a52;
-  --frame-muted: #61707a; /* 4.9:1 on the wash */
+  --frame: color-mix(in oklab, var(--primary) 10%, #eef2f2);
+  --frame-foreground: color-mix(in oklab, var(--primary) 22%, #3d4a52);
+  --frame-muted: color-mix(in oklab, var(--primary) 18%, #5c6a73); /* ~4.8:1 on the wash */
   --frame-line: rgb(255 255 255 / 0.7);
   --frame-hover: rgb(255 255 255 / 0.45);
   --frame-hover-strong: rgb(255 255 255 / 0.65);
-  --frame-strong: #163344;
+  --frame-strong: var(--sx-ink);
   --frame-active: rgb(255 255 255 / 0.85);
-  --frame-active-fg: #163344;
+  --frame-active-fg: var(--sx-ink);
   --frame-active-icon: var(--brand);
   --frame-active-icon-fg: var(--brand-foreground);
 }
-/* the wash behind everything, fixed so it doesn't move with long pages */
+/* the wash behind everything, in the business's colours, fixed so long pages don't drag it */
 [data-app-shell][data-sidebar="light"] {
   background:
     radial-gradient(60vw 50vh at 85% 0%, rgb(255 255 255 / 0.55), transparent 70%),
-    linear-gradient(180deg, #d5e2e6 0%, #e3ece9 45%, #eef4f1 100%) fixed;
+    linear-gradient(
+        180deg,
+        var(--sx-wash-top) 0%,
+        color-mix(in oklab, var(--sx-wash-top) 50%, var(--sx-wash-bottom)) 45%,
+        var(--sx-wash-bottom) 100%
+      )
+      fixed;
 }
 /* the small dot after the active item, only in the light sidebar */
 .sidebar-dot {
