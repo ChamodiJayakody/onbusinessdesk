@@ -106,23 +106,26 @@ const STEPS = [
   },
 ];
 
+/**
+ * The cards' grid lines: 44px like the page background, pinned to the window (bg-fixed) and
+ * moved to its crossings at (22, 22), so each line runs through the "+" marks outside the card.
+ */
 const GRID =
-  "bg-[linear-gradient(to_right,rgb(23_24_28/0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgb(23_24_28/0.05)_1px,transparent_1px)]";
+  "bg-[linear-gradient(to_right,rgb(23_24_28/0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgb(23_24_28/0.05)_1px,transparent_1px)] bg-[size:44px_44px] bg-fixed bg-[position:22px_22px]";
 const SHADOW = "shadow-[0_1px_2px_rgb(23_24_28/0.04),0_10px_30px_rgb(23_24_28/0.07)]";
 
 /**
- * The one card style of the page: white, a faint grid, a soft shadow. `size` sets the grid
- * (big cards get a wider grid), `tone` a light tint for the odd card that should stand out.
+ * The one card style of the page: white, a faint grid lined up with the page's "+" marks, a soft
+ * shadow. `tone` a light tint for the odd card that should stand out. Lifting cards grow their
+ * shadow but don't move, which would shift their grid off the marks.
  */
 function GridCard({
   className,
-  size = "sm",
   tone = "white",
   lift = false,
   children,
 }: {
   className?: string;
-  size?: "sm" | "lg";
   tone?: "white" | "warm";
   lift?: boolean;
   children: React.ReactNode;
@@ -133,10 +136,9 @@ function GridCard({
         "relative isolate overflow-hidden rounded-3xl border",
         GRID,
         SHADOW,
-        size === "lg" ? "bg-[size:32px_32px]" : "bg-[size:22px_22px]",
         tone === "warm" ? "border-[#f3d9a8] bg-[#fffaf0]" : "border-[#e7e3dc] bg-white",
         lift &&
-          "transition hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(23_24_28/0.05),0_18px_40px_rgb(23_24_28/0.11)]",
+          "transition-shadow hover:shadow-[0_2px_4px_rgb(23_24_28/0.05),0_18px_40px_rgb(23_24_28/0.11)]",
         className,
       )}
     >
@@ -241,7 +243,7 @@ export default function LandingPage() {
 
       <main className="mx-auto grid w-full max-w-[1100px] gap-24 pt-10 sm:pt-14">
         {/* the opening */}
-        <GridCard size="lg" className="rounded-[32px]">
+        <GridCard className="rounded-[32px]">
           <section className="relative grid justify-items-center gap-7 px-5 py-16 text-center sm:py-20">
             <span
               aria-hidden
@@ -316,7 +318,7 @@ export default function LandingPage() {
                 <span className="block text-xs text-[#5b5e66]">2 done · 1 to go</span>
               </span>
             </FloatingChip>
-            <GridCard size="lg" className="p-3 sm:p-5">
+            <GridCard className="p-3 sm:p-5">
               <ProductTour
                 scenes={[
                   {
@@ -350,7 +352,7 @@ export default function LandingPage() {
           </Heading>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
             {/* the big card: money */}
-            <GridCard size="lg" className="col-span-2 md:row-span-2">
+            <GridCard className="col-span-2 md:row-span-2">
               <div className="grid h-full content-between gap-6 p-6">
                 <div className="grid gap-3">
                   <span className="flex size-10 items-center justify-center rounded-xl bg-[#fbbf24]/15 text-[#b45309]">
@@ -465,7 +467,7 @@ export default function LandingPage() {
         </section>
 
         {/* the closing call to action */}
-        <GridCard size="lg" className="rounded-[32px]">
+        <GridCard className="rounded-[32px]">
           <section className="grid justify-items-center gap-5 px-6 py-16 text-center">
             <h2 className="max-w-[640px] text-3xl leading-tight font-extrabold tracking-tight text-[#17181c] sm:text-5xl">
               Put your business on one desk<span className="text-[#fb923c]">.</span>
