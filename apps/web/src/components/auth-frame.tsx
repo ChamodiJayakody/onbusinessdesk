@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SitePage } from "./site/site-header";
 import { Logo } from "./logo";
+import { CARD_GRID } from "./site/grid-lines";
+import { cn } from "@/lib/utils";
 
 const QUESTIONS = [
   { text: "Who still owes me money?", dot: "bg-[#f43f5e]", align: "self-start" },
@@ -10,7 +12,8 @@ const QUESTIONS = [
 
 /**
  * The frame for pages before you're inside a business: sign in, create a business, accept an
- * invitation. The Dark Ember background, the logo in a glass bar, and the page's white card.
+ * invitation. The site's background, the logo in a glass bar, and the page's white card with the
+ * same faint grid as the landing page's cards.
  * `hero` adds the big headline on the left (the sign-in page).
  */
 export function AuthFrame({
@@ -58,7 +61,13 @@ export function AuthFrame({
             </div>
           </section>
         )}
-        <main className="w-full max-w-[440px] rounded-2xl bg-card p-7 border border-[#e7e3dc] shadow-[0_2px_4px_rgb(23_24_28/0.04),0_24px_60px_rgb(23_24_28/0.10)] sm:p-8">
+        <main
+          data-reveal
+          className={cn(
+            "w-full max-w-[440px] rounded-3xl border border-[#e7e3dc] bg-white p-7 shadow-[0_2px_4px_rgb(23_24_28/0.04),0_24px_60px_rgb(23_24_28/0.10)] sm:p-8",
+            CARD_GRID,
+          )}
+        >
           {children}
         </main>
       </div>

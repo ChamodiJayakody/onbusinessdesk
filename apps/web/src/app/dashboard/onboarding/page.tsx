@@ -1,5 +1,5 @@
 import { getOnboarding, type OnboardingChecklist } from "@obd/application";
-import { Check, ClipboardCheck, Trash2, UserRound } from "lucide-react";
+import { Check, ClipboardCheck, Plus, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import {
   addOnboardingStepAction,
@@ -9,6 +9,7 @@ import {
   startOnboardingAction,
 } from "@/app/dashboard/people/actions";
 import { FormError } from "@/components/form-error";
+import { SectionTabs } from "@/components/section/section-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
@@ -127,23 +128,28 @@ function Checklist({
         ))}
       </ul>
       {canManage && (
-        <form action={addOnboardingStepAction} className="mt-3 flex flex-wrap gap-2">
-          <input type="hidden" name="checklistId" value={c.id} />
-          <Input
-            name="label"
-            maxLength={160}
-            placeholder="Add a step"
-            required
-            className="h-9 min-w-[200px] flex-1"
-          />
-          <select name="owner" defaultValue="hr" className={cn(selectClass, "h-9 w-auto")}>
-            <option value="hr">HR does it</option>
-            <option value="person">{c.person.name.split(" ")[0]} does it</option>
-          </select>
-          <Button type="submit" size="sm" variant="outline">
-            Add
-          </Button>
-        </form>
+        <details className="group mt-3">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <Plus className="size-3.5" aria-hidden /> Add a step
+          </summary>
+          <form action={addOnboardingStepAction} className="mt-2 flex flex-wrap gap-2">
+            <input type="hidden" name="checklistId" value={c.id} />
+            <Input
+              name="label"
+              maxLength={160}
+              placeholder="Add a step"
+              required
+              className="h-9 min-w-[200px] flex-1"
+            />
+            <select name="owner" defaultValue="hr" className={cn(selectClass, "h-9 w-auto")}>
+              <option value="hr">HR does it</option>
+              <option value="person">{c.person.name.split(" ")[0]} does it</option>
+            </select>
+            <Button type="submit" size="sm">
+              Add
+            </Button>
+          </form>
+        </details>
       )}
     </section>
   );
@@ -153,21 +159,36 @@ function Checklist({
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; message?: string }>;
+  searchParams: Promise<{ tab?: string; error?: string; message?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
   const sp = await searchParams;
   const o = await getOnboarding(getDb(), actor, org.id);
   const open = o.checklists.filter((c) => c.done < c.total);
   const finished = o.checklists.filter((c) => c.total > 0 && c.done === c.total);
+  const starting = o.canManage && sp.tab === "start";
 
   return (
     <div className="grid w-full max-w-[1200px] gap-5">
       <PageHeader eyebrow="People & HR" title="Onboarding" />
+      {o.canManage && (
+        <SectionTabs
+          active={starting ? "start" : "list"}
+          tabs={[
+            { key: "list", label: "Checklists", href: "/dashboard/onboarding" },
+            {
+              key: "start",
+              label: "Start a checklist",
+              href: "/dashboard/onboarding?tab=start",
+              create: true,
+            },
+          ]}
+        />
+      )}
       <FormError message={sp.error} />
       <Notice message={sp.message} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {!starting && (
         <div className="grid gap-4">
           {o.checklists.length === 0 ? (
             <div className="grid justify-items-center gap-2 rounded-2xl border bg-card py-12 text-center text-sm text-muted-foreground">
@@ -187,42 +208,43 @@ export default async function OnboardingPage({
             ))
           )}
         </div>
-
-        {o.canManage && (
-          <section className="rounded-2xl border bg-card p-4 shadow-sm">
-            <h2 className="mb-1 flex items-center gap-2 font-bold">
-              <UserRound className="size-4 text-muted-foreground" aria-hidden /> Start a checklist
-            </h2>
-            <p className="mb-3 text-xs text-muted-foreground">
-              Starts with the usual steps: appointment letter, EPF and ETF, accounts, meeting the
-              team. Change them for each person. Invite them in{" "}
-              <Link href="/dashboard/members" className="font-semibold hover:underline">
-                Team &amp; access
-              </Link>{" "}
-              first.
-            </p>
-            {o.without.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Everyone has a checklist.</p>
-            ) : (
-              <form action={startOnboardingAction} className="grid gap-2">
-                <select name="userId" className={selectClass} required defaultValue="">
-                  <option value="" disabled>
-                    Choose a person
+      )}
+      {starting && (
+        <section className="w-full max-w-xl rounded-2xl border bg-card p-5 shadow-sm">
+          <h2 className="mb-1 flex items-center gap-2 font-bold">
+            <UserRound className="size-4 text-muted-foreground" aria-hidden /> Start a checklist
+          </h2>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Starts with the usual steps: appointment letter, EPF and ETF, accounts, meeting the
+            team. Change them for each person. Invite them in{" "}
+            <Link href="/dashboard/members" className="font-semibold hover:underline">
+              Team &amp; access
+            </Link>{" "}
+            first.
+          </p>
+          {o.without.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Everyone has a checklist.</p>
+          ) : (
+            <form action={startOnboardingAction} className="grid gap-2">
+              <input type="hidden" name="back" value="/dashboard/onboarding?tab=start" />
+              <input type="hidden" name="done" value="/dashboard/onboarding" />
+              <select name="userId" className={selectClass} required defaultValue="">
+                <option value="" disabled>
+                  Choose a person
+                </option>
+                {o.without.map((p) => (
+                  <option key={p.userId} value={p.userId}>
+                    {p.name}
                   </option>
-                  {o.without.map((p) => (
-                    <option key={p.userId} value={p.userId}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <Button type="submit" className="justify-self-start">
-                  Start checklist
-                </Button>
-              </form>
-            )}
-          </section>
-        )}
-      </div>
+                ))}
+              </select>
+              <Button type="submit" className="justify-self-start">
+                Start checklist
+              </Button>
+            </form>
+          )}
+        </section>
+      )}
     </div>
   );
 }

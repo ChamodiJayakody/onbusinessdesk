@@ -1,5 +1,6 @@
 import { listCategories } from "@obd/application";
 import { notFound } from "next/navigation";
+import { Pencil, Plus } from "lucide-react";
 import { FormError } from "@/components/form-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,44 +44,72 @@ export default async function CategoriesPage({
           <CardContent className="grid gap-4">
             <ul className="divide-y text-sm">
               {lists[i]!.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <form action={renameCategoryAction} className="flex flex-1 items-center gap-2">
-                    <input type="hidden" name="id" value={c.id} />
-                    <Input
-                      name="name"
-                      defaultValue={c.name}
-                      aria-label="Category name"
-                      required
-                      minLength={2}
-                      maxLength={60}
-                      className={`h-8 max-w-64 ${c.archived ? "text-muted-foreground line-through" : ""}`}
-                    />
-                    <Button size="sm" variant="ghost">
-                      Rename
-                    </Button>
-                  </form>
-                  <form action={archiveCategoryAction}>
-                    <input type="hidden" name="id" value={c.id} />
-                    <input type="hidden" name="archived" value={c.archived ? "false" : "true"} />
-                    <Button size="sm" variant="outline">
-                      {c.archived ? "Restore" : "Archive"}
-                    </Button>
-                  </form>
+                <li key={c.id} className="py-2">
+                  <details className="group">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                      <span
+                        className={
+                          c.archived ? "text-muted-foreground line-through" : "font-medium"
+                        }
+                      >
+                        {c.name}
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-muted-foreground group-open:hidden hover:bg-muted hover:text-foreground">
+                          <Pencil className="size-3.5" aria-hidden /> Rename
+                        </span>
+                      </span>
+                    </summary>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <form
+                        action={renameCategoryAction}
+                        className="flex flex-1 items-center gap-2"
+                      >
+                        <input type="hidden" name="id" value={c.id} />
+                        <Input
+                          name="name"
+                          defaultValue={c.name}
+                          aria-label="Category name"
+                          required
+                          minLength={2}
+                          maxLength={60}
+                          className="h-8 max-w-64"
+                        />
+                        <Button size="sm">Save</Button>
+                      </form>
+                      <form action={archiveCategoryAction}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <input
+                          type="hidden"
+                          name="archived"
+                          value={c.archived ? "false" : "true"}
+                        />
+                        <Button size="sm" variant="outline">
+                          {c.archived ? "Restore" : "Archive"}
+                        </Button>
+                      </form>
+                    </div>
+                  </details>
                 </li>
               ))}
             </ul>
-            <form action={createCategoryAction} className="flex flex-wrap gap-2 border-t pt-4">
-              <input type="hidden" name="kind" value={g.kind} />
-              <Input
-                name="name"
-                placeholder="New category"
-                required
-                minLength={2}
-                maxLength={60}
-                className="max-w-64"
-              />
-              <Button variant="outline">Add category</Button>
-            </form>
+            <details className="border-t pt-4">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 [&::-webkit-details-marker]:hidden">
+                <Plus className="size-4" aria-hidden /> Add category
+              </summary>
+              <form action={createCategoryAction} className="mt-3 flex flex-wrap gap-2">
+                <input type="hidden" name="kind" value={g.kind} />
+                <Input
+                  name="name"
+                  placeholder="New category"
+                  required
+                  minLength={2}
+                  maxLength={60}
+                  className="max-w-64"
+                />
+                <Button>Add</Button>
+              </form>
+            </details>
           </CardContent>
         </Card>
       ))}

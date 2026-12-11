@@ -110,7 +110,7 @@ export function TaskFields({
       )}
 
       <div className="grid gap-2">
-        <Label htmlFor="title">Name</Label>
+        <Label htmlFor="title">Task</Label>
         <Input
           id="title"
           name="title"

@@ -1,5 +1,5 @@
 import { AppError, eventFormOptions, getEvent } from "@obd/application";
-import { CalendarPlus, Clock, Link2, MapPin, UsersRound } from "lucide-react";
+import { CalendarPlus, Clock, Link2, MapPin, Pencil, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { deleteEventAction } from "@/app/dashboard/calendar/actions";
@@ -26,11 +26,11 @@ export default async function EventPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; message?: string }>;
+  searchParams: Promise<{ edit?: string; error?: string; message?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
   const { id } = await params;
-  const { error, message } = await searchParams;
+  const { edit, error, message } = await searchParams;
   const db = getDb();
   const [event, options] = await Promise.all([
     getEvent(db, actor, org.id, id),
@@ -113,6 +113,13 @@ export default async function EventPage({
             {event.createdBy && ` Added by ${event.createdBy.name}.`}
           </p>
           <div className="flex flex-wrap gap-2 border-t pt-3">
+            {event.canEdit && edit !== "1" && (
+              <Button asChild size="sm">
+                <Link href={`/dashboard/calendar/events/${event.id}?edit=1`}>
+                  <Pencil className="size-4" aria-hidden /> Edit event
+                </Link>
+              </Button>
+            )}
             <Button asChild size="sm" variant="outline">
               <a href={`/dashboard/calendar/events/${event.id}/ics`}>
                 <CalendarPlus className="size-4" aria-hidden /> Add to my calendar (.ics)
@@ -122,10 +129,13 @@ export default async function EventPage({
         </CardContent>
       </Card>
 
-      {event.canEdit && (
+      {event.canEdit && edit === "1" && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
             <CardTitle>Change event</CardTitle>
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/dashboard/calendar/events/${event.id}`}>Cancel</Link>
+            </Button>
           </CardHeader>
           <CardContent>
             <EventForm options={options} event={event} meId={actor.userId} />

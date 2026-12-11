@@ -9,6 +9,7 @@ import {
   setHolidayDayOffAction,
 } from "@/app/dashboard/people/actions";
 import { FormError } from "@/components/form-error";
+import { SectionTabs } from "@/components/section/section-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
@@ -99,13 +100,19 @@ function HolidayItem({
 export default async function HolidaysPage({
   searchParams,
 }: {
-  searchParams: Promise<{ year?: string; error?: string; message?: string }>;
+  searchParams: Promise<{ year?: string; tab?: string; error?: string; message?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
   const sp = await searchParams;
   const h = await listHolidays(getDb(), actor, org.id, { year: sp.year });
   const thisYear = Number(h.today.slice(0, 4));
   const back = `/dashboard/holidays?year=${h.year}`;
+  const tab =
+    h.canManage && sp.tab === "add"
+      ? "add"
+      : h.canManage && sp.tab === "import"
+        ? "import"
+        : "list";
   const months = [...new Set(h.holidays.map((x) => x.date.slice(0, 7)))];
   const closed = h.holidays.filter((x) => x.dayOff).length;
   // offer the gazetted list until this year has it
@@ -123,7 +130,7 @@ export default async function HolidaysPage({
           {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
             <Link
               key={y}
-              href={`/dashboard/holidays?year=${y}`}
+              href={`/dashboard/holidays?year=${y}${tab === "list" ? "" : `&tab=${tab}`}`}
               aria-current={y === h.year ? "page" : undefined}
               className={cn(
                 "rounded-lg px-3 py-1 text-sm font-semibold",
@@ -137,10 +144,20 @@ export default async function HolidaysPage({
           ))}
         </nav>
       </div>
+      {h.canManage && (
+        <SectionTabs
+          active={tab}
+          tabs={[
+            { key: "list", label: "Holidays", href: back },
+            { key: "import", label: "Sri Lanka list", href: `${back}&tab=import` },
+            { key: "add", label: "Add a day", href: `${back}&tab=add`, create: true },
+          ]}
+        />
+      )}
       <FormError message={sp.error} />
       <Notice message={sp.message} />
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+      {tab === "list" && (
         <section className="rounded-2xl border bg-card px-5 py-4 shadow-sm">
           <p className="mb-2 text-sm text-muted-foreground">
             {h.holidays.length === 0
@@ -151,9 +168,9 @@ export default async function HolidaysPage({
             <div className="grid justify-items-center gap-2 py-10 text-center text-sm text-muted-foreground">
               <CalendarHeart className="size-6" aria-hidden />
               {canImport
-                ? "Add Sri Lanka's gazetted holidays with one click."
+                ? "Add Sri Lanka's gazetted holidays in the Sri Lanka list tab."
                 : h.canManage
-                  ? "Add your holidays with the form."
+                  ? "Add your holidays in the Add a day tab."
                   : "HR hasn't added the holidays yet."}
             </div>
           ) : (
@@ -179,93 +196,98 @@ export default async function HolidaysPage({
             ))
           )}
         </section>
+      )}
 
-        {h.canManage && (
-          <div className="grid gap-4">
-            {canImport && (
-              <section className="rounded-2xl border bg-card p-4 shadow-sm">
-                <h2 className="mb-1 flex items-center gap-2 font-bold">
-                  <Download className="size-4 text-muted-foreground" aria-hidden /> Sri Lanka{" "}
-                  {h.year}
-                </h2>
-                <p className="mb-3 text-xs text-muted-foreground">
-                  Adds the gazetted Poya, public and mercantile holidays. Days already on the list
-                  stay as they are. The government can move a day by gazette notice, so check before
-                  the day.
-                </p>
-                <form action={importHolidaysAction} className="grid gap-2">
-                  <input type="hidden" name="year" value={h.year} />
-                  {HOLIDAY_SETS.map((s, i) => (
-                    <label key={s} className="flex items-start gap-2 text-sm">
-                      <input
-                        type="radio"
-                        name="set"
-                        value={s}
-                        defaultChecked={i === 0}
-                        className="mt-1"
-                      />
-                      {HOLIDAY_SET_LABELS[s]}
-                    </label>
-                  ))}
-                  <Button type="submit" className="mt-1 justify-self-start">
-                    Add {h.year} holidays
-                  </Button>
-                </form>
-              </section>
-            )}
-
-            <section className="rounded-2xl border bg-card p-4 shadow-sm">
-              <h2 className="mb-3 font-bold">Add a day</h2>
-              <form action={addHolidayAction} className="grid gap-3">
-                <input type="hidden" name="back" value={back} />
-                <div className="grid gap-1.5">
-                  <Label htmlFor="hol-name">Name</Label>
-                  <Input
-                    id="hol-name"
-                    name="name"
-                    maxLength={80}
-                    placeholder="Company anniversary"
-                    required
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="hol-date">Date</Label>
-                    <Input
-                      id="hol-date"
-                      name="date"
-                      type="date"
-                      required
-                      defaultValue={h.year === thisYear ? h.today : `${h.year}-01-01`}
+      {tab === "import" && (
+        <div className="w-full max-w-xl">
+          {canImport ? (
+            <section className="rounded-2xl border bg-card p-5 shadow-sm">
+              <h2 className="mb-1 flex items-center gap-2 font-bold">
+                <Download className="size-4 text-muted-foreground" aria-hidden /> Sri Lanka {h.year}
+              </h2>
+              <p className="mb-3 text-xs text-muted-foreground">
+                Adds the gazetted Poya, public and mercantile holidays. Days already on the list
+                stay as they are. The government can move a day by gazette notice, so check before
+                the day.
+              </p>
+              <form action={importHolidaysAction} className="grid gap-2">
+                <input type="hidden" name="year" value={h.year} />
+                <input type="hidden" name="back" value={`${back}&tab=import`} />
+                <input type="hidden" name="done" value={back} />
+                {HOLIDAY_SETS.map((s, i) => (
+                  <label key={s} className="flex items-start gap-2 text-sm">
+                    <input
+                      type="radio"
+                      name="set"
+                      value={s}
+                      defaultChecked={i === 0}
+                      className="mt-1"
                     />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="hol-kind">Kind</Label>
-                    <select
-                      id="hol-kind"
-                      name="kind"
-                      defaultValue="company"
-                      className={selectClass}
-                    >
-                      {HOLIDAY_KINDS.map((k) => (
-                        <option key={k} value={k}>
-                          {HOLIDAY_KIND_LABELS[k]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="dayOff" defaultChecked /> We&apos;re closed that day
-                </label>
-                <Button type="submit" variant="outline" className="justify-self-start">
-                  Add day
+                    {HOLIDAY_SET_LABELS[s]}
+                  </label>
+                ))}
+                <Button type="submit" className="mt-1 justify-self-start">
+                  Add {h.year} holidays
                 </Button>
               </form>
             </section>
-          </div>
-        )}
-      </div>
+          ) : (
+            <p className="rounded-2xl border border-dashed bg-card p-6 text-center text-sm text-muted-foreground">
+              {h.presetYears.includes(h.year)
+                ? `Sri Lanka's ${h.year} holidays are already on the list.`
+                : `We don't have the gazetted list for ${h.year} yet. Add its days in Add a day.`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {tab === "add" && (
+        <section className="w-full max-w-xl rounded-2xl border bg-card p-5 shadow-sm">
+          <h2 className="mb-3 font-bold">Add a day</h2>
+          <form action={addHolidayAction} className="grid gap-3">
+            <input type="hidden" name="back" value={`${back}&tab=add`} />
+            <input type="hidden" name="done" value={back} />
+            <div className="grid gap-1.5">
+              <Label htmlFor="hol-name">Name</Label>
+              <Input
+                id="hol-name"
+                name="name"
+                maxLength={80}
+                placeholder="Company anniversary"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="hol-date">Date</Label>
+                <Input
+                  id="hol-date"
+                  name="date"
+                  type="date"
+                  required
+                  defaultValue={h.year === thisYear ? h.today : `${h.year}-01-01`}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="hol-kind">Kind</Label>
+                <select id="hol-kind" name="kind" defaultValue="company" className={selectClass}>
+                  {HOLIDAY_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {HOLIDAY_KIND_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name="dayOff" defaultChecked /> We&apos;re closed that day
+            </label>
+            <Button type="submit" className="justify-self-start">
+              Add day
+            </Button>
+          </form>
+        </section>
+      )}
     </div>
   );
 }

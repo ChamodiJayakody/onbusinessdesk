@@ -53,7 +53,7 @@ export async function uploadStatementAction(formData: FormData) {
       text: await file.text(),
     }));
   } catch (e) {
-    if (e instanceof AppError) redirect(withParam(BANK, "error", e.message));
+    if (e instanceof AppError) redirect(withParam(`${BANK}?tab=import`, "error", e.message));
     throw e;
   }
   redirect(`${BANK}/${id}`);

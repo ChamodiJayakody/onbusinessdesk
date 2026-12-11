@@ -29,8 +29,8 @@ export async function updateContactAction(formData: FormData) {
   await submit(
     async () => void (await updateContact(getDb(), actor, org.id, id, fields(formData))),
     {
-      ok: "/dashboard/clients",
-      error: `/dashboard/clients/${id}`,
+      ok: `/dashboard/clients/${id}`,
+      error: `/dashboard/clients/${id}?edit=1`,
     },
   );
 }

@@ -1,5 +1,7 @@
 import { AppError, getTask, getTaskTime } from "@obd/application";
-import { taskKey } from "@obd/domain";
+import { formatEstimate, taskKey } from "@obd/domain";
+import { Pencil } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   addCommentAction,
@@ -26,6 +28,15 @@ import { cn } from "@/lib/utils";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
+const dateText = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
 const when = (d: Date) =>
   d.toLocaleString("en-GB", {
     day: "numeric",
@@ -41,11 +52,11 @@ export default async function TaskPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; message?: string }>;
+  searchParams: Promise<{ edit?: string; error?: string; saved?: string; message?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
   const { id } = await params;
-  const { error, saved, message } = await searchParams;
+  const { edit, error, saved, message } = await searchParams;
   const db = getDb();
   const [task, time] = await Promise.all([
     getTask(db, actor, org.id, id),
@@ -86,11 +97,18 @@ export default async function TaskPage({
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>{task.canUpdate ? "Edit task" : "Details"}</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between gap-2">
+          <CardTitle>{task.canUpdate && edit === "1" ? "Edit task" : "Details"}</CardTitle>
+          {task.canUpdate && edit !== "1" && (
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/tasks/${task.id}?edit=1`}>
+                <Pencil className="size-3.5" aria-hidden /> Edit
+              </Link>
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
-          {task.canUpdate ? (
+          {task.canUpdate && edit === "1" ? (
             <form action={updateTaskAction} className="grid gap-6">
               <input type="hidden" name="taskId" value={task.id} />
               <TaskFields
@@ -114,12 +132,43 @@ export default async function TaskPage({
               />
               <div className="flex flex-wrap items-center gap-2 border-t pt-4">
                 <Button type="submit">Save changes</Button>
+                <Button asChild variant="ghost">
+                  <Link href={`/dashboard/tasks/${task.id}`}>Cancel</Link>
+                </Button>
               </div>
             </form>
           ) : (
-            <p className="text-sm whitespace-pre-wrap">{task.description ?? "No description."}</p>
+            <div className="grid gap-4">
+              <p className="text-sm whitespace-pre-wrap">
+                {task.description || <span className="text-muted-foreground">No description.</span>}
+              </p>
+              <dl className="grid gap-x-8 text-sm sm:grid-cols-2">
+                {(
+                  [
+                    ["Project", task.projectName],
+                    ["Due", task.dueDate ? dateText(task.dueDate) : null],
+                    [
+                      "Estimate",
+                      task.estimateMinutes ? formatEstimate(task.estimateMinutes) : null,
+                    ],
+                    ["Reporter", task.reporter?.name ?? null],
+                    [
+                      "Assigned to",
+                      task.assignees.length ? task.assignees.map((a) => a.name).join(", ") : null,
+                    ],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4 border-b py-2">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="text-right font-medium">
+                      {value || <span className="text-muted-foreground">—</span>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
-          {task.canDelete && (
+          {task.canDelete && edit === "1" && (
             <form action={deleteTaskAction} className="mt-4 border-t pt-4">
               <input type="hidden" name="taskId" value={task.id} />
               <Button type="submit" variant="outline" size="sm">

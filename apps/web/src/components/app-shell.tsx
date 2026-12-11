@@ -525,7 +525,7 @@ export function AppShell({
             className="absolute inset-0 bg-black/50"
             onClick={() => setMenuOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-[284px] bg-frame shadow-2xl in-data-[sidebar=light]:bg-[#e9f0f0]/95 in-data-[sidebar=light]:backdrop-blur-xl">
+          <aside className="absolute inset-y-0 left-0 w-[284px] bg-frame shadow-2xl in-data-[sidebar=light]:bg-frame/95 in-data-[sidebar=light]:backdrop-blur-xl">
             {sidebar(false)}
           </aside>
         </div>

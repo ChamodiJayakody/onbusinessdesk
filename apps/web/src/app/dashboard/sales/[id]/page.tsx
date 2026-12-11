@@ -1,6 +1,6 @@
 import { AppError, getDeal } from "@obd/application";
 import { SOURCE_LABELS, STAGE_CHANCE, STAGE_LABELS } from "@obd/domain";
-import { FileText, FolderKanban, Trophy, UserPlus, XCircle } from "lucide-react";
+import { FileText, FolderKanban, Pencil, Trophy, UserPlus, XCircle } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
@@ -23,16 +23,24 @@ import {
   setStageAction,
 } from "../actions";
 
+const shortDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
 export default async function DealPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; message?: string }>;
+  searchParams: Promise<{ edit?: string; error?: string; message?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
   const { id } = await params;
-  const { error, message } = await searchParams;
+  const { edit, error, message } = await searchParams;
   const d = await getDeal(getDb(), actor, org.id, id).catch((e) => {
     if (e instanceof AppError) notFound();
     throw e;
@@ -105,10 +113,13 @@ export default async function DealPage({
             back={`/dashboard/sales/${d.id}`}
           />
 
-          {d.canEdit ? (
+          {d.canEdit && edit === "1" ? (
             <Card>
-              <CardHeader>
-                <CardTitle>Details</CardTitle>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle>Edit details</CardTitle>
+                <Button asChild variant="ghost" size="sm">
+                  <Link href={`/dashboard/sales/${d.id}`}>Cancel</Link>
+                </Button>
               </CardHeader>
               <CardContent>
                 <DealForm
@@ -122,12 +133,46 @@ export default async function DealPage({
             </Card>
           ) : (
             <Card>
-              <CardContent className="grid gap-2 pt-6 text-sm">
-                {d.nextStep && <p>Next step: {d.nextStep}</p>}
-                {d.notes && <p className="whitespace-pre-wrap">{d.notes}</p>}
-                <p className="text-muted-foreground">
-                  Looked after by {d.owner?.name ?? "nobody"}.
-                </p>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <CardTitle>Details</CardTitle>
+                {d.canEdit && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/dashboard/sales/${d.id}?edit=1`}>
+                      <Pencil className="size-3.5" aria-hidden /> Edit
+                    </Link>
+                  </Button>
+                )}
+              </CardHeader>
+              <CardContent>
+                <dl className="grid gap-x-8 text-sm sm:grid-cols-2">
+                  {(
+                    [
+                      ["Name", d.title],
+                      [d.isLead ? "Lead" : "Client", d.who],
+                      ...(d.isLead
+                        ? ([
+                            ["Lead's email", d.leadEmail],
+                            ["Lead's phone", d.leadPhone],
+                          ] as const)
+                        : []),
+                      ["Looked after by", d.owner?.name ?? null],
+                      [
+                        "Expected to close",
+                        d.expectedCloseDate ? shortDate(d.expectedCloseDate) : null,
+                      ],
+                      ["Next step", d.nextStep],
+                      ["Follow up on", d.followUpDate ? shortDate(d.followUpDate) : null],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label} className="flex justify-between gap-4 border-b py-2">
+                      <dt className="text-muted-foreground">{label}</dt>
+                      <dd className="text-right font-medium">
+                        {value || <span className="text-muted-foreground">—</span>}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {d.notes && <p className="mt-3 text-sm whitespace-pre-wrap">{d.notes}</p>}
               </CardContent>
             </Card>
           )}

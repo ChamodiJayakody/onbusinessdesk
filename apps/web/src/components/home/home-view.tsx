@@ -84,15 +84,15 @@ function Panel({
     <section className={cn("glass grid content-start gap-4 rounded-[24px] p-5 sm:p-6", className)}>
       <div className="flex items-center gap-2.5">
         <span className="flex size-8 items-center justify-center rounded-full bg-white/70 shadow-[inset_0_0_0_1px_rgb(22_51_68/0.06)]">
-          <Icon className="size-4 text-[#3d4a52]" aria-hidden />
+          <Icon className="size-4 text-(--sx-ink-soft)" aria-hidden />
         </span>
-        <h2 className="text-[15px] font-medium text-[#163344]">{title}</h2>
+        <h2 className="text-[15px] font-medium text-(--sx-ink)">{title}</h2>
         <span className="ml-auto flex items-center gap-3">
           {aside}
           {href && (
             <Link
               href={href}
-              className="inline-flex h-8 items-center gap-1 rounded-full bg-white/70 px-3 text-xs font-medium text-[#3d4a52] shadow-[inset_0_0_0_1px_rgb(22_51_68/0.06)] transition hover:bg-white hover:text-[#163344]"
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-white/70 px-3 text-xs font-medium text-(--sx-ink-soft) shadow-[inset_0_0_0_1px_rgb(22_51_68/0.06)] transition hover:bg-white hover:text-(--sx-ink)"
             >
               {linkLabel} <ArrowRight className="size-3" aria-hidden />
             </Link>
@@ -128,7 +128,7 @@ function Tile({
         zero && "opacity-70 hover:opacity-100",
       )}
     >
-      <span className="flex items-center justify-between text-[13px] text-[#4f5d66]">
+      <span className="flex items-center justify-between text-[13px] text-(--sx-ink-soft)">
         {label}
         <span className="flex size-7 items-center justify-center rounded-full bg-white/70 opacity-0 transition group-hover:opacity-100">
           <ArrowRight className="size-3.5" aria-hidden />
@@ -137,7 +137,7 @@ function Tile({
       <span>
         <span
           className={cn(
-            "figures block leading-none text-[#163344]",
+            "figures block leading-none text-(--sx-ink)",
             value.length > 9 ? "text-[28px]" : value.length > 6 ? "text-[34px]" : "text-[46px]",
             red && !zero && "text-[#b3262c]",
           )}
@@ -150,7 +150,7 @@ function Tile({
               "mt-2 inline-block text-xs",
               red && !zero
                 ? "rounded-lg bg-[#b3262c]/10 px-2 py-0.5 leading-snug font-medium text-[#b3262c]"
-                : "text-[#5b6a73]",
+                : "text-(--sx-ink-soft)",
             )}
           >
             {sub}
@@ -173,7 +173,7 @@ function MoneyGauge({ owed, overdue, label }: { owed: number; overdue: number; l
         <path
           d="M20 118a100 100 0 0 1 200 0"
           fill="none"
-          stroke="rgb(22 51 68 / 0.1)"
+          stroke="color-mix(in oklab, var(--sx-ink) 12%, transparent)"
           strokeWidth="5"
           strokeLinecap="round"
         />
@@ -193,28 +193,28 @@ function MoneyGauge({ owed, overdue, label }: { owed: number; overdue: number; l
         <span
           className={cn(
             "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
-            pct > 0 ? "bg-[#b3262c] text-white" : "bg-[#163344] text-white",
+            pct > 0 ? "bg-[#b3262c] text-white" : "bg-(--sx-ink) text-white",
           )}
         >
           {pct > 0 ? `${pct}% overdue` : "Nothing overdue"}
         </span>
         <span
           className={cn(
-            "figures leading-none text-[#163344]",
+            "figures leading-none text-(--sx-ink)",
             label.length > 14 ? "text-[26px]" : "text-[32px]",
           )}
         >
           {label}
         </span>
-        <span className="text-xs text-[#5b6a73]">Clients owe you</span>
+        <span className="text-xs text-(--sx-ink-soft)">Clients owe you</span>
       </div>
     </div>
   );
 }
 
-/** The hero's wash: slate blue at the top, fading through sea-glass to mint (the Synthex palette). */
+/** The hero's wash, in the business's colours: deep main colour at the top, fading to a soft tint. */
 const HERO_BG =
-  "radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.28), transparent 70%), linear-gradient(180deg, #3d6475 0%, #5b8392 30%, #9dbcbe 60%, #d9e8e4 88%, #e6f0ec 100%)";
+  "radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.28), transparent 70%), linear-gradient(180deg, var(--sx-deep) 0%, color-mix(in oklab, var(--sx-deep) 50%, var(--sx-mid)) 30%, var(--sx-mid) 56%, color-mix(in oklab, var(--sx-mid) 30%, white) 80%, var(--sx-soft) 100%)";
 
 function TaskRow({ task, today }: { task: HomeTask; today: string }) {
   const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
@@ -247,7 +247,7 @@ function TaskRow({ task, today }: { task: HomeTask; today: string }) {
         <span
           className={cn(
             "shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
-            due.late ? "bg-[#b3262c]/10 text-[#b3262c]" : "bg-white/75 text-[#4f5d66]",
+            due.late ? "bg-[#b3262c]/10 text-[#b3262c]" : "bg-white/75 text-(--sx-ink-soft)",
           )}
         >
           {due.text}
@@ -488,7 +488,7 @@ export function HomeView({
         {my.upcoming.length === 0 ? (
           <p className="py-3 text-sm text-muted-foreground">Nothing due this week.</p>
         ) : (
-          <ul className="divide-y divide-[#163344]/[0.07]">
+          <ul className="divide-y divide-black/[0.06]">
             {my.upcoming.slice(0, 3).map((t) => (
               <TaskRow key={t.id} task={t} today={today} />
             ))}
@@ -520,8 +520,8 @@ export function HomeView({
               key={label}
               className="grid grid-cols-[96px_1fr_auto] items-center gap-2.5 text-[13px]"
             >
-              <span className="text-[#5b6a73]">{label}</span>
-              <span className="h-1 rounded-full bg-[#163344]/[0.08]">
+              <span className="text-(--sx-ink-soft)">{label}</span>
+              <span className="h-1 rounded-full bg-(--sx-ink)/[0.08]">
                 <span
                   className="block h-1 rounded-full"
                   style={{
@@ -530,7 +530,7 @@ export function HomeView({
                   }}
                 />
               </span>
-              <strong className="figures text-[15px] font-normal text-[#163344]">
+              <strong className="figures text-[15px] font-normal text-(--sx-ink)">
                 {formatMoney(v, "").trim()}
               </strong>
             </div>
@@ -545,7 +545,7 @@ export function HomeView({
   const newItems = actionsAllowed.map((a) => NEW_ITEMS[a]);
 
   return (
-    <div className="grid max-w-[1180px] gap-5 text-[#163344]">
+    <div className="sx grid max-w-[1180px] gap-5 text-(--sx-ink)">
       {/* the hero: a slate-to-mint wash with the greeting, the one thing that matters now and the
           four numbers to scan, on glass */}
       <section
@@ -568,7 +568,7 @@ export function HomeView({
           <div
             className={cn(
               "flex min-w-0 flex-wrap items-center gap-3 rounded-full border py-2 pr-2 pl-4 backdrop-blur-md",
-              headline.red ? "border-white/25 bg-[#7a1c22]/45" : "border-white/25 bg-[#163344]/30",
+              headline.red ? "border-white/25 bg-[#7a1c22]/45" : "border-white/25 bg-(--sx-ink)/30",
             )}
           >
             {allClear ? (
@@ -586,7 +586,7 @@ export function HomeView({
                   "inline-flex h-8 items-center gap-1 rounded-full px-3.5 text-sm font-semibold transition",
                   headline.red
                     ? "bg-white text-[#b3262c] hover:bg-white/90"
-                    : "bg-white text-[#163344] hover:bg-white/90",
+                    : "bg-white text-(--sx-ink) hover:bg-white/90",
                 )}
               >
                 {headline.action.label} <ArrowRight className="size-3.5" aria-hidden />
@@ -626,7 +626,7 @@ export function HomeView({
                     <span
                       key={p.userId}
                       title={p.name}
-                      className="flex size-8 items-center justify-center rounded-full border-2 border-white/70 bg-white/85 text-[11px] font-bold text-[#163344]"
+                      className="flex size-8 items-center justify-center rounded-full border-2 border-white/70 bg-white/85 text-[11px] font-bold text-(--sx-ink)"
                     >
                       {initials(p.name)}
                     </span>

@@ -43,7 +43,7 @@ export async function updateTaskAction(formData: FormData) {
   const id = String(formData.get("taskId") ?? "");
   await submit(() => updateTask(getDb(), actor, org.id, id, fields(formData)), {
     ok: `${taskPage(id)}?saved=1`,
-    error: taskPage(id),
+    error: `${taskPage(id)}?edit=1`,
   });
 }
 
