@@ -27,8 +27,8 @@ const SHAPES = [
 
 /**
  * The background of the pages outside a business, three layers from the bottom up: the white
- * page; soft amber, orange and rose shapes drifting slowly (plus a glow of the same colours that
- * follows the pointer); white 44px grid lines, seen only where a shape passes under them. Fixed
+ * page; soft amber, orange and rose shapes drifting slowly; white 44px grid lines, seen only where
+ * a shape passes under them. Fixed
  * behind the page's cards, so it stays put while the page scrolls. Each visit
  * starts the shapes at a different point of their paths, so the page never looks the same twice.
  */
@@ -42,33 +42,10 @@ export function PlusGridBackground() {
     el.querySelectorAll<HTMLElement>("[data-shape]").forEach((s) => {
       s.style.animationDelay = `-${Math.round(Math.random() * 40)}s`;
     });
-    let frame = 0;
-    const move = (e: PointerEvent) => {
-      if (e.pointerType === "touch") return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        el.style.setProperty("--mx", `${e.clientX}px`);
-        el.style.setProperty("--my", `${e.clientY}px`);
-        el.style.setProperty("--spot", "1");
-      });
-    };
-    const leave = () => el.style.setProperty("--spot", "0");
-    window.addEventListener("pointermove", move, { passive: true });
-    document.documentElement.addEventListener("pointerleave", leave);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("pointermove", move);
-      document.documentElement.removeEventListener("pointerleave", leave);
-    };
   }, []);
 
   return (
-    <div
-      ref={ref}
-      aria-hidden
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
-      style={{ "--mx": "-500px", "--my": "-500px", "--spot": "0" } as React.CSSProperties}
-    >
+    <div ref={ref} aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       {SHAPES.map((s, i) => (
         <div
           key={i}
@@ -84,15 +61,6 @@ export function PlusGridBackground() {
           }}
         />
       ))}
-      {/* the pointer's glow: amber and rose either side of an orange middle */}
-      <div
-        className="absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none"
-        style={{
-          opacity: "var(--spot)",
-          backgroundImage:
-            "radial-gradient(150px circle at calc(var(--mx) - 60px) calc(var(--my) - 40px), rgb(251 191 36 / 0.32), transparent 70%), radial-gradient(170px circle at var(--mx) var(--my), rgb(251 146 60 / 0.3), transparent 70%), radial-gradient(150px circle at calc(var(--mx) + 60px) calc(var(--my) + 40px), rgb(244 63 94 / 0.26), transparent 70%)",
-        }}
-      />
       <div
         className="absolute inset-0"
         style={{
