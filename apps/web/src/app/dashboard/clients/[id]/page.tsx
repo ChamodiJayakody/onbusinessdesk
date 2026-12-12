@@ -1,144 +1,546 @@
-import { AppError, dealsForContact, getContact } from "@obd/application";
-import { FollowUpsCard } from "@/components/sales/follow-ups-card";
+import {
+  AppError,
+  dealsForContact,
+  getContact,
+  listInvoices,
+  listPayments,
+  listProjects,
+  listQuotes,
+  listTasks,
+  PAYMENT_METHOD_LABELS,
+  type ProjectSummary,
+} from "@obd/application";
 import { STAGE_LABELS } from "@obd/domain";
+import { FolderKanban, Mail, Phone } from "lucide-react";
 import Link from "next/link";
-import { Pencil } from "lucide-react";
-import { formatMoney } from "@/lib/money";
 import { notFound } from "next/navigation";
+import { ClientLogoForm } from "@/components/clients/client-logo-form";
+import { CopyButton, InlineField } from "@/components/clients/inline-field";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { FormError } from "@/components/form-error";
-import { Button } from "@/components/ui/button";
+import { BackLink } from "@/components/page-header";
+import { ColorStrip } from "@/components/projects/color-strip";
+import { FollowUpsCard } from "@/components/sales/follow-ups-card";
+import { EmptyState } from "@/components/section/empty-state";
+import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
+import { TaskList } from "@/components/tasks/task-list";
+import { Notice } from "@/components/time/time-bits";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { initials } from "@/lib/initials";
+import { todayIn } from "@/lib/labels";
+import { contactLogoUrl } from "@/lib/logo-url";
+import { formatMoney } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
-import { deleteContactAction, updateContactAction } from "../actions";
-import { ContactFields } from "../contact-fields";
-import { BackLink } from "@/components/page-header";
+import { deleteContactAction } from "../actions";
 
+const TABS = ["overview", "projects", "tasks", "deals", "quotes", "invoices", "payments"] as const;
+type Tab = (typeof TABS)[number];
+
+/** Runs a read the person may not be allowed to do; "not allowed" becomes the fallback. */
+const allowed = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
+  p.catch((e) => {
+    if (e instanceof AppError) return fallback;
+    throw e;
+  });
+
+const STATUS_LABEL: Record<string, string> = {
+  active: "Active",
+  on_hold: "On hold",
+  completed: "Completed",
+  archived: "Archived",
+};
+
+/**
+ * Everything about one client in one place: details (changed where they're shown), their
+ * projects and tasks, deals and follow-ups, quotes, invoices and payments. One thing per tab.
+ */
 export default async function ContactPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ edit?: string; error?: string }>;
+  searchParams: Promise<{ tab?: string; error?: string; saved?: string; logo?: string }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
   const { id } = await params;
-  const { error, edit } = await searchParams;
+  const sp = await searchParams;
   if (!access.permissions["crm.contact.read"]) notFound();
-  const canEdit = Boolean(access.permissions["crm.contact.update"]);
-  const editing = canEdit && edit === "1";
-  const contact = await getContact(getDb(), actor, org.id, id).catch((e) => {
+  const p = access.permissions;
+  const canEdit = Boolean(p["crm.contact.update"]);
+  const db = getDb();
+  const today = todayIn();
+  const contact = await getContact(db, actor, org.id, id).catch((e) => {
     if (e instanceof AppError) notFound();
     throw e;
   });
-  const contactDeals =
-    contact.kind === "client" ? await dealsForContact(getDb(), actor, org.id, id) : [];
+  const isClient = contact.kind === "client";
+  const base = `/dashboard/clients/${contact.id}`;
+
+  const [projects, deals, quotes, invoices, payments, openTasks] = await Promise.all([
+    isClient && p["project.project.read"]
+      ? allowed(listProjects(db, actor, org.id, { includeArchived: true }), [] as ProjectSummary[])
+      : ([] as ProjectSummary[]),
+    isClient ? dealsForContact(db, actor, org.id, contact.id) : [],
+    isClient && p["finance.invoice.read"]
+      ? allowed(
+          listQuotes(db, actor, org.id, "all", today).then((r) => r.quotes),
+          [],
+        )
+      : [],
+    isClient && p["finance.invoice.read"]
+      ? allowed(listInvoices(db, actor, org.id, "all", today), null)
+      : null,
+    isClient && p["finance.payment.read"]
+      ? allowed(
+          listPayments(db, actor, org.id).then((r) => r.payments),
+          [],
+        )
+      : [],
+    isClient && p["project.task.read"] ? allowed(listTasks(db, actor, org.id, "open"), []) : [],
+  ]);
+  const mine = {
+    projects: projects.filter((x) => x.clientId === contact.id),
+    quotes: quotes.filter((q) => q.contactId === contact.id),
+    invoices: (invoices?.invoices ?? []).filter((i) => i.contactId === contact.id),
+    payments: payments.filter((x) => x.contactId === contact.id),
+  };
+  const projectIds = new Set(mine.projects.map((x) => x.id));
+  const tasks = openTasks.filter((t) => projectIds.has(t.projectId));
+  const currency = invoices?.currency ?? "LKR";
+  const owed = mine.invoices
+    .filter((i) => i.currency === currency)
+    .reduce((sum, i) => sum + Number(i.balance), 0);
+  const overdue = mine.invoices.some((i) => i.overdue);
+  const billed = mine.invoices
+    .filter((i) => i.currency === currency && i.status !== "draft" && i.status !== "void")
+    .reduce((sum, i) => sum + Number(i.total), 0);
+
+  const tabs: SectionTab[] = [
+    { key: "overview", label: "Overview", href: base },
+    ...(isClient
+      ? ([
+          p["project.project.read"] && {
+            key: "projects",
+            label: "Projects",
+            href: `${base}?tab=projects`,
+            count: mine.projects.length,
+          },
+          p["project.task.read"] && {
+            key: "tasks",
+            label: "Open tasks",
+            href: `${base}?tab=tasks`,
+            count: tasks.length,
+          },
+          {
+            key: "deals",
+            label: "Deals",
+            href: `${base}?tab=deals`,
+            count: deals.length,
+          },
+          p["finance.invoice.read"] && {
+            key: "quotes",
+            label: "Quotes",
+            href: `${base}?tab=quotes`,
+            count: mine.quotes.length,
+          },
+          p["finance.invoice.read"] && {
+            key: "invoices",
+            label: "Invoices",
+            href: `${base}?tab=invoices`,
+            count: mine.invoices.length,
+          },
+          p["finance.payment.read"] && {
+            key: "payments",
+            label: "Payments",
+            href: `${base}?tab=payments`,
+            count: mine.payments.length,
+          },
+        ].filter(Boolean) as SectionTab[])
+      : []),
+  ];
+  const wanted = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "overview";
+  const tab: Tab = tabs.some((t) => t.key === wanted) ? wanted : "overview";
+  const logo = contactLogoUrl(contact.id, contact.logoVersion);
+  const back = isClient ? "/dashboard/clients" : "/dashboard/suppliers";
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-4">
-      <BackLink href="/dashboard/clients" current={contact.name}>
-        Clients &amp; suppliers
+    <div className="grid w-full max-w-5xl gap-4">
+      <BackLink href={back} current={contact.name}>
+        {isClient ? "Clients" : "Suppliers"}
       </BackLink>
-      <FormError message={error} />
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-2">
-          <CardTitle>{editing ? `Edit ${contact.name}` : contact.name}</CardTitle>
-          {canEdit && !editing && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={`/dashboard/clients/${contact.id}?edit=1`}>
-                <Pencil className="size-3.5" aria-hidden /> Edit
-              </Link>
-            </Button>
-          )}
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          {editing ? (
-            <form action={updateContactAction} className="grid gap-4">
-              <input type="hidden" name="id" value={contact.id} />
-              <ContactFields contact={contact} />
-              <div className="flex gap-2">
-                <Button type="submit">Save</Button>
-                <Button asChild variant="ghost">
-                  <Link href={`/dashboard/clients/${contact.id}`}>Cancel</Link>
-                </Button>
-              </div>
-            </form>
+      <FormError message={sp.error} />
+      <Notice message={sp.saved ? "Saved." : undefined} />
+
+      {/* who they are, at a glance */}
+      <Card className="relative overflow-hidden">
+        <ColorStrip
+          color={contact.color}
+          className="inset-y-0 w-1.5 rounded-none"
+          title="Their project's colour"
+        />
+        <CardContent className="flex flex-wrap items-center gap-5 pt-6">
+          {logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a small private logo with a versioned URL
+            <img
+              src={logo}
+              alt=""
+              className="size-16 shrink-0 rounded-2xl border bg-white object-cover"
+            />
           ) : (
-            <dl className="text-sm">
-              {(
-                [
-                  ["Type", contact.kind === "supplier" ? "Supplier" : "Client"],
-                  ["Email", contact.email],
-                  ["Phone", contact.phone],
-                  ["Address", contact.address],
-                  ["TIN", contact.tin],
-                  ["Notes", contact.notes],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-4 border-b py-2 last:border-0">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="text-right font-medium whitespace-pre-line">
-                    {value || <span className="text-muted-foreground">—</span>}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <span
+              className="flex size-16 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white"
+              style={{ backgroundColor: contact.color ?? "var(--primary)" }}
+              aria-hidden
+            >
+              {initials(contact.name)}
+            </span>
           )}
-          {editing && access.permissions["crm.contact.delete"] && (
-            <form action={deleteContactAction} className="border-t pt-4">
-              <input type="hidden" name="id" value={contact.id} />
-              <Button variant="destructive" size="sm">
-                Delete contact
-              </Button>
-            </form>
+          <div className="grid min-w-0 flex-1 gap-1">
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+              {isClient ? "Client" : "Supplier"}
+            </p>
+            <h1 className="flex min-w-0 items-center gap-1 text-2xl font-semibold tracking-tight">
+              <span className="truncate">{contact.name}</span>
+              <CopyButton value={contact.name} label="name" />
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {contact.email && (
+                <span className="flex items-center gap-1.5">
+                  <Mail className="size-3.5" aria-hidden />
+                  <a href={`mailto:${contact.email}`} className="hover:underline">
+                    {contact.email}
+                  </a>
+                  <CopyButton value={contact.email} label="email" />
+                </span>
+              )}
+              {contact.phone && (
+                <span className="flex items-center gap-1.5">
+                  <Phone className="size-3.5" aria-hidden />
+                  <a href={`tel:${contact.phone.replace(/\s/g, "")}`} className="hover:underline">
+                    {contact.phone}
+                  </a>
+                  <CopyButton value={contact.phone} label="phone" />
+                </span>
+              )}
+            </div>
+          </div>
+          {isClient && (
+            <dl className="grid grid-cols-3 gap-6 text-right">
+              {p["project.project.read"] && (
+                <Stat
+                  label="Projects"
+                  value={String(mine.projects.filter((x) => x.status !== "archived").length)}
+                />
+              )}
+              {invoices && (
+                <>
+                  <Stat label="Billed" value={formatMoney(billed.toFixed(2), currency)} />
+                  <Stat
+                    label="Owes you"
+                    value={formatMoney(owed.toFixed(2), currency)}
+                    tone={overdue ? "text-destructive" : undefined}
+                  />
+                </>
+              )}
+            </dl>
           )}
         </CardContent>
       </Card>
-      {contact.kind === "client" && access.permissions["crm.contact.read"] && (
-        <FollowUpsCard
-          actor={actor}
-          orgId={org.id}
-          contactId={contact.id}
-          back={`/dashboard/clients/${contact.id}`}
-        />
-      )}
-      {contact.kind === "client" && access.permissions["crm.contact.read"] && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
-            <CardTitle>Deals</CardTitle>
-            {access.permissions["crm.contact.create"] && (
-              <Link
-                href="/dashboard/sales?new=1"
-                className="text-sm font-semibold text-primary hover:underline"
-              >
-                New deal
-              </Link>
+
+      <SectionTabs tabs={tabs} active={tab} />
+
+      {tab === "overview" && (
+        <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+          <Card>
+            <CardHeader>
+              <CardTitle>Details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <InlineField
+                  contactId={contact.id}
+                  field="name"
+                  label="Name"
+                  value={contact.name}
+                  canEdit={canEdit}
+                  copy
+                />
+                <InlineField
+                  contactId={contact.id}
+                  field="email"
+                  label="Email"
+                  value={contact.email}
+                  canEdit={canEdit}
+                  copy
+                  type="email"
+                />
+                <InlineField
+                  contactId={contact.id}
+                  field="phone"
+                  label="Phone"
+                  value={contact.phone}
+                  canEdit={canEdit}
+                  copy
+                  type="tel"
+                />
+                <InlineField
+                  contactId={contact.id}
+                  field="address"
+                  label="Address"
+                  value={contact.address}
+                  canEdit={canEdit}
+                  multiline
+                />
+                <InlineField
+                  contactId={contact.id}
+                  field="tin"
+                  label="TIN"
+                  value={contact.tin}
+                  canEdit={canEdit}
+                  copy
+                  placeholder="9 digits"
+                />
+                <InlineField
+                  contactId={contact.id}
+                  field="notes"
+                  label="Notes"
+                  value={contact.notes}
+                  canEdit={canEdit}
+                  multiline
+                />
+              </dl>
+            </CardContent>
+          </Card>
+          <div className="grid content-start gap-4">
+            {canEdit && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Logo</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {logo && sp.logo !== "1" ? (
+                    <div className="flex items-center justify-between gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
+                      <img src={logo} alt="" className="size-14 rounded-xl border object-cover" />
+                      <Link
+                        href={`${base}?logo=1`}
+                        className="text-sm font-semibold text-primary hover:underline"
+                      >
+                        Change logo
+                      </Link>
+                    </div>
+                  ) : (
+                    <ClientLogoForm contactId={contact.id} hasLogo={Boolean(logo)} />
+                  )}
+                </CardContent>
+              </Card>
             )}
-          </CardHeader>
-          <CardContent>
-            {contactDeals.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No deals with {contact.name} yet.</p>
-            ) : (
-              <ul className="divide-y text-sm">
-                {contactDeals.map((d) => (
-                  <li key={d.id} className="flex items-center gap-3 py-2">
-                    <Link
-                      href={`/dashboard/sales/${d.id}`}
-                      className="min-w-0 flex-1 truncate font-semibold hover:underline"
-                    >
-                      {d.title}
-                    </Link>
-                    <span className="text-muted-foreground">{STAGE_LABELS[d.stage]}</span>
-                    <span className="w-32 text-right font-semibold tabular-nums">
-                      {formatMoney(d.value, "")}
+            {p["crm.contact.delete"] && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Delete {isClient ? "client" : "supplier"}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ConfirmDelete
+                    action={deleteContactAction}
+                    fields={{ id: contact.id }}
+                    label={`Delete ${isClient ? "client" : "supplier"}`}
+                    what="Only possible while nothing (projects, invoices, money records) is linked to them."
+                  />
+                </CardContent>
+              </Card>
+            )}
+          </div>
+          {isClient && (
+            <div className="lg:col-span-2">
+              <FollowUpsCard actor={actor} orgId={org.id} contactId={contact.id} back={base} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === "projects" &&
+        (mine.projects.length === 0 ? (
+          <EmptyState
+            title={`No projects for ${contact.name} yet`}
+            action={
+              p["project.project.create"]
+                ? { label: "New project", href: "/dashboard/projects?tab=new" }
+                : undefined
+            }
+          />
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {mine.projects.map((x) => (
+              <li key={x.id}>
+                <Link
+                  href={`/dashboard/projects/${x.id}`}
+                  className="relative grid gap-2 overflow-hidden rounded-xl border bg-card p-4 pl-5"
+                >
+                  <ColorStrip color={x.color} className="inset-y-0 w-1.5 rounded-none" />
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2 font-semibold">
+                      <FolderKanban className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                      <span className="truncate">{x.name}</span>
                     </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      )}
+                    <span className="text-xs text-muted-foreground">
+                      {STATUS_LABEL[x.status] ?? x.status}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {x.doneCount} of {x.taskCount} tasks done
+                    {x.dueDate && ` · due ${x.dueDate}`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ))}
+
+      {tab === "tasks" &&
+        (tasks.length === 0 ? (
+          <EmptyState title="No open tasks on their projects" />
+        ) : (
+          <TaskList tasks={tasks} view="table" today={today} list="client-tasks" />
+        ))}
+
+      {tab === "deals" &&
+        (deals.length === 0 ? (
+          <EmptyState
+            title={`No deals with ${contact.name} yet`}
+            action={
+              p["crm.contact.create"]
+                ? { label: "New deal", href: "/dashboard/sales?new=1" }
+                : undefined
+            }
+          />
+        ) : (
+          <Rows>
+            {deals.map((d) => (
+              <Row key={d.id} href={`/dashboard/sales/${d.id}`}>
+                <span className="min-w-0 flex-1 truncate font-semibold">{d.title}</span>
+                <span className="text-muted-foreground">{STAGE_LABELS[d.stage]}</span>
+                <span className="w-36 text-right font-semibold tabular-nums">
+                  {formatMoney(d.value, currency)}
+                </span>
+              </Row>
+            ))}
+          </Rows>
+        ))}
+
+      {tab === "quotes" &&
+        (mine.quotes.length === 0 ? (
+          <EmptyState title="No quotes yet" />
+        ) : (
+          <Rows>
+            {mine.quotes.map((q) => (
+              <Row key={q.id} href={`/dashboard/finance/quotes/${q.id}`} color={q.projectColor}>
+                <span className="w-28 font-semibold tabular-nums">{q.number ?? "Draft"}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {q.projectName ?? "No project"}
+                </span>
+                <span className="text-muted-foreground capitalize">
+                  {q.expired ? "expired" : q.status}
+                </span>
+                <span className="w-36 text-right font-semibold tabular-nums">
+                  {formatMoney(q.total, q.currency)}
+                </span>
+              </Row>
+            ))}
+          </Rows>
+        ))}
+
+      {tab === "invoices" &&
+        (mine.invoices.length === 0 ? (
+          <EmptyState title="No invoices yet" />
+        ) : (
+          <Rows>
+            {mine.invoices.map((i) => (
+              <Row key={i.id} href={`/dashboard/finance/invoices/${i.id}`} color={i.projectColor}>
+                <span className="w-28 font-semibold tabular-nums">{i.number ?? "Draft"}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {i.projectName ?? "No project"}
+                </span>
+                <span
+                  className={cn(
+                    "text-muted-foreground",
+                    i.overdue && "font-semibold text-destructive",
+                  )}
+                >
+                  {i.overdue ? "Overdue" : i.status.replace("_", " ")}
+                </span>
+                <span className="w-36 text-right font-semibold tabular-nums">
+                  {formatMoney(i.total, i.currency)}
+                </span>
+              </Row>
+            ))}
+          </Rows>
+        ))}
+
+      {tab === "payments" &&
+        (mine.payments.length === 0 ? (
+          <EmptyState title="No payments yet" />
+        ) : (
+          <Rows>
+            {mine.payments.map((x) => (
+              <Row
+                key={x.id}
+                href={`/dashboard/finance/invoices/${x.invoiceId}`}
+                color={x.projectColor}
+              >
+                <span className="w-28 text-muted-foreground tabular-nums">{x.paymentDate}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {x.invoiceNumber ?? "Invoice"} · {PAYMENT_METHOD_LABELS[x.method]}
+                </span>
+                <span
+                  className={cn(
+                    "w-36 text-right font-semibold tabular-nums",
+                    x.reversed && "text-muted-foreground line-through",
+                  )}
+                >
+                  {formatMoney(x.amount, x.currency)}
+                </span>
+              </Row>
+            ))}
+          </Rows>
+        ))}
     </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="grid gap-0.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("text-lg font-semibold tabular-nums", tone)}>{value}</dd>
+    </div>
+  );
+}
+
+function Rows({ children }: { children: React.ReactNode }) {
+  return <ul className="divide-y overflow-hidden rounded-xl border bg-card text-sm">{children}</ul>;
+}
+
+function Row({
+  href,
+  color,
+  children,
+}: {
+  href: string;
+  color?: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="relative flex items-center gap-4 px-4 py-3 pl-5 hover:bg-muted/40"
+      >
+        <ColorStrip color={color} />
+        {children}
+      </Link>
+    </li>
   );
 }

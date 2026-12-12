@@ -1,6 +1,7 @@
 import { INVOICE_VIEWS, type InvoiceList, type InvoiceView } from "@obd/application";
 import { ArrowDownLeft, CircleAlert, Plus, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { ColorStrip } from "@/components/projects/color-strip";
 import { FormError } from "@/components/form-error";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -185,7 +186,8 @@ export function InvoiceListView({
               <tbody>
                 {list.invoices.map((i) => (
                   <tr key={i.id} className="border-t border-muted hover:bg-[#fafbfe]">
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="relative px-4 py-3.5 whitespace-nowrap">
+                      <ColorStrip color={i.projectColor} title={i.projectName ?? undefined} />
                       <Link
                         href={`/dashboard/finance/invoices/${i.id}`}
                         className="font-bold hover:text-primary"

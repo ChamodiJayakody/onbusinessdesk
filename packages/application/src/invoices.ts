@@ -522,8 +522,10 @@ export type InvoiceSummaryRow = {
   number: string | null;
   status: InvoiceStatus;
   overdue: boolean;
+  contactId: string;
   contactName: string;
   projectName: string | null;
+  projectColor: string | null;
   issueDate: string | null;
   dueDate: string;
   currency: string;
@@ -571,8 +573,10 @@ export async function listInvoices(
         id: invoices.id,
         number: invoices.number,
         status: invoices.status,
+        contactId: contacts.id,
         contactName: contacts.name,
         projectName: projects.name,
+        projectColor: projects.color,
         issueDate: invoices.issueDate,
         dueDate: invoices.dueDate,
         currency: invoices.currency,
@@ -688,7 +692,7 @@ export async function getInvoice(
     const [contact] = await tx.select().from(contacts).where(eq(contacts.id, invoice.contactId));
     const [project] = invoice.projectId
       ? await tx
-          .select({ name: projects.name })
+          .select({ name: projects.name, color: projects.color })
           .from(projects)
           .where(eq(projects.id, invoice.projectId))
       : [];
@@ -764,6 +768,7 @@ export async function getInvoice(
       contactPhone: contact?.phone ?? null,
       projectId: invoice.projectId,
       projectName: project?.name ?? null,
+      projectColor: project?.color ?? null,
       issueDate: invoice.issueDate,
       dueDate: invoice.dueDate,
       currency: c,

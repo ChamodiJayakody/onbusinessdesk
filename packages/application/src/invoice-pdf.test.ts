@@ -37,6 +37,7 @@ function sampleInvoice(overrides: Partial<InvoiceDetail> = {}): InvoiceDetail {
     contactPhone: null,
     projectId: null,
     projectName: null,
+    projectColor: null,
     issueDate: "2026-11-01",
     dueDate: "2026-11-30",
     currency: "LKR",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { Notice } from "@/components/time/time-bits";
+import { ColorStrip } from "@/components/projects/color-strip";
 import { ProjectRow } from "@/components/projects/project-row";
 import { ColumnChooser } from "@/components/section/column-chooser";
 import { LiveSelect } from "@/components/section/live-filters";
@@ -225,8 +226,9 @@ export default async function ProjectsPage({
                 <li key={p.id}>
                   <Link
                     href={`/dashboard/projects/${p.id}`}
-                    className="grid h-full gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/50"
+                    className="relative grid h-full gap-3 overflow-hidden rounded-lg border bg-card p-4 pl-5 transition-colors hover:border-primary/50"
                   >
+                    <ColorStrip color={p.color} className="inset-y-0 w-1.5 rounded-none" />
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate font-bold">{p.name}</p>

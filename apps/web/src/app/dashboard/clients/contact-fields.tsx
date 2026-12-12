@@ -4,7 +4,14 @@ import { Label } from "@/components/ui/label";
 import { fieldClass, selectClass } from "@/lib/labels";
 
 /** The inputs shared by "add contact" and "edit contact". */
-export function ContactFields({ contact }: { contact?: Contact }) {
+export function ContactFields({
+  contact,
+  fixedKind,
+}: {
+  contact?: Contact;
+  /** On the Clients or Suppliers page the kind is known: no Type choice (sent as a hidden field). */
+  fixedKind?: "client" | "supplier";
+}) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="grid gap-2">
@@ -18,18 +25,20 @@ export function ContactFields({ contact }: { contact?: Contact }) {
           maxLength={120}
         />
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="kind">Type</Label>
-        <select
-          id="kind"
-          name="kind"
-          defaultValue={contact?.kind ?? "client"}
-          className={selectClass}
-        >
-          <option value="client">Client</option>
-          <option value="supplier">Supplier</option>
-        </select>
-      </div>
+      {!fixedKind && (
+        <div className="grid gap-2">
+          <Label htmlFor="kind">Type</Label>
+          <select
+            id="kind"
+            name="kind"
+            defaultValue={contact?.kind ?? "client"}
+            className={selectClass}
+          >
+            <option value="client">Client</option>
+            <option value="supplier">Supplier</option>
+          </select>
+        </div>
+      )}
       <div className="grid gap-2">
         <Label htmlFor="email">Email (optional)</Label>
         <Input id="email" name="email" type="email" defaultValue={contact?.email ?? ""} />

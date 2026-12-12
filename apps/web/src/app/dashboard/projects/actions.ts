@@ -20,6 +20,7 @@ const fields = (f: FormData) => ({
   clientId: f.get("clientId"),
   startDate: f.get("startDate"),
   dueDate: f.get("dueDate"),
+  color: f.get("color"),
 });
 const page = (id: string, tab?: string) =>
   `/dashboard/projects/${encodeURIComponent(id)}${tab ? `?tab=${tab}` : ""}`;

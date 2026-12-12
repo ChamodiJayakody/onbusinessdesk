@@ -418,8 +418,10 @@ export type QuoteRow = {
   number: string | null;
   status: QuoteStatus;
   expired: boolean;
+  contactId: string;
   contactName: string;
   projectName: string | null;
+  projectColor: string | null;
   issueDate: string | null;
   validUntil: string;
   currency: string;
@@ -465,8 +467,10 @@ export async function listQuotes(
         id: quotes.id,
         number: quotes.number,
         status: quotes.status,
+        contactId: contacts.id,
         contactName: contacts.name,
         projectName: projects.name,
+        projectColor: projects.color,
         issueDate: quotes.issueDate,
         validUntil: quotes.validUntil,
         currency: quotes.currency,
@@ -536,7 +540,7 @@ export async function getQuote(
     const [contact] = await tx.select().from(contacts).where(eq(contacts.id, quote.contactId));
     const [project] = quote.projectId
       ? await tx
-          .select({ name: projects.name })
+          .select({ name: projects.name, color: projects.color })
           .from(projects)
           .where(eq(projects.id, quote.projectId))
       : [];
@@ -571,6 +575,7 @@ export async function getQuote(
       contactPhone: contact?.phone ?? null,
       projectId: quote.projectId,
       projectName: project?.name ?? null,
+      projectColor: project?.color ?? null,
       issueDate: quote.issueDate,
       validUntil: quote.validUntil,
       currency: c,

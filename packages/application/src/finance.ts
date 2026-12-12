@@ -434,6 +434,7 @@ export type EntryRow = {
   contactName: string | null;
   projectId: string | null;
   projectName: string | null;
+  projectColor: string | null;
   /** Receipts and other files attached. */
   fileCount: number;
   canUpdate: boolean;
@@ -492,6 +493,7 @@ export async function listEntries(
         contactName: contacts.name,
         projectId: financeEntries.projectId,
         projectName: projects.name,
+        projectColor: projects.color,
         fileCount: sql<number>`(select count(*)::int from ${files} f where f.owner_type = 'finance_entry' and f.owner_id = "finance_entries"."id")`,
       })
       .from(financeEntries)

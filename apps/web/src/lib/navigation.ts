@@ -27,6 +27,7 @@ export type NavIcon =
   | "payments"
   | "income"
   | "expenses"
+  | "suppliers"
   | "bank"
   | "leave"
   | "follow-ups"
@@ -193,6 +194,12 @@ const SECTIONS: NavSection[] = [
         label: "Expenses",
         icon: "expenses",
         permission: "finance.expense.read",
+      },
+      {
+        href: "/dashboard/suppliers",
+        label: "Suppliers",
+        icon: "suppliers",
+        permission: "crm.contact.read",
       },
       {
         href: "/dashboard/finance/bank",
