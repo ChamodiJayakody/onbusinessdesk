@@ -1,6 +1,7 @@
 import { listEntries } from "@obd/application";
 import { Paperclip } from "lucide-react";
 import Link from "next/link";
+import { ColorStrip } from "@/components/projects/color-strip";
 import { notFound } from "next/navigation";
 import { ReceiptInput } from "@/components/files/receipt-input";
 import { FormError } from "@/components/form-error";
@@ -245,7 +246,10 @@ export default async function EntriesPage({
                 <tbody className="divide-y">
                   {shown.map((e) => (
                     <tr key={e.id} className="hover:bg-muted/40">
-                      <td className="px-4 py-2.5 whitespace-nowrap tabular-nums">{e.entryDate}</td>
+                      <td className="relative px-4 py-2.5 whitespace-nowrap tabular-nums">
+                        <ColorStrip color={e.projectColor} title={e.projectName ?? undefined} />
+                        {e.entryDate}
+                      </td>
                       <td className="px-4 py-2.5">
                         {e.description}
                         {e.reference && (

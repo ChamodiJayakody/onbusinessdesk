@@ -260,6 +260,13 @@
       "when": 1796969684025,
       "tag": "0036_people_hr",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797062911521,
+      "tag": "0037_project_colours_client_logos",
+      "breakpoints": true
     }
   ]
 }

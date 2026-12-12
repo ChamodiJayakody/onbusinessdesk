@@ -218,6 +218,8 @@ export const contacts = pgTable(
     address: text("address"),
     tin: text("tin"), // the buyer's 9-digit TIN, printed on tax invoices
     notes: text("notes"),
+    /** The client's logo: data URL of a 256 x 256 PNG, checked by @obd/domain checkLogoDataUrl. */
+    logoPng: text("logo_png"),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -226,6 +228,7 @@ export const contacts = pgTable(
     index("contacts_org_name_idx").on(t.orgId, t.name),
     check("contacts_kind_chk", sql`${t.kind} in ('client','supplier')`),
     check("contacts_tin_chk", sql`${t.tin} ~ '^[0-9]{9}$'`),
+    check("contacts_logo_size_chk", sql`length(${t.logoPng}) <= 170000`),
   ],
 );
 
@@ -247,6 +250,8 @@ export const projects = pgTable(
     hourlyRateMinor: bigint("hourly_rate_minor", { mode: "bigint" }),
     /** "hourly" or "fixed"; empty = the business's usual way (organizations.time_billing). */
     billingMethod: text("billing_method"),
+    /** The project's colour (#rrggbb): its client takes it, and its tasks, invoices… show a strip. */
+    color: text("color"),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -257,6 +262,7 @@ export const projects = pgTable(
     check("projects_status_chk", sql`${t.status} in ('active','on_hold','completed','archived')`),
     check("projects_rate_chk", sql`${t.hourlyRateMinor} >= 0`),
     check("projects_billing_method_chk", sql`${t.billingMethod} in ('fixed','hourly')`),
+    check("projects_color_chk", sql`${t.color} ~ '^#[0-9a-f]{6}$'`),
   ],
 );
 

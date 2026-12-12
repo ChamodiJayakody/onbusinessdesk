@@ -16,7 +16,7 @@ import {
   type InvoiceStatus,
   type PaymentMethod,
 } from "@obd/domain";
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
@@ -212,7 +212,10 @@ export type PaymentRow = {
   reference: string | null;
   invoiceId: string;
   invoiceNumber: string | null;
+  contactId: string;
   contactName: string;
+  /** The colour of the invoice's project, if it has one. */
+  projectColor: string | null;
   reversed: boolean;
   reverseReason: string | null;
 };
@@ -226,7 +229,11 @@ const paymentColumns = {
   reference: invoicePayments.reference,
   invoiceId: invoicePayments.invoiceId,
   invoiceNumber: invoices.number,
+  contactId: contacts.id,
   contactName: contacts.name,
+  projectColor: sql<
+    string | null
+  >`(select p.color from projects p where p.id = "invoices"."project_id")`,
   reversedAt: invoicePayments.reversedAt,
   reverseReason: invoicePayments.reverseReason,
 };

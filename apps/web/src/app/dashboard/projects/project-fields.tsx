@@ -1,4 +1,5 @@
 import type { Contact, ProjectDetail } from "@obd/application";
+import { ProjectColorPicker } from "@/components/projects/color-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldClass, selectClass } from "@/lib/labels";
@@ -63,6 +64,9 @@ export function ProjectFields({
           maxLength={2000}
           className={fieldClass}
         />
+      </div>
+      <div className="sm:col-span-2">
+        <ProjectColorPicker value={project?.color} />
       </div>
     </div>
   );

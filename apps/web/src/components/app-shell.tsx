@@ -35,6 +35,7 @@ import {
   CalendarHeart,
   ClipboardCheck,
   HeartHandshake,
+  Truck,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -77,6 +78,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   payments: CreditCard,
   income: ArrowDownLeft,
   expenses: ArrowUpRight,
+  suppliers: Truck,
   team: UsersRound,
   settings: Settings,
   "dept-projects": Briefcase,

@@ -6,6 +6,7 @@ import { startTimerAction, stopTimerAction } from "@/app/dashboard/time/actions"
 import { isOverdue } from "@/lib/labels";
 import type { ListView } from "@/lib/list-view";
 import { cn } from "@/lib/utils";
+import { ColorStrip } from "../projects/color-strip";
 import { People, TaskPriority, TaskStatus, TaskTag } from "./task-bits";
 
 const shortDate = (d: Date | string) =>
@@ -74,8 +75,9 @@ export function TaskList({
           <li key={t.id}>
             <Link
               href={href(t)}
-              className="grid h-full content-start gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/50"
+              className="relative grid h-full content-start gap-3 overflow-hidden rounded-lg border bg-card p-4 pl-5 transition-colors hover:border-primary/50"
             >
+              <ColorStrip color={t.projectColor} className="inset-y-0 w-1.5 rounded-none" />
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono text-xs font-semibold text-muted-foreground">
                   {taskKey(t.number)}
@@ -171,7 +173,8 @@ export function TaskList({
                   )}
                 </td>
               )}
-              <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
+              <td className="relative px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
+                <ColorStrip color={t.projectColor} title={t.projectName} />
                 {taskKey(t.number)}
               </td>
               <td className="min-w-[240px] px-3 py-2.5">

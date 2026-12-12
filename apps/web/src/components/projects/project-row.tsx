@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { updateProjectRowAction } from "@/app/dashboard/projects/actions";
 import { ClientLink } from "@/components/clients/client-link";
 import { cn } from "@/lib/utils";
+import { ColorStrip } from "./color-strip";
 
 const STATUSES = [
   ["active", "Active"],
@@ -123,7 +124,8 @@ export function ProjectRow({
 
   return (
     <tr className="group hover:bg-muted/40">
-      <td data-col="name" className="px-4 py-2.5">
+      <td data-col="name" className="relative px-4 py-2.5">
+        <ColorStrip color={p.color} />
         <Link href={`/dashboard/projects/${p.id}`} className="font-semibold hover:underline">
           {p.name}
         </Link>

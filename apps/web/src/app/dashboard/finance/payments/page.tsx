@@ -1,5 +1,6 @@
 import { listPayments, PAYMENT_METHOD_LABELS } from "@obd/application";
 import Link from "next/link";
+import { ColorStrip } from "@/components/projects/color-strip";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -92,7 +93,10 @@ export default async function PaymentsPage({
                 <tbody className="divide-y">
                   {list.payments.map((p) => (
                     <tr key={p.id} className={p.reversed ? "text-muted-foreground" : ""}>
-                      <td className="py-2 pr-3 whitespace-nowrap tabular-nums">{p.paymentDate}</td>
+                      <td className="relative py-2 pr-3 pl-3 whitespace-nowrap tabular-nums">
+                        <ColorStrip color={p.projectColor} />
+                        {p.paymentDate}
+                      </td>
                       <td className="py-2 pr-3 whitespace-nowrap">
                         <Link
                           href={`/dashboard/finance/invoices/${p.invoiceId}`}

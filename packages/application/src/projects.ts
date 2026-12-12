@@ -16,6 +16,7 @@ import {
   type Tx,
 } from "@obd/db";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { isProjectColor, nextProjectColor } from "@obd/domain";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { covers, myProjectIds, scopeOf } from "./invoices";
@@ -27,7 +28,13 @@ import { authorizeProject } from "./project-access";
 
 // ---------- input ----------
 
+const colorField = z.preprocess(
+  (v) => (v === "" || v === null || v === undefined ? undefined : v),
+  z.string().refine(isProjectColor, "Choose one of the colours").optional(),
+);
+
 const projectFields = {
+  color: colorField,
   name: z.string().trim().min(2, "Project name is too short").max(120, "Project name is too long"),
   description: optionalText(2000),
   clientId: optionalUuid,
@@ -80,10 +87,21 @@ export async function insertProject(
     await authorize(tx, actor, orgId, "project.project.create");
     const data = parseInput(createProjectInput, input);
     await assertContactInOrg(tx, orgId, data.clientId);
+    // no colour chosen: the palette colour used least so far in this business
+    const color =
+      data.color ??
+      nextProjectColor(
+        (
+          await tx
+            .select({ color: projects.color })
+            .from(projects)
+            .where(and(eq(projects.orgId, orgId), ne(projects.status, "archived")))
+        ).map((r) => r.color),
+      );
 
     const [project] = await tx
       .insert(projects)
-      .values({ orgId, ...data, createdBy: actor.userId })
+      .values({ orgId, ...data, color, createdBy: actor.userId })
       .returning({ id: projects.id });
     // The creator joins the project, so PROJ-scoped permissions cover it straight away.
     await tx.insert(projectMembers).values({ orgId, projectId: project!.id, userId: actor.userId });
@@ -120,9 +138,10 @@ export async function updateProject(
       throw new AppError("CONFLICT", "This project is archived. Restore it before making changes.");
     }
     await assertContactInOrg(tx, orgId, data.clientId);
+    const { color, ...rest } = data;
     await tx
       .update(projects)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...rest, ...(color ? { color } : {}), updatedAt: new Date() })
       .where(eq(projects.id, projectId));
     await tx.insert(auditEvents).values({
       orgId,
@@ -240,6 +259,7 @@ export type ProjectSummary = {
   status: string;
   startDate: string | null;
   dueDate: string | null;
+  color: string | null;
   clientId: string | null;
   clientName: string | null;
   taskCount: number;
@@ -283,6 +303,7 @@ export async function listProjects(
         status: projects.status,
         startDate: projects.startDate,
         dueDate: projects.dueDate,
+        color: projects.color,
         clientId: projects.clientId,
         clientName: contacts.name,
         taskCount: sql<number>`(select count(*)::int from ${tasks} t where t.project_id = ${projects.id})`,
@@ -302,6 +323,7 @@ export async function listProjects(
 
 const rowPatch = z
   .object({
+    color: colorField,
     name: projectFields.name.optional(),
     status: z.enum(["active", "on_hold", "completed"]).optional(),
     startDate: optionalDate.optional(),
@@ -340,7 +362,7 @@ export async function updateProjectRow(
     if (!datesInOrder(next)) throw new AppError("VALIDATION", datesMessage.message);
     await tx
       .update(projects)
-      .set({ ...next, updatedAt: new Date() })
+      .set({ ...next, ...(patch.color ? { color: patch.color } : {}), updatedAt: new Date() })
       .where(eq(projects.id, projectId));
     await tx.insert(auditEvents).values({
       orgId,
@@ -363,6 +385,7 @@ export type ProjectDetail = {
   dueDate: string | null;
   clientId: string | null;
   clientName: string | null;
+  color: string | null;
   members: { userId: string; email: string; fullName: string | null }[];
   /** What the person asking may do on THIS project (for showing buttons; the server re-checks). */
   can: { update: boolean; archive: boolean; delete: boolean; manageMembers: boolean };
@@ -403,6 +426,7 @@ export async function getProject(
       dueDate: project.dueDate,
       clientId: project.clientId,
       clientName: client?.name ?? null,
+      color: project.color,
       members,
       can: {
         update: can("project.project.update"),

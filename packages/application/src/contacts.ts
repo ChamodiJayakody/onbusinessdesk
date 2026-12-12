@@ -8,8 +8,8 @@ import {
   withTenant,
   type Db,
 } from "@obd/db";
-import { and, asc, count, eq, inArray } from "drizzle-orm";
-import { cleanTin } from "@obd/domain";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { checkLogoDataUrl, cleanTin } from "@obd/domain";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
@@ -44,6 +44,10 @@ export type Contact = {
   address: string | null;
   tin: string | null;
   notes: string | null;
+  /** Changes when the logo changes (for the logo URL); null when there is no logo. */
+  logoVersion: string | null;
+  /** The colour of the client's newest open project (a client takes its project's colour). */
+  color: string | null;
 };
 
 const columns = {
@@ -55,6 +59,12 @@ const columns = {
   address: contacts.address,
   tin: contacts.tin,
   notes: contacts.notes,
+  logoVersion: sql<
+    string | null
+  >`case when "contacts"."logo_png" is null then null else floor(extract(epoch from "contacts"."updated_at"))::text end`,
+  color: sql<
+    string | null
+  >`(select p.color from projects p where p.client_id = "contacts"."id" and p.status <> 'archived' order by p.created_at desc limit 1)`,
 };
 
 export async function createContact(
@@ -204,4 +214,53 @@ export async function getContact(
   const found = all.find((c) => c.id === contactId);
   if (!found) throw new AppError("NOT_FOUND", "Contact not found.");
   return found;
+}
+
+/** Sets or removes a client's logo: a 256 x 256 PNG made by the cropper in the browser. */
+export async function setContactLogo(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  contactId: string,
+  logoPng: string | null,
+): Promise<void> {
+  const value = logoPng?.trim() || null;
+  if (value) {
+    const check = checkLogoDataUrl(value);
+    if (!check.ok) throw new AppError("VALIDATION", check.reason);
+  }
+  await getContact(db, actor, orgId, contactId); // must be one this person can see
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await authorize(tx, actor, orgId, "crm.contact.update");
+    await tx
+      .update(contacts)
+      .set({ logoPng: value, updatedAt: new Date() })
+      .where(and(eq(contacts.id, contactId), eq(contacts.orgId, orgId)));
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: value ? "contact.logo_set" : "contact.logo_removed",
+      entityType: "contact",
+      entityId: contactId,
+      data: {},
+    });
+  });
+}
+
+/** A client's logo (a PNG data URL), only for people who can see that client. */
+export async function getContactLogo(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  contactId: string,
+): Promise<string | null> {
+  await getContact(db, actor, orgId, contactId);
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const [row] = await tx
+      .select({ logo: contacts.logoPng })
+      .from(contacts)
+      .where(and(eq(contacts.id, contactId), eq(contacts.orgId, orgId)));
+    return row?.logo ?? null;
+  });
 }

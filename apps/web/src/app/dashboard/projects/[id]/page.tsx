@@ -124,6 +124,13 @@ export default async function ProjectPage({
       <BackLink href="/dashboard/projects" current={project.name}>
         Projects
       </BackLink>
+      {project.color && (
+        <span
+          aria-hidden
+          className="-mb-2 h-1.5 w-14 rounded-full"
+          style={{ backgroundColor: project.color }}
+        />
+      )}
       <PageHeader
         eyebrow={[projectStatusLabel(project.status), project.clientName]
           .filter(Boolean)

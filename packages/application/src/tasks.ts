@@ -467,6 +467,7 @@ export type TaskRow = {
   createdAt: Date;
   projectId: string;
   projectName: string;
+  projectColor: string | null;
   reporter: Person | null;
   assignees: Person[];
   commentCount: number;
@@ -507,6 +508,7 @@ async function decorate(
     createdAt: Date;
     projectId: string;
     projectName: string;
+    projectColor: string | null;
     projectStatus: string;
     createdBy: string;
     reporterId: string | null;
@@ -574,6 +576,7 @@ const rowColumns = {
   createdAt: tasks.createdAt,
   projectId: projects.id,
   projectName: projects.name,
+  projectColor: projects.color,
   projectStatus: projects.status,
   createdBy: tasks.createdBy,
   reporterId: tasks.reporterId,
@@ -841,6 +844,7 @@ export async function listMyTasks(db: Db, actor: Actor, orgId: string): Promise<
         dueDate: tasks.dueDate,
         projectId: projects.id,
         projectName: projects.name,
+        projectColor: projects.color,
       })
       .from(tasks)
       .innerJoin(projects, eq(projects.id, tasks.projectId))

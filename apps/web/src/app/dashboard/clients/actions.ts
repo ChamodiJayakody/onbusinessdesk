@@ -6,6 +6,7 @@ import {
   deleteContact,
   getContact,
   listProjects,
+  setContactLogo,
   updateContact,
   type Contact,
 } from "@obd/application";
@@ -25,9 +26,10 @@ const fields = (f: FormData) => ({
 
 export async function createContactAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
+  const list = formData.get("kind") === "supplier" ? "/dashboard/suppliers" : "/dashboard/clients";
   await submit(async () => void (await createContact(getDb(), actor, org.id, fields(formData))), {
-    ok: "/dashboard/clients",
-    error: "/dashboard/clients?tab=new",
+    ok: list,
+    error: `${list}?tab=new`,
   });
 }
 
@@ -35,7 +37,10 @@ export async function updateContactAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
   const id = String(formData.get("id") ?? "");
   await submit(
-    async () => void (await updateContact(getDb(), actor, org.id, id, fields(formData))),
+    async () => {
+      await updateContact(getDb(), actor, org.id, id, fields(formData));
+      return `/dashboard/clients/${encodeURIComponent(id)}?saved=1`;
+    },
     {
       ok: `/dashboard/clients/${id}`,
       error: `/dashboard/clients/${id}?edit=1`,
@@ -74,4 +79,47 @@ export async function clientCardAction(id: string): Promise<ClientCard | null> {
     if (e instanceof AppError) return null;
     throw e;
   }
+}
+
+/** Sets or removes a client's logo (a 256 × 256 PNG from the cropper; empty removes it). */
+export async function setContactLogoAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  const page = `/dashboard/clients/${encodeURIComponent(id)}`;
+  await submit(
+    async () => {
+      await setContactLogo(getDb(), actor, org.id, id, String(formData.get("logoPng") ?? ""));
+      return `${page}?saved=1`;
+    },
+    { ok: page, error: `${page}?logo=1` },
+  );
+}
+
+const CONTACT_FIELDS = ["name", "email", "phone", "address", "tin", "notes"] as const;
+
+/** Changes one detail of a contact right where it's shown; the other details stay as they are. */
+export async function updateContactFieldAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  const field = String(formData.get("field") ?? "");
+  const page = `/dashboard/clients/${encodeURIComponent(id)}`;
+  await submit(
+    async () => {
+      if (!(CONTACT_FIELDS as readonly string[]).includes(field))
+        throw new AppError("VALIDATION", "That detail can't be changed here.");
+      const c = await getContact(getDb(), actor, org.id, id);
+      await updateContact(getDb(), actor, org.id, id, {
+        kind: c.kind,
+        name: c.name,
+        email: c.email ?? "",
+        phone: c.phone ?? "",
+        address: c.address ?? "",
+        tin: c.tin ?? "",
+        notes: c.notes ?? "",
+        [field]: formData.get("value") ?? "",
+      });
+      return `${page}?saved=1`;
+    },
+    { ok: page, error: page },
+  );
 }

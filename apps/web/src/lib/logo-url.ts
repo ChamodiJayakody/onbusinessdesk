@@ -6,3 +6,8 @@
 export function logoUrl(orgId: string, version: string | null): string | null {
   return version ? `/api/logo/${orgId}?v=${version}` : null;
 }
+
+/** Where a client's logo is served from (null when they have none). */
+export function contactLogoUrl(contactId: string, version: string | null): string | null {
+  return version ? `/api/contact-logo/${contactId}?v=${version}` : null;
+}

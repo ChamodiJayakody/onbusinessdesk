@@ -1,5 +1,6 @@
 import { listQuotes, QUOTE_VIEWS, type QuoteView } from "@obd/application";
 import Link from "next/link";
+import { ColorStrip } from "@/components/projects/color-strip";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { PageHeader } from "@/components/page-header";
@@ -112,7 +113,8 @@ export default async function QuotesPage({
             <tbody className="divide-y">
               {shown.map((q) => (
                 <tr key={q.id} className="hover:bg-muted/40">
-                  <td className="px-4 py-2.5 font-mono text-xs">
+                  <td className="relative px-4 py-2.5 font-mono text-xs">
+                    <ColorStrip color={q.projectColor} title={q.projectName ?? undefined} />
                     <Link href={open(q.id)} className="font-semibold hover:underline">
                       {q.number ?? "Draft"}
                     </Link>
