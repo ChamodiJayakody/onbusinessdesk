@@ -193,20 +193,8 @@ export function TaskFields({
             placeholder="e.g. 2h 30m"
           />
         </div>
-        <div className="grid gap-2 sm:col-span-1 lg:col-span-3">
-          <Label htmlFor="progress">Progress: {progress}%</Label>
-          <input
-            id="progress"
-            name="progress"
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={progress}
-            onChange={(e) => setProgress(Number(e.target.value))}
-            className="h-10 w-full accent-primary"
-          />
-        </div>
+        {/* progress isn't shown any more; it follows the status (done = 100) */}
+        <input type="hidden" name="progress" value={progress} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_280px]">

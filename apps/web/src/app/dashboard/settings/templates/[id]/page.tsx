@@ -24,7 +24,9 @@ export default async function EditTemplatePage({
   if (!list.canManage || !template) notFound();
   return (
     <div className="grid w-full max-w-5xl gap-4">
-      <BackLink href="/dashboard/settings?tab=templates">Invoice templates</BackLink>
+      <BackLink href="/dashboard/settings?tab=templates" current={template.name}>
+        Invoice templates
+      </BackLink>
       <PageHeader eyebrow="Settings" title={template.name} />
       <FormError message={error} />
       <Card>

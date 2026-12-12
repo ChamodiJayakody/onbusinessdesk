@@ -20,7 +20,9 @@ export default async function NewEventPage({
   const day = date && isIsoDate(date) ? date : options.today;
   return (
     <div className="grid w-full max-w-3xl gap-4">
-      <BackLink href={`/dashboard/calendar?month=${day.slice(0, 7)}`}>Calendar</BackLink>
+      <BackLink href={`/dashboard/calendar?month=${day.slice(0, 7)}`} current="New event">
+        Calendar
+      </BackLink>
       <PageHeader eyebrow="Calendar" title="New event" />
       <FormError message={error} />
       <Card>

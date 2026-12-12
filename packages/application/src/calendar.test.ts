@@ -182,11 +182,11 @@ describe.skipIf(!url)("calendar", () => {
       addDays(t.day, 3),
       addDays(t.day, 4),
     ]);
-    expect(owner.kinds).toEqual(["event", "task", "project", "invoice", "leave"]);
+    expect(owner.kinds).toEqual(["event", "task", "project", "invoice", "leave", "holiday"]);
 
     // members see only their projects, and no invoices
     const member = await getCalendar(db, t.member, t.orgId, range(t.day));
-    expect(member.kinds).toEqual(["event", "task", "project", "leave"]);
+    expect(member.kinds).toEqual(["event", "task", "project", "leave", "holiday"]);
     expect(member.items.map((i) => i.title).sort()).toEqual(
       ["Poya holiday", "T-1 Home page", "Website due", "Website starts"].sort(),
     );

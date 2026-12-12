@@ -60,17 +60,6 @@ export function TaskTag({ tag, empty = "—" }: { tag: string | null; empty?: st
   );
 }
 
-export function TaskProgress({ value }: { value: number }) {
-  return (
-    <div className="flex min-w-[90px] items-center gap-2" title={`${value}% done`}>
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary" style={{ width: `${value}%` }} />
-      </div>
-      <span className="w-8 text-right text-xs text-muted-foreground tabular-nums">{value}%</span>
-    </div>
-  );
-}
-
 /** Overlapping initials for the people on a task, with their names on hover. */
 export function People({
   people,

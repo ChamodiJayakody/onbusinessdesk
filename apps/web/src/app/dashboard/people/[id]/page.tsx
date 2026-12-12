@@ -1,18 +1,11 @@
 import { AppError, getStaff } from "@obd/application";
 import { EMPLOYMENT_TYPE_LABELS, EMPLOYMENT_TYPES } from "@obd/domain";
-import {
-  ArrowLeft,
-  BriefcaseBusiness,
-  ClipboardCheck,
-  Lock,
-  Pencil,
-  UsersRound,
-} from "lucide-react";
+import { BriefcaseBusiness, ClipboardCheck, Lock, Pencil, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { updateStaffPrivateAction, updateStaffWorkAction } from "@/app/dashboard/people/actions";
 import { FormError } from "@/components/form-error";
-import { PageHeader } from "@/components/page-header";
+import { BackLink, PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,12 +101,9 @@ export default async function StaffPage({
 
   return (
     <div className="grid w-full max-w-[1100px] gap-5">
-      <Link
-        href="/dashboard/people"
-        className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden /> Staff directory
-      </Link>
+      <BackLink href="/dashboard/people" current={s.person.name}>
+        Staff directory
+      </BackLink>
       <div className="flex flex-wrap items-center gap-4">
         <span className="flex size-14 items-center justify-center rounded-full bg-secondary text-lg font-bold text-secondary-foreground">
           {initials(s.person.name)}

@@ -1,4 +1,10 @@
-import { AppError, getQuote, quotePdfModel, renderQuotePdf } from "@obd/application";
+import {
+  AppError,
+  getOrganizationForMember,
+  getQuote,
+  quotePdfModel,
+  renderQuotePdf,
+} from "@obd/application";
 import { todayIn } from "@/lib/labels";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
@@ -14,7 +20,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     if (e instanceof AppError) return new Response("Not found", { status: 404 });
     throw e;
   }
-  const pdf = await renderQuotePdf(quote);
+  // the business logo goes on the quote when one is uploaded
+  const logoPng =
+    (await getOrganizationForMember(getDb(), actor, org.id))?.branding.logoPng ?? null;
+  const pdf = await renderQuotePdf(quote, logoPng);
   return new Response(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",

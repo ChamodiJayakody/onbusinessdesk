@@ -24,7 +24,9 @@ export default async function EditQuotePage({ params }: { params: Promise<{ id: 
   ]);
   return (
     <div className="grid w-full max-w-4xl gap-4">
-      <BackLink href={`/dashboard/finance/quotes/${id}`}>Quote</BackLink>
+      <BackLink href={`/dashboard/finance/quotes/${id}`} current="Edit">
+        Quote
+      </BackLink>
       <Card>
         <CardHeader>
           <CardTitle>Edit draft quote</CardTitle>

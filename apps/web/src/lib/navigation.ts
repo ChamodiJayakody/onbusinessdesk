@@ -249,3 +249,23 @@ export function sidebarSections(
     }))
     .filter((section) => section.links.length > 0);
 }
+
+/**
+ * The department a page belongs to, from the sidebar: the section whose link is the page itself
+ * or its closest parent (e.g. "/dashboard/sales/123" → Sales & CRM). Null for Home and pages
+ * outside the sidebar. Used by the breadcrumbs.
+ */
+export function departmentOf(href: string): string | null {
+  const path = href.split("?")[0] ?? href;
+  let best: { title: string; len: number } | null = null;
+  for (const section of SECTIONS) {
+    if (!section.title) continue;
+    for (const link of section.links) {
+      if (path === link.href || path.startsWith(`${link.href}/`)) {
+        if (!best || link.href.length > best.len)
+          best = { title: section.title, len: link.href.length };
+      }
+    }
+  }
+  return best?.title ?? null;
+}

@@ -14,6 +14,7 @@ export type SectionTab = {
 /**
  * The sub-sections of a section (for example Projects: Active, Completed, Archived, New project).
  * Lists come first; the form to create something is its own tab, never the first thing on the page.
+ * While that form is open its button is hidden, and the lists stay one click away.
  */
 export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: string }) {
   const lists = tabs.filter((t) => !t.create);
@@ -53,16 +54,11 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
           );
         })}
       </nav>
-      {create && (
+      {/* the button that opens the form; hidden while that form is open, so it isn't offered twice */}
+      {create && create.key !== active && (
         <Link
           href={create.href}
-          aria-current={create.key === active ? "page" : undefined}
-          className={cn(
-            "inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors",
-            create.key === active
-              ? "border border-white bg-white text-foreground shadow-[0_4px_14px_rgb(0_0_0/0.06)]"
-              : "bg-primary text-primary-foreground hover:bg-primary/90",
-          )}
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <Plus className="size-4" aria-hidden />
           {create.label}

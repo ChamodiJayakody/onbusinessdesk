@@ -9,14 +9,9 @@ import {
   updateTaskAction,
 } from "@/app/dashboard/projects/task-actions";
 import { FormError } from "@/components/form-error";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { BackLink, PageHeader } from "@/components/page-header";
-import {
-  People,
-  TaskPriority,
-  TaskProgress,
-  TaskStatus,
-  TaskTag,
-} from "@/components/tasks/task-bits";
+import { People, TaskPriority, TaskStatus, TaskTag } from "@/components/tasks/task-bits";
 import { TaskFields } from "@/components/tasks/task-form";
 import { TaskTimeCard } from "@/components/time/task-time";
 import { Notice } from "@/components/time/time-bits";
@@ -68,7 +63,9 @@ export default async function TaskPage({
 
   return (
     <div className="grid w-full max-w-5xl gap-4">
-      <BackLink href="/dashboard/tasks">Tasks</BackLink>
+      <BackLink href="/dashboard/tasks" current={task.title}>
+        Tasks
+      </BackLink>
       <PageHeader eyebrow={`${taskKey(task.number)} · ${task.projectName}`} title={task.title} />
       <FormError message={error} />
       <Notice message={message} />
@@ -86,9 +83,6 @@ export default async function TaskPage({
         <TaskStatus status={task.status} />
         <TaskPriority priority={task.priority} />
         <TaskTag tag={task.tag} />
-        <div className="w-40">
-          <TaskProgress value={task.progress} />
-        </div>
         <People people={task.assignees} max={5} />
         <span className="text-muted-foreground">
           Created {when(task.createdAt)}
@@ -168,13 +162,15 @@ export default async function TaskPage({
               </dl>
             </div>
           )}
-          {task.canDelete && edit === "1" && (
-            <form action={deleteTaskAction} className="mt-4 border-t pt-4">
-              <input type="hidden" name="taskId" value={task.id} />
-              <Button type="submit" variant="outline" size="sm">
-                Delete task
-              </Button>
-            </form>
+          {task.canDelete && (
+            <div className="mt-4 border-t pt-4">
+              <ConfirmDelete
+                action={deleteTaskAction}
+                fields={{ taskId: task.id }}
+                label="Delete task"
+                what="Delete this task with its comments? Time already logged stays on the project."
+              />
+            </div>
           )}
         </CardContent>
       </Card>

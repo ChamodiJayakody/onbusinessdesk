@@ -21,7 +21,9 @@ export default async function NewDealPage({
   const contacts = await listContacts(db, actor, org.id);
   return (
     <div className="grid w-full max-w-3xl gap-4">
-      <BackLink href="/dashboard/sales">Sales pipeline</BackLink>
+      <BackLink href="/dashboard/sales" current="New deal">
+        Sales pipeline
+      </BackLink>
       <PageHeader eyebrow="Sales & CRM" title="New deal" />
       <FormError message={error} />
       <Card>

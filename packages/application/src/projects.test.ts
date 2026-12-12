@@ -5,12 +5,15 @@ import { listMembers } from "./invitations";
 import {
   addProjectMember,
   createProject,
+  deleteProject,
   getProject,
   listProjects,
   removeProjectMember,
   setProjectArchived,
   updateProject,
 } from "./projects";
+import { createInvoice } from "./invoices";
+import { createTask, listProjectTasks } from "./tasks";
 import { code, makeTeam } from "./test-helpers";
 
 const url = process.env.DATABASE_URL_APP;
@@ -48,7 +51,7 @@ describe.skipIf(!url)("clients and projects", () => {
       dueDate: "2026-12-20",
     });
     expect(project.members.map((m) => m.userId)).toEqual([t.owner.userId]);
-    expect(project.can).toEqual({ update: true, archive: true, manageMembers: true });
+    expect(project.can).toEqual({ update: true, archive: true, delete: true, manageMembers: true });
     expect(await listProjects(db, t.owner, t.orgId)).toMatchObject([
       { id, clientName: "Acme Lanka" },
     ]);
@@ -78,7 +81,12 @@ describe.skipIf(!url)("clients and projects", () => {
     expect((await listContacts(db, t.member, t.orgId)).map((c) => c.name)).toEqual(["Client A"]);
     expect(await code(getProject(db, t.member, t.orgId, b.id))).toBe("NOT_FOUND");
     const seen = await getProject(db, t.member, t.orgId, a.id);
-    expect(seen.can).toEqual({ update: false, archive: false, manageMembers: false });
+    expect(seen.can).toEqual({
+      update: false,
+      archive: false,
+      delete: false,
+      manageMembers: false,
+    });
     expect((await listMembers(db, t.member, t.orgId)).map((m) => m.userId).sort()).toEqual(
       [t.owner.userId, t.member.userId].sort(),
     );
@@ -161,6 +169,31 @@ describe.skipIf(!url)("clients and projects", () => {
     ).toBe("CONFLICT");
     await setProjectArchived(db, t.owner, t.orgId, id, false);
     expect((await getProject(db, t.owner, t.orgId, id)).status).toBe("active");
+  });
+
+  it("deletes a project only when its name is typed and it has no money records", async () => {
+    const t = await makeTeam(db, "member");
+    const client = await createContact(db, t.owner, t.orgId, { name: "Book shop" });
+    const { id } = await createProject(db, t.owner, t.orgId, { name: "Shop website" });
+    await createTask(db, t.owner, t.orgId, id, { title: "Home page" });
+    expect(await code(deleteProject(db, null, t.member, t.orgId, id, "Shop website"))).not.toBe(
+      "OK",
+    );
+    expect(await code(deleteProject(db, null, t.owner, t.orgId, id, "Shop"))).toBe("VALIDATION");
+    expect(await code(deleteProject(db, null, t.owner, t.orgId, id, " Shop website "))).toBe("OK");
+    expect(await code(getProject(db, t.owner, t.orgId, id))).toBe("NOT_FOUND");
+    expect(await code(listProjectTasks(db, t.owner, t.orgId, id))).toBe("NOT_FOUND");
+
+    const billed = await createProject(db, t.owner, t.orgId, { name: "Billed work" });
+    await createInvoice(db, t.owner, t.orgId, {
+      contactId: client.id,
+      projectId: billed.id,
+      dueDate: "2026-12-18",
+      lines: [{ description: "Design", quantity: "1", unitPrice: "1000", taxRate: "0" }],
+    });
+    expect(await code(deleteProject(db, null, t.owner, t.orgId, billed.id, "Billed work"))).toBe(
+      "CONFLICT",
+    );
   });
 
   it("validates input", async () => {

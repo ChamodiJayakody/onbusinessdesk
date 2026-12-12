@@ -3,6 +3,7 @@ import { CalendarDays, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
+import { Notice } from "@/components/time/time-bits";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/section/empty-state";
 import { ListToolbar, matches } from "@/components/section/list-toolbar";
@@ -79,7 +80,13 @@ const dueText = (p: ProjectSummary, today: string) =>
 export default async function ProjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; tab?: string; q?: string; view?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    tab?: string;
+    q?: string;
+    view?: string;
+    deleted?: string;
+  }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
   if (!access.permissions["project.project.read"]) notFound();
@@ -116,6 +123,7 @@ export default async function ProjectsPage({
       <PageHeader eyebrow="Operations" title="Projects" />
       <SectionTabs tabs={tabs} active={tab} />
       <FormError message={sp.error} />
+      <Notice message={sp.deleted ? "Project deleted." : undefined} />
 
       {tab === "new" ? (
         <Card className="max-w-3xl">

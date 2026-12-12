@@ -26,7 +26,9 @@ export default async function EditItemPage({
   if (!item || !list.canManage) notFound();
   return (
     <div className="grid w-full max-w-3xl gap-4">
-      <BackLink href="/dashboard/finance/items">Products & services</BackLink>
+      <BackLink href="/dashboard/finance/items" current={item.name}>
+        Products & services
+      </BackLink>
       <PageHeader eyebrow="Finance & Accounting" title={item.name} />
       <FormError message={error} />
       <Card>

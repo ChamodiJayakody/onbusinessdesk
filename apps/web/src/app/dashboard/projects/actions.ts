@@ -3,12 +3,14 @@
 import {
   addProjectMember,
   createProject,
+  deleteProject,
   removeProjectMember,
   setProjectArchived,
   updateProject,
 } from "@obd/application";
 import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
+import { getFileStore } from "@/server/file-store";
 import { requireActiveOrg } from "@/server/session";
 
 const fields = (f: FormData) => ({
@@ -51,6 +53,15 @@ export async function archiveProjectAction(formData: FormData) {
   await submit(
     () => setProjectArchived(getDb(), actor, org.id, id, formData.get("archived") === "true"),
     { ok: page(id, "settings"), error: page(id, "settings") },
+  );
+}
+
+export async function deleteProjectAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  await submit(
+    () => deleteProject(getDb(), getFileStore(), actor, org.id, id, formData.get("confirmName")),
+    { ok: "/dashboard/projects?deleted=1", error: page(id, "settings") },
   );
 }
 

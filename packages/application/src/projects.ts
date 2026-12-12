@@ -1,9 +1,13 @@
 import {
   auditEvents,
   contacts,
+  files,
+  financeEntries,
+  invoices,
   memberships,
   projectMembers,
   projects,
+  quotes,
   taskAssignees,
   tasks,
   users,
@@ -17,6 +21,7 @@ import { authorize } from "./authorization";
 import { AppError } from "./errors";
 import { isUuid, optionalDate, optionalText, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
+import type { FileStore } from "./file-store";
 import { authorizeProject } from "./project-access";
 
 // ---------- input ----------
@@ -163,6 +168,69 @@ export async function setProjectArchived(
   });
 }
 
+/**
+ * Deletes a project for good: its tasks, time, chat and files go with it. The person must type
+ * the project's name to confirm. Projects with money records (invoices, quotes, income or
+ * expenses) can't be deleted, because the books must keep them; archive those instead.
+ */
+export async function deleteProject(
+  db: Db,
+  store: FileStore | null,
+  actor: Actor,
+  orgId: string,
+  projectId: string,
+  typedName: unknown,
+): Promise<void> {
+  const keys = await withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { project } = await authorizeProject(
+      tx,
+      actor,
+      orgId,
+      projectId,
+      "project.project.delete",
+    );
+    if (typeof typedName !== "string" || typedName.trim() !== project.name.trim())
+      throw new AppError("VALIDATION", "Type the project's name exactly to delete it.");
+
+    const [money] = await tx
+      .select({
+        n: sql<number>`(select count(*) from ${invoices} where ${invoices.projectId} = ${projectId})
+          + (select count(*) from ${quotes} where ${quotes.projectId} = ${projectId})
+          + (select count(*) from ${financeEntries} where ${financeEntries.projectId} = ${projectId})`.mapWith(
+          Number,
+        ),
+      })
+      .from(projects)
+      .where(eq(projects.id, projectId));
+    if ((money?.n ?? 0) > 0)
+      throw new AppError(
+        "CONFLICT",
+        "This project has invoices, quotes or money records, so it can't be deleted. Archive it instead.",
+      );
+
+    const gone = await tx
+      .delete(files)
+      .where(
+        and(eq(files.orgId, orgId), eq(files.ownerType, "project"), eq(files.ownerId, projectId)),
+      )
+      .returning({ key: files.storageKey });
+    await tx.delete(projects).where(eq(projects.id, projectId));
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "project.deleted",
+      entityType: "project",
+      entityId: projectId,
+      data: { name: project.name, files: gone.length },
+    });
+    return gone.map((g) => g.key);
+  });
+  // the records are gone (committed); now remove the bytes. A failure only leaves an
+  // unreachable orphan in storage.
+  if (store) await Promise.all(keys.map((k) => store.delete(k).catch(() => undefined)));
+}
+
 // ---------- read ----------
 
 export type ProjectSummary = {
@@ -231,7 +299,7 @@ export type ProjectDetail = {
   clientName: string | null;
   members: { userId: string; email: string; fullName: string | null }[];
   /** What the person asking may do on THIS project (for showing buttons; the server re-checks). */
-  can: { update: boolean; archive: boolean; manageMembers: boolean };
+  can: { update: boolean; archive: boolean; delete: boolean; manageMembers: boolean };
 };
 
 export async function getProject(
@@ -273,6 +341,7 @@ export async function getProject(
       can: {
         update: can("project.project.update"),
         archive: can("project.project.archive"),
+        delete: can("project.project.delete"),
         manageMembers: can("project.member.manage"),
       },
     };
