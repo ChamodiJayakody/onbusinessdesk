@@ -67,7 +67,7 @@ export default async function EntriesPage({
   const creating = wantedTab === "new" && canCreate;
   const options = creating ? await entryOptions(actor, org.id, access, k.kind) : null;
   const base = `/dashboard/finance/${k.segment}`;
-  const view = await listView(viewParam);
+  const view = await listView(viewParam, "money");
   const missingCount = list.entries.filter((e) => e.fileCount === 0).length;
   const shown = list.entries.filter(
     (e) =>
@@ -131,10 +131,9 @@ export default async function EntriesPage({
       ) : (
         <>
           <ListToolbar
-            q={q}
+            list="money"
             placeholder="Search description, category or contact"
             view={view}
-            keep={{ month: wanted }}
           >
             <div className="flex items-center gap-1 text-sm">
               <Link

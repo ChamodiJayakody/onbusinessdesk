@@ -50,7 +50,7 @@ export default async function MembersPage({
     TABS.includes(sp.tab as Tab) && (sp.tab === "members" || canInvite)
       ? (sp.tab as Tab)
       : "members";
-  const view = await listView(sp.view);
+  const view = await listView(sp.view, "members");
 
   const [members, invites, grants] = await Promise.all([
     listMembers(db, actor, org.id),
@@ -243,7 +243,7 @@ export default async function MembersPage({
 
       {tab === "members" && (
         <>
-          <ListToolbar q={sp.q} placeholder="Search by name, email or role" view={view} />
+          <ListToolbar list="members" placeholder="Search by name, email or role" view={view} />
           {shown.length === 0 ? (
             <EmptyState title="Nobody matches your search" />
           ) : view === "cards" ? (

@@ -5,3 +5,4 @@
  */
 export const SIDEBAR_COOKIE = "obd_sidebar";
 export const SIDEBAR_STYLE_COOKIE = "obd_sidebar_style";
+export const THEME_COOKIE = "obd_theme";

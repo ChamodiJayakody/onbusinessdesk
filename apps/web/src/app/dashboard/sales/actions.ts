@@ -50,9 +50,11 @@ async function run(back: string, work: () => Promise<string | void>): Promise<ne
 
 export async function createDealAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
-  await run(`${SALES}/new`, async () => {
-    const { id } = await createDeal(getDb(), actor, org.id, readDeal(formData));
-    return `${SALES}/${id}?message=Deal added`;
+  // the form is a pop-up over the pipeline: errors reopen it, success shows the board
+  const stage = String(formData.get("stage") ?? "");
+  await run(`${SALES}?new=1${/^[a-z_]+$/.test(stage) ? `&stage=${stage}` : ""}`, async () => {
+    await createDeal(getDb(), actor, org.id, readDeal(formData));
+    return `${SALES}?message=Deal added`;
   });
 }
 

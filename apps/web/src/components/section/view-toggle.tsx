@@ -2,20 +2,20 @@
 
 import { LayoutGrid, Rows3 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { rememberView, type ListView } from "@/lib/list-view";
+import { rememberView, type ListKey, type ListView } from "@/lib/list-view";
 import { cn } from "@/lib/utils";
 
 /**
- * Table or cards. The choice is remembered (one cookie for all lists) and the current tab,
+ * Table or cards. The choice is remembered for this list and the current tab,
  * search and filters stay as they are.
  */
-export function ViewToggle({ view }: { view: ListView }) {
+export function ViewToggle({ view, list }: { view: ListView; list: ListKey }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
   const choose = (next: ListView) => {
-    rememberView(next);
+    rememberView(list, next);
     const q = new URLSearchParams(params.toString());
     q.set("view", next);
     router.replace(`${pathname}?${q.toString()}`, { scroll: false });

@@ -3,7 +3,8 @@ import type { WorkspaceOrg } from "@obd/application";
 import { cookies } from "next/headers";
 import { DepartmentNamesProvider } from "@/components/department-names";
 import { AppShell } from "@/components/app-shell";
-import { SIDEBAR_COOKIE, SIDEBAR_STYLE_COOKIE } from "@/lib/shell-cookies";
+import { SIDEBAR_COOKIE, SIDEBAR_STYLE_COOKIE, THEME_COOKIE } from "@/lib/shell-cookies";
+import { NAV_COOKIE, parseNavPrefs } from "@/lib/nav-prefs";
 import { sidebarSections } from "@/lib/navigation";
 import { avatarUrl } from "@/lib/avatar-url";
 import { logoUrl } from "@/lib/logo-url";
@@ -16,6 +17,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const cookieStore = await cookies();
   const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
   const sidebarStyle = cookieStore.get(SIDEBAR_STYLE_COOKIE)?.value === "dark" ? "dark" : "light";
+  const theme = cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
+  const navPrefs = parseNavPrefs(cookieStore.get(NAV_COOKIE)?.value);
   const toBusiness = (o: WorkspaceOrg) => ({
     id: o.id,
     name: o.name,
@@ -26,6 +29,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div style={themeStyle(org)} className="contents">
       <AppShell
         sections={sidebarSections(access, org.departments, org.departmentNames)}
+        navPrefs={navPrefs}
         email={actor.email}
         myName={displayName(myName, actor.email)}
         avatar={avatarUrl(myAvatarVersion)}
@@ -37,6 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         runningTimer={runningTimer}
         unreadChat={unreadChat}
         sidebarStyle={sidebarStyle}
+        theme={theme}
       >
         <DepartmentNamesProvider names={org.departmentNames ?? {}}>
           {children}

@@ -26,6 +26,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { initials } from "@/lib/initials";
 import { isOverdue, projectStatusLabel, selectClass, todayIn } from "@/lib/labels";
+import { ColumnChooser } from "@/components/section/column-chooser";
+import { TASK_COLUMNS } from "@/lib/columns";
+import { hiddenColumns } from "@/server/columns";
 import { getDb } from "@/server/db";
 import { listView } from "@/server/list-view";
 import { requireActiveOrg } from "@/server/session";
@@ -54,7 +57,7 @@ export default async function ProjectPage({
     message?: string;
   }>;
 }) {
-  const { actor, org, access } = await requireActiveOrg();
+  const { actor, org, access, runningTimer } = await requireActiveOrg();
   const { id } = await params;
   const sp = await searchParams;
   const db = getDb();
@@ -111,8 +114,9 @@ export default async function ProjectPage({
       ? listInvoiceTemplates(db, actor, org.id)
       : null,
   ]);
-  const newTask = `/dashboard/tasks?tab=new&project=${project.id}`;
-  const view = await listView(sp.view);
+  const newTask = `/dashboard/tasks?tab=new&project=${project.id}&from=${encodeURIComponent(`/dashboard/projects/${project.id}`)}`;
+  const view = await listView(sp.view, "project-tasks");
+  const hiddenCols = await hiddenColumns("project-tasks");
   const today = todayIn();
 
   return (
@@ -137,7 +141,14 @@ export default async function ProjectPage({
               {done} of {tasks.tasks.length} done
             </p>
             <div className="flex items-center gap-2">
-              <ViewToggle view={view} />
+              {view === "table" && (
+                <ColumnChooser
+                  list="project-tasks"
+                  columns={TASK_COLUMNS.filter((c) => c.key !== "project")}
+                  hidden={hiddenCols}
+                />
+              )}
+              <ViewToggle view={view} list="project-tasks" />
               {tasks.can.create && (
                 <Button asChild size="sm">
                   <Link href={newTask}>New task</Link>
@@ -152,7 +163,15 @@ export default async function ProjectPage({
               action={tasks.can.create ? { label: "New task", href: newTask } : undefined}
             />
           ) : (
-            <TaskList tasks={tasks.tasks} view={view} today={today} showProject={false} />
+            <TaskList
+              tasks={tasks.tasks}
+              view={view}
+              today={today}
+              showProject={false}
+              runningTaskId={runningTimer?.taskId ?? null}
+              back={`/dashboard/projects/${project.id}?tab=tasks`}
+              list="project-tasks"
+            />
           )}
         </section>
       )}

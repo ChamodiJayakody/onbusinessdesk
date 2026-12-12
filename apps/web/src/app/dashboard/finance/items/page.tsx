@@ -26,7 +26,7 @@ export default async function ItemsPage({
   const { actor, org, access } = await requireActiveOrg();
   if (!access.permissions["finance.invoice.read"]) notFound();
   const sp = await searchParams;
-  const view = await listView(sp.view);
+  const view = await listView(sp.view, "items");
   const all = await listItems(getDb(), actor, org.id, { includeArchived: true });
   const wanted: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "active";
   const tab: Tab = wanted === "new" && !all.canManage ? "active" : wanted;
@@ -89,12 +89,7 @@ export default async function ItemsPage({
         </Card>
       ) : (
         <>
-          <ListToolbar
-            q={sp.q}
-            placeholder="Search products and services"
-            view={view}
-            keep={{ tab: tab === "active" ? undefined : tab }}
-          />
+          <ListToolbar list="items" placeholder="Search products and services" view={view} />
           {shown.length === 0 ? (
             <EmptyState
               title={

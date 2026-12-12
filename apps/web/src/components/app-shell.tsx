@@ -41,7 +41,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { roleLabel } from "@/lib/roles";
 import type { NavIcon, NavSection } from "@/lib/navigation";
+import { arrangeSections, EMPTY_NAV, type NavPrefs } from "@/lib/nav-prefs";
 import { cn } from "@/lib/utils";
+import { SidebarEditor } from "./nav/sidebar-editor";
 import { ProfileMenu } from "@/components/profile/profile-menu";
 import { AccountMenu, type Business } from "./account-menu";
 import { Logo } from "./logo";
@@ -182,7 +184,8 @@ function activeHref(pathname: string, sections: NavSection[]) {
  * On a phone the sidebar is hidden behind the menu button in the top bar.
  */
 export function AppShell({
-  sections,
+  sections: allSections,
+  navPrefs = EMPTY_NAV,
   email,
   myName,
   avatar,
@@ -194,9 +197,13 @@ export function AppShell({
   runningTimer,
   unreadChat = 0,
   sidebarStyle = "light",
+  theme = "light",
   children,
 }: {
+  /** Every section and link this person may open (before their own arranging). */
   sections: NavSection[];
+  /** How this person arranged the sidebar (order, hidden pages). */
+  navPrefs?: NavPrefs;
   email: string;
   myName: string;
   avatar: string | null;
@@ -210,9 +217,13 @@ export function AppShell({
   unreadChat?: number;
   /** Light (the default) or dark sidebar: each person's choice (profile menu). */
   sidebarStyle?: "dark" | "light";
+  /** Light or dark for the whole app (each person chooses in the profile menu). */
+  theme?: "dark" | "light";
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const sections = arrangeSections(allSections, navPrefs);
+  const [arranging, setArranging] = useState(false);
   const active = activeHref(pathname, sections);
   const badgeFor = (href: string) => (href === "/dashboard/chat" ? unreadChat : 0);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -444,7 +455,12 @@ export function AppShell({
   );
 
   return (
-    <div data-app-shell data-sidebar={sidebarStyle} className="min-h-screen bg-frame md:flex">
+    <div
+      data-app-shell
+      data-sidebar={sidebarStyle}
+      data-theme={theme}
+      className={cn("min-h-screen bg-frame md:flex", theme === "dark" && "dark")}
+    >
       {/* desktop sidebar */}
       <aside
         className={cn(
@@ -540,7 +556,16 @@ export function AppShell({
           avatar={avatar}
           showBilling={showBilling}
           sidebarStyle={sidebarStyle}
+          theme={theme}
+          onArrange={() => setArranging(true)}
         />
+        {arranging && (
+          <SidebarEditor
+            sections={allSections}
+            prefs={navPrefs}
+            onClose={() => setArranging(false)}
+          />
+        )}
         {runningTimer && <RunningTimerPill timer={runningTimer} />}
         {/* phones only: the menu button and the business (on wider screens the sidebar shows it) */}
         <header className="flex items-center gap-3 px-4 py-2.5 pr-16 md:hidden print:hidden">

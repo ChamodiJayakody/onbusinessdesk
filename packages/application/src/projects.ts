@@ -18,6 +18,7 @@ import {
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
+import { covers, myProjectIds, scopeOf } from "./invoices";
 import { AppError } from "./errors";
 import { isUuid, optionalDate, optionalText, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
@@ -239,10 +240,13 @@ export type ProjectSummary = {
   status: string;
   startDate: string | null;
   dueDate: string | null;
+  clientId: string | null;
   clientName: string | null;
   taskCount: number;
   doneCount: number;
   memberCount: number;
+  /** May the person asking change this project from the list? (The server re-checks.) */
+  canUpdate: boolean;
 };
 
 /** ALL scope: every project. PROJ scope (Members, Viewers): only projects they are on. */
@@ -269,13 +273,17 @@ export async function listProjects(
         ),
       );
     }
-    return tx
+    const updateScope = await scopeOf(tx, actor, orgId, "project.project.update");
+    const mineIds =
+      updateScope && updateScope !== "ALL" ? await myProjectIds(tx, orgId, actor.userId) : [];
+    const rows = await tx
       .select({
         id: projects.id,
         name: projects.name,
         status: projects.status,
         startDate: projects.startDate,
         dueDate: projects.dueDate,
+        clientId: projects.clientId,
         clientName: contacts.name,
         taskCount: sql<number>`(select count(*)::int from ${tasks} t where t.project_id = ${projects.id})`,
         doneCount: sql<number>`(select count(*)::int from ${tasks} t where t.project_id = ${projects.id} and t.status = 'done')`,
@@ -285,6 +293,64 @@ export async function listProjects(
       .leftJoin(contacts, eq(contacts.id, projects.clientId))
       .where(and(...filters))
       .orderBy(desc(projects.createdAt));
+    return rows.map((r) => ({
+      ...r,
+      canUpdate: r.status !== "archived" && covers(updateScope, r.id, mineIds),
+    }));
+  });
+}
+
+const rowPatch = z
+  .object({
+    name: projectFields.name.optional(),
+    status: z.enum(["active", "on_hold", "completed"]).optional(),
+    startDate: optionalDate.optional(),
+    dueDate: optionalDate.optional(),
+  })
+  .strip();
+
+/**
+ * A change made right in the projects table: any of name, status, start and due date. The rest
+ * of the project stays as it is.
+ */
+export async function updateProjectRow(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  projectId: string,
+  input: unknown,
+): Promise<void> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { project } = await authorizeProject(
+      tx,
+      actor,
+      orgId,
+      projectId,
+      "project.project.update",
+    );
+    if (project.status === "archived")
+      throw new AppError("CONFLICT", "This project is archived. Restore it before making changes.");
+    const patch = parseInput(rowPatch, input);
+    const next = {
+      name: patch.name ?? project.name,
+      status: patch.status ?? project.status,
+      startDate: patch.startDate !== undefined ? patch.startDate : project.startDate,
+      dueDate: patch.dueDate !== undefined ? patch.dueDate : project.dueDate,
+    };
+    if (!datesInOrder(next)) throw new AppError("VALIDATION", datesMessage.message);
+    await tx
+      .update(projects)
+      .set({ ...next, updatedAt: new Date() })
+      .where(eq(projects.id, projectId));
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "project.updated",
+      entityType: "project",
+      entityId: projectId,
+      data: { name: next.name, status: next.status, from: "list" },
+    });
   });
 }
 

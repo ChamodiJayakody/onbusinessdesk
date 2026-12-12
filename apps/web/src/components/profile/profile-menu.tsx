@@ -1,11 +1,19 @@
 "use client";
 
-import { BookOpen, CreditCard, LogOut, PanelLeft, UserRound } from "lucide-react";
+import {
+  BookOpen,
+  CreditCard,
+  ListOrdered,
+  LogOut,
+  Moon,
+  PanelLeft,
+  UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/login/actions";
-import { rememberSidebarStyle } from "@/lib/sidebar-style";
+import { rememberSidebarStyle, rememberTheme } from "@/lib/sidebar-style";
 import { Avatar } from "./avatar";
 
 /**
@@ -18,18 +26,27 @@ export function ProfileMenu({
   avatar,
   showBilling,
   sidebarStyle = "light",
+  theme = "light",
+  onArrange,
 }: {
   name: string;
   email: string;
   avatar: string | null;
   showBilling: boolean;
   sidebarStyle?: "dark" | "light";
+  theme?: "dark" | "light";
+  /** Opens "Arrange sidebar". */
+  onArrange?: () => void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const chooseSidebar = (style: "dark" | "light") => {
     // a cookie, so the server draws the right sidebar on every page (no flash)
     rememberSidebarStyle(style);
+    router.refresh();
+  };
+  const chooseTheme = (next: "dark" | "light") => {
+    rememberTheme(next);
     router.refresh();
   };
   const ref = useRef<HTMLDivElement>(null);
@@ -103,7 +120,55 @@ export function ProfileMenu({
               <CreditCard className="size-4 text-muted-foreground" aria-hidden /> Plan and billing
             </Link>
           )}
+          {onArrange && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                onArrange();
+              }}
+            >
+              <ListOrdered className="size-4 text-muted-foreground" aria-hidden /> Arrange sidebar
+            </button>
+          )}
           <div className="my-1 border-t" />
+          <div className="px-3 pt-2">
+            <p className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+              <Moon className="size-3.5" aria-hidden /> Theme
+            </p>
+            <div
+              role="radiogroup"
+              aria-label="Theme"
+              className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+            >
+              {(["light", "dark"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === t}
+                  onClick={() => chooseTheme(t)}
+                  className={
+                    theme === t
+                      ? "flex items-center justify-center gap-1.5 rounded-md bg-card py-1.5 text-xs font-semibold shadow-sm"
+                      : "flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                  }
+                >
+                  <span
+                    aria-hidden
+                    className={
+                      t === "dark"
+                        ? "size-3 rounded-full bg-[#101316] ring-1 ring-[#3a4148]"
+                        : "size-3 rounded-full border border-[#d9d5ce] bg-[#ffffff]"
+                    }
+                  />
+                  {t === "dark" ? "Dark" : "Light"}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="px-3 py-2">
             <p className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               <PanelLeft className="size-3.5" aria-hidden /> Sidebar

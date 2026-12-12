@@ -1,6 +1,7 @@
 import { listFollowUps } from "@obd/application";
 import { PhoneCall } from "lucide-react";
 import Link from "next/link";
+import { Modal } from "@/components/modal";
 import { FormError } from "@/components/form-error";
 import { PageHeader } from "@/components/page-header";
 import { FollowUpForm, FollowUpRow } from "@/components/sales/follow-ups";
@@ -31,7 +32,7 @@ export default async function FollowUpsPage({
   return (
     <div className="grid w-full max-w-[1200px] gap-5">
       <PageHeader eyebrow="Sales & CRM" title="Follow-ups" />
-      <FormError message={sp.error} />
+      {!adding && <FormError message={sp.error} />}
       <Notice message={sp.message} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -66,9 +67,9 @@ export default async function FollowUpsPage({
         )}
       </div>
 
-      {adding && f.canCreate ? (
-        <section className="w-full max-w-xl rounded-xl border bg-card p-5">
-          <h2 className="mb-3 font-bold">New follow-up</h2>
+      {adding && f.canCreate && (
+        <Modal title="New follow-up" closeHref={qs("due")}>
+          <FormError message={sp.error} />
           <FollowUpForm
             today={f.today}
             back="/dashboard/follow-ups?view=new"
@@ -78,32 +79,31 @@ export default async function FollowUpsPage({
             contacts={f.contacts}
             meId={actor.userId}
           />
-        </section>
-      ) : (
-        <section className="rounded-xl border bg-card px-4">
-          {f.view === "due" && f.counts.overdue > 0 && (
-            <p className="border-b py-2.5 text-sm font-semibold text-[#c4272d]">
-              {f.counts.overdue} late
-            </p>
-          )}
-          {f.items.length === 0 ? (
-            <div className="grid justify-items-center gap-2 py-12 text-center text-sm text-muted-foreground">
-              <PhoneCall className="size-6" aria-hidden />
-              {f.view === "due"
-                ? "Nothing due. Nice."
-                : f.view === "upcoming"
-                  ? "No follow-ups planned."
-                  : "Nothing done yet."}
-            </div>
-          ) : (
-            <ul className="divide-y">
-              {f.items.map((item) => (
-                <FollowUpRow key={item.id} f={item} today={f.today} back={back} />
-              ))}
-            </ul>
-          )}
-        </section>
+        </Modal>
       )}
+      <section className="rounded-xl border bg-card px-4">
+        {f.view === "due" && f.counts.overdue > 0 && (
+          <p className="border-b py-2.5 text-sm font-semibold text-[#c4272d]">
+            {f.counts.overdue} late
+          </p>
+        )}
+        {f.items.length === 0 ? (
+          <div className="grid justify-items-center gap-2 py-12 text-center text-sm text-muted-foreground">
+            <PhoneCall className="size-6" aria-hidden />
+            {f.view === "due"
+              ? "Nothing due. Nice."
+              : f.view === "upcoming"
+                ? "No follow-ups planned."
+                : "Nothing done yet."}
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {f.items.map((item) => (
+              <FollowUpRow key={item.id} f={item} today={f.today} back={back} />
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   removeProjectMember,
   setProjectArchived,
   updateProject,
+  updateProjectRow,
 } from "@obd/application";
 import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
@@ -81,4 +82,19 @@ export async function removeProjectMemberAction(formData: FormData) {
     () => removeProjectMember(getDb(), actor, org.id, id, String(formData.get("userId") ?? "")),
     { ok: page(id, "people"), error: page(id, "people") },
   );
+}
+
+/** A change made in a row of the projects table; only the fields sent are changed. */
+export async function updateProjectRowAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  const raw = String(formData.get("back") ?? "");
+  const back = raw.startsWith("/dashboard/projects") ? raw : "/dashboard/projects";
+  const patch: Record<string, FormDataEntryValue> = {};
+  for (const k of ["name", "status", "startDate", "dueDate"])
+    if (formData.has(k)) patch[k] = formData.get(k)!;
+  await submit(() => updateProjectRow(getDb(), actor, org.id, id, patch), {
+    ok: back,
+    error: back,
+  });
 }

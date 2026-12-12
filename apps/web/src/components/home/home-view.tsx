@@ -549,6 +549,7 @@ export function HomeView({
       {/* the hero: a slate-to-mint wash with the greeting, the one thing that matters now and the
           four numbers to scan, on glass */}
       <section
+        data-hero
         className="relative overflow-hidden rounded-[30px] px-4 pt-6 pb-4 shadow-[0_20px_50px_rgb(22_51_68/0.12)] sm:px-7 sm:pt-8 sm:pb-6"
         style={{ background: HERO_BG }}
       >

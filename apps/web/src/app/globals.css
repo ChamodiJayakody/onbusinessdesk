@@ -419,3 +419,147 @@
   --border: color-mix(in oklab, var(--primary) 9%, #e2e8ea);
   --input: color-mix(in oklab, var(--primary) 12%, #d6dde0);
 }
+
+/* Cards in a list lift a little on hover, so it's clear they open something. */
+@media (hover: hover) {
+  [data-app-shell] main li > a:is(.rounded-lg, .rounded-xl).border {
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease,
+      border-color 0.18s ease;
+  }
+  [data-app-shell] main li > a:is(.rounded-lg, .rounded-xl).border:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+    box-shadow: 0 10px 24px -12px color-mix(in oklab, var(--primary) 45%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-app-shell] main li > a:is(.rounded-lg, .rounded-xl).border:hover {
+    transform: none;
+  }
+}
+
+/*
+ * Dark theme for the whole app (each person chooses in the profile menu). The same tokens, dark:
+ * a near-black sheet, dark glass cards, and the business colour lightened so links and buttons
+ * stay readable. --primary-base is the business colour as chosen (set by the business theme).
+ */
+:root {
+  --primary-base: #1e3a5f;
+}
+[data-app-shell][data-theme="dark"] {
+  color-scheme: dark;
+  --background: #101316;
+  --foreground: #e7e9ec;
+  --card: #191d21;
+  --card-foreground: #e7e9ec;
+  --popover: #191d21;
+  --popover-foreground: #e7e9ec;
+  --primary: color-mix(in oklab, var(--primary-base) 45%, #dfe7ee);
+  --primary-foreground: #0d1114;
+  --ring: var(--primary);
+  --secondary: color-mix(in oklab, var(--primary-base) 35%, #1c2126);
+  --secondary-foreground: var(--primary);
+  --accent: color-mix(in oklab, var(--primary-base) 30%, #1c2126);
+  --accent-foreground: #e7e9ec;
+  --muted: #22272c;
+  --muted-foreground: #a2a9b1;
+  --border: #2b3137;
+  --input: #3a4148;
+  --destructive: #f0646a;
+  --sx-ink: #eef1f3;
+  --sx-ink-soft: #b3bac1;
+  --sx-deep: color-mix(in oklab, var(--primary-base) 55%, #0b0e11);
+  --sx-mid: color-mix(in oklab, var(--primary-base) 50%, #9fb0bf);
+  --sx-soft: color-mix(in oklab, var(--brand) 12%, #171b1f);
+  --sx-wash-top: color-mix(in oklab, var(--primary-base) 28%, #0e1114);
+  --sx-wash-bottom: color-mix(in oklab, var(--brand) 6%, #0e1114);
+  --frame: color-mix(in oklab, var(--primary-base) 14%, #0f1215);
+  --frame-foreground: #c4cad0;
+  --frame-muted: #8c949c;
+  --frame-line: rgb(255 255 255 / 0.07);
+  --frame-hover: rgb(255 255 255 / 0.06);
+  --frame-hover-strong: rgb(255 255 255 / 0.1);
+  --frame-strong: #ffffff;
+  --frame-active: rgb(255 255 255 / 0.1);
+  --frame-active-fg: #ffffff;
+  color: var(--foreground);
+}
+[data-app-shell][data-theme="dark"][data-sidebar="light"],
+[data-app-shell][data-theme="dark"] {
+  background:
+    radial-gradient(60vw 50vh at 85% 0%, rgb(255 255 255 / 0.04), transparent 70%),
+    linear-gradient(180deg, var(--sx-wash-top) 0%, var(--sx-wash-bottom) 100%) fixed;
+}
+[data-app-shell][data-theme="dark"][data-sidebar="light"] main,
+[data-app-shell][data-theme="dark"] main {
+  --muted: #22272c;
+  --muted-foreground: #a2a9b1;
+  --border: #2b3137;
+  --input: #3a4148;
+}
+[data-app-shell][data-theme="dark"]
+  main
+  :is(
+    [data-slot="card"],
+    .rounded-lg.border.bg-card,
+    .rounded-xl.border.bg-card,
+    .rounded-2xl.border.bg-card
+  ):not(.absolute, .fixed, [data-paper]) {
+  background: rgb(30 35 40 / 0.72);
+  border-color: rgb(255 255 255 / 0.07);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 10px 28px rgb(0 0 0 / 0.25);
+}
+[data-app-shell][data-theme="dark"]
+  main
+  :is([data-slot="card"], .border.bg-card)
+  :is(.rounded-lg.border.bg-card, .rounded-xl.border.bg-card):not(.absolute, .fixed) {
+  background: rgb(255 255 255 / 0.03);
+  border-color: rgb(255 255 255 / 0.07);
+}
+/* white surfaces written straight into some pages turn dark too */
+[data-app-shell][data-theme="dark"] :is(.bg-white, [class*="bg-white/"]):not([data-paper] *) {
+  background-color: rgb(255 255 255 / 0.06);
+}
+[data-app-shell][data-theme="dark"] :is(.ring-white) {
+  --tw-ring-color: #191d21;
+}
+/* invoices and quotes stay paper-white, like the printout */
+[data-app-shell][data-theme="dark"] [data-paper] {
+  color-scheme: light;
+  --card: #ffffff;
+  --card-foreground: #17181c;
+  --foreground: #17181c;
+  --muted-foreground: #5b5e66;
+  --border: #e5e2dc;
+  background: #ffffff;
+  color: #17181c;
+}
+/* Home and other Synthex blocks re-declare their colours on .sx: dark there too */
+[data-app-shell][data-theme="dark"] .sx {
+  --sx-ink: #eef1f3;
+  --sx-ink-soft: #b3bac1;
+  --sx-deep: color-mix(in oklab, var(--primary-base) 60%, #0b0e11);
+  --sx-mid: color-mix(in oklab, var(--primary-base) 40%, #1a2128);
+  --sx-soft: #171b1f;
+}
+[data-app-shell][data-theme="dark"] .glass {
+  background: rgb(30 35 40 / 0.72);
+  border-color: rgb(255 255 255 / 0.07);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 12px 32px rgb(0 0 0 / 0.28);
+}
+[data-app-shell][data-theme="dark"] [data-hero] {
+  background:
+    radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.08), transparent 70%),
+    linear-gradient(180deg, var(--sx-deep) 0%, var(--sx-mid) 60%, #14181c 100%) !important;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.35);
+}
+/* small solid-white chips and buttons on Home's hero keep dark text: give them the dark card */
+[data-app-shell][data-theme="dark"] [data-hero] .bg-white {
+  background-color: #eef1f3;
+}

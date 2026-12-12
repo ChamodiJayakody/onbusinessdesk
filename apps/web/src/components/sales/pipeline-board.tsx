@@ -159,7 +159,8 @@ export function PipelineBoard({
                 </span>
                 {canCreate && stage !== "won" && stage !== "lost" && (
                   <Link
-                    href={`/dashboard/sales/new?stage=${stage}`}
+                    href={`/dashboard/sales?new=1&stage=${stage}`}
+                    scroll={false}
                     aria-label={`Add a deal to ${STAGE_LABELS[stage]}`}
                     className="ml-auto flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground"
                   >

@@ -28,14 +28,18 @@ const fail = (url: string, e: unknown): never => {
 
 export async function createEventAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
-  let id = "";
   try {
-    ({ id } = await createEvent(getDb(), actor, org.id, readEvent(formData)));
+    await createEvent(getDb(), actor, org.id, readEvent(formData));
   } catch (e) {
-    fail(`/dashboard/calendar/new?date=${String(formData.get("startDate") ?? "")}`, e);
+    // the form is a pop-up over the calendar: errors reopen it, success shows the month
+    const day = String(formData.get("startDate") ?? "");
+    const ok = /^\d{4}-\d{2}-\d{2}$/.test(day);
+    fail(ok ? `/dashboard/calendar?month=${day.slice(0, 7)}&new=${day}` : "/dashboard/calendar", e);
   }
   revalidatePath("/dashboard", "layout");
-  redirect(`/dashboard/calendar/events/${id}?message=Event added`);
+  const day = String(formData.get("startDate") ?? "");
+  const month = /^\d{4}-\d{2}-\d{2}$/.test(day) ? `month=${day.slice(0, 7)}&` : "";
+  redirect(`/dashboard/calendar?${month}message=Event added`);
 }
 
 export async function updateEventAction(formData: FormData) {
