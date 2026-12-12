@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldClass, selectClass } from "@/lib/labels";
+import { Avatar } from "@/components/profile/avatar";
 import { cn } from "@/lib/utils";
 
 /** Add or change an event. "All day" swaps the times for a last day. */
@@ -126,8 +127,10 @@ export function EventForm({
             <label
               key={p.userId}
               className={cn(
-                "flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm",
-                attendees.includes(p.userId) && "border-primary bg-secondary font-semibold",
+                "flex h-10 cursor-pointer items-center gap-2 rounded-full border py-1 pr-3 pl-1.5 text-sm has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                attendees.includes(p.userId)
+                  ? "border-primary bg-secondary font-semibold ring-2 ring-primary/20"
+                  : "bg-card hover:bg-muted/60",
               )}
             >
               <input
@@ -136,8 +139,9 @@ export function EventForm({
                 value={p.userId}
                 checked={attendees.includes(p.userId)}
                 onChange={() => toggle(p.userId)}
-                className="size-4 accent-primary"
+                className="sr-only"
               />
+              <Avatar name={p.name} src={null} className="size-7 text-[10px]" />
               {p.name}
               {p.userId === meId && <span className="text-muted-foreground">(you)</span>}
             </label>

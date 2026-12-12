@@ -42,7 +42,7 @@ export function Modal({
   if (!mounted) return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/25 p-4 backdrop-blur-[2px] sm:py-10"
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-[rgb(20_24_28/0.18)] p-4 backdrop-blur-md sm:py-10"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) router.push(closeHref, { scroll: false });
       }}
@@ -51,18 +51,19 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        data-modal
         className={cn(
-          "w-full rounded-2xl border bg-card p-5 shadow-2xl sm:p-6",
-          wide ? "max-w-4xl" : "max-w-2xl",
+          "w-full rounded-[28px] border border-white/70 bg-card p-5 text-card-foreground shadow-[0_30px_80px_rgb(15_23_42/0.22),0_2px_6px_rgb(15_23_42/0.06)] sm:p-7",
+          wide ? "max-w-3xl" : "max-w-xl",
         )}
       >
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">{title}</h2>
+        <div className="mb-5 flex items-center justify-between gap-3 border-b pb-4">
+          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
           <Link
             href={closeHref}
             scroll={false}
             aria-label="Close"
-            className="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="flex size-9 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm hover:text-foreground"
           >
             <X className="size-4" aria-hidden />
           </Link>
