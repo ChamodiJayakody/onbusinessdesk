@@ -1,4 +1,4 @@
-import { CALENDAR_KINDS, getCalendar, type CalendarKind } from "@obd/application";
+import { CALENDAR_KINDS, eventFormOptions, getCalendar, type CalendarKind } from "@obd/application";
 import { addDays, addMonths, isIsoDate, isMonth, monthGrid } from "@obd/domain";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
@@ -8,7 +8,9 @@ import {
   KIND_DOTS,
   KIND_LABELS,
 } from "@/components/calendar/calendar-bits";
+import { EventForm } from "@/components/calendar/event-form";
 import { FormError } from "@/components/form-error";
+import { Modal } from "@/components/modal";
 import { PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,7 @@ export default async function CalendarPage({
     mine?: string;
     error?: string;
     message?: string;
+    new?: string;
   }>;
 }) {
   const { actor, org } = await requireActiveOrg();
@@ -69,6 +72,9 @@ export default async function CalendarPage({
   const feed = await getCalendar(getDb(), actor, org.id, { from, to, kinds: shown, mine });
 
   const active = new Set(shown ?? feed.kinds);
+  // New event opens over the calendar (?new=<day>)
+  const newDay = feed.canCreate && sp.new && isIsoDate(sp.new) ? sp.new : null;
+  const eventOptions = newDay ? await eventFormOptions(getDb(), actor, org.id) : null;
   const link = (over: Record<string, string | undefined>) => {
     const q = new URLSearchParams();
     const all = {
@@ -110,14 +116,24 @@ export default async function CalendarPage({
         {feed.canCreate && (
           <Button asChild size="sm">
             <Link
-              href={`/dashboard/calendar/new?date=${view === "month" && !grid.includes(feed.today) ? `${month}-01` : feed.today}`}
+              href={link({
+                new: view === "month" && !grid.includes(feed.today) ? `${month}-01` : feed.today,
+              })}
+              scroll={false}
             >
               <Plus className="size-4" aria-hidden /> New event
             </Link>
           </Button>
         )}
       </div>
-      <FormError message={sp.error} />
+      {newDay && eventOptions ? (
+        <Modal title="New event" closeHref={link({})} wide>
+          <FormError message={sp.error} />
+          <EventForm options={eventOptions} date={newDay} meId={actor.userId} />
+        </Modal>
+      ) : (
+        <FormError message={sp.error} />
+      )}
       <Notice message={sp.message} />
 
       {/* toolbar */}
@@ -237,7 +253,8 @@ export default async function CalendarPage({
                     </Link>
                     {feed.canCreate && (
                       <Link
-                        href={`/dashboard/calendar/new?date=${d}`}
+                        href={link({ new: d })}
+                        scroll={false}
                         aria-label={`New event on ${dayTitle(d)}`}
                         className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
                       >

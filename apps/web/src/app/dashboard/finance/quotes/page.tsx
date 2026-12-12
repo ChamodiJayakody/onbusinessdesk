@@ -33,7 +33,7 @@ export default async function QuotesPage({
   const tab: QuoteView = (QUOTE_VIEWS as readonly string[]).includes(sp.tab ?? "")
     ? (sp.tab as QuoteView)
     : "all";
-  const view = await listView(sp.view);
+  const view = await listView(sp.view, "quotes");
   const today = todayIn();
   const list = await listQuotes(getDb(), actor, org.id, tab, today);
   const href = (t: QuoteView) =>
@@ -57,12 +57,7 @@ export default async function QuotesPage({
       />
       <SectionTabs tabs={tabs} active={tab} />
       <FormError message={sp.error} />
-      <ListToolbar
-        q={sp.q}
-        placeholder="Search by number, client or project"
-        view={view}
-        keep={{ tab: tab === "all" ? undefined : tab }}
-      />
+      <ListToolbar list="quotes" placeholder="Search by number, client or project" view={view} />
       {shown.length === 0 ? (
         <EmptyState
           title={sp.q ? "No quotes match" : "No quotes here yet"}

@@ -1,14 +1,16 @@
-import { getPipeline } from "@obd/application";
-import { STAGE_LABELS } from "@obd/domain";
+import { getPipeline, listContacts } from "@obd/application";
+import { isDealStage, STAGE_LABELS } from "@obd/domain";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
+import { Modal } from "@/components/modal";
+import { LiveSelect } from "@/components/section/live-filters";
 import { PageHeader } from "@/components/page-header";
+import { DealForm } from "@/components/sales/deal-form";
 import { PipelineBoard } from "@/components/sales/pipeline-board";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
-import { selectClass } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/server/db";
@@ -31,6 +33,8 @@ export default async function SalesPage({
     owner?: string;
     error?: string;
     message?: string;
+    new?: string;
+    stage?: string;
   }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
@@ -42,6 +46,8 @@ export default async function SalesPage({
     status: view === "board" ? "board" : status,
     owner: sp.owner,
   });
+  const adding = sp.new === "1" && p.canCreate;
+  const contacts = adding ? await listContacts(getDb(), actor, org.id) : [];
   const link = (over: Record<string, string | undefined>) => {
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries({
@@ -68,13 +74,28 @@ export default async function SalesPage({
         <PageHeader eyebrow="Sales & CRM" title="Sales pipeline" />
         {p.canCreate && (
           <Button asChild size="sm">
-            <Link href="/dashboard/sales/new">
+            <Link href={link({ new: "1" })} scroll={false}>
               <Plus className="size-4" aria-hidden /> New deal
             </Link>
           </Button>
         )}
       </div>
-      <FormError message={sp.error} />
+      {adding ? (
+        <Modal title="New deal" closeHref={link({})}>
+          <FormError message={sp.error} />
+          <DealForm
+            clients={contacts
+              .filter((c) => c.kind === "client")
+              .map((c) => ({ id: c.id, name: c.name }))}
+            people={p.people}
+            meId={actor.userId}
+            currency={p.currency}
+            stage={sp.stage && isDealStage(sp.stage) ? sp.stage : undefined}
+          />
+        </Modal>
+      ) : (
+        <FormError message={sp.error} />
+      )}
       <Notice message={sp.message} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -141,29 +162,17 @@ export default async function SalesPage({
           )}
         </div>
         {p.seeAll && (
-          <form className="flex items-center gap-2">
-            <input type="hidden" name="view" value={view} />
-            {view === "list" && <input type="hidden" name="status" value={status} />}
-            <select
-              name="owner"
-              defaultValue={sp.owner ?? ""}
-              aria-label="Whose deals"
-              className={cn(selectClass, "h-8 w-48")}
-            >
-              <option value="">Everyone&apos;s deals</option>
-              <option value="me">My deals</option>
-              {p.people
+          <LiveSelect
+            name="owner"
+            label="Whose deals"
+            anyLabel="Everyone's deals"
+            options={[
+              { value: "me", label: "My deals" },
+              ...p.people
                 .filter((x) => x.userId !== actor.userId)
-                .map((x) => (
-                  <option key={x.userId} value={x.userId}>
-                    {x.name}
-                  </option>
-                ))}
-            </select>
-            <Button type="submit" size="sm" variant="outline">
-              Show
-            </Button>
-          </form>
+                .map((x) => ({ value: x.userId, label: x.name })),
+            ]}
+          />
         )}
       </div>
 

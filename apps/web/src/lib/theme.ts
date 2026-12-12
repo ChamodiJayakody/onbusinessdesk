@@ -12,6 +12,8 @@ export function themeStyle(branding: Colours): CSSProperties | undefined {
   const t = buildTheme(branding.primaryColor, branding.secondaryColor);
   return {
     "--primary": t.primary,
+    // the dark theme lightens the business colour from this one (globals.css)
+    "--primary-base": t.primary,
     "--ring": t.primary,
     "--secondary": t.primarySoft,
     "--secondary-foreground": t.primary,

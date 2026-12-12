@@ -1,7 +1,8 @@
 import type { TaskRow } from "@obd/application";
 import { formatEstimate, taskKey } from "@obd/domain";
-import { CalendarDays, Clock, MessageSquare } from "lucide-react";
+import { CalendarDays, Clock, MessageSquare, Play, Square } from "lucide-react";
 import Link from "next/link";
+import { startTimerAction, stopTimerAction } from "@/app/dashboard/time/actions";
 import { isOverdue } from "@/lib/labels";
 import type { ListView } from "@/lib/list-view";
 import { cn } from "@/lib/utils";
@@ -50,11 +51,20 @@ export function TaskList({
   view,
   today,
   showProject = true,
+  runningTaskId = null,
+  back,
+  list = "tasks",
 }: {
   tasks: TaskRow[];
   view: ListView;
   today: string;
   showProject?: boolean;
+  /** The task my timer is running on, if any (shows Stop on that row). */
+  runningTaskId?: string | null;
+  /** Where the timer buttons return to. Without it, no timer column. */
+  back?: string;
+  /** Which column choice applies (see ColumnChooser). */
+  list?: string;
 }) {
   const href = (t: TaskRow) => `/dashboard/tasks/${t.id}`;
   if (view === "cards") {
@@ -104,29 +114,63 @@ export function TaskList({
       </ul>
     );
   }
+  const th = "px-3 py-2.5 font-semibold";
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div data-cols={list} className="overflow-x-auto rounded-lg border bg-card">
       <table className="w-full text-sm">
         <thead className="bg-muted/60 text-left text-xs whitespace-nowrap text-muted-foreground">
           <tr>
-            <th className="px-3 py-2.5 font-semibold">ID</th>
-            <th className="px-3 py-2.5 font-semibold">Task</th>
-            {showProject && <th className="px-3 py-2.5 font-semibold">Project</th>}
-            <th className="px-3 py-2.5 font-semibold">Status</th>
-            <th className="px-3 py-2.5 font-semibold">Priority</th>
-            <th className="px-3 py-2.5 font-semibold">Tag</th>
-            <th className="px-3 py-2.5 font-semibold">Assignees</th>
-            <th className="px-3 py-2.5 font-semibold">Reporter</th>
-            <th className="px-3 py-2.5 font-semibold" title="Time logged / estimate">
+            {back && (
+              <th data-col="timer" className="w-10 px-2 py-2.5">
+                <span className="sr-only">Timer</span>
+              </th>
+            )}
+            <th className={th}>ID</th>
+            <th className={th}>Task</th>
+            {showProject && (
+              <th data-col="project" className={th}>
+                Project
+              </th>
+            )}
+            <th data-col="status" className={th}>
+              Status
+            </th>
+            <th data-col="priority" className={th}>
+              Priority
+            </th>
+            <th data-col="tag" className={th}>
+              Tag
+            </th>
+            <th data-col="assignees" className={th}>
+              Assignees
+            </th>
+            <th data-col="reporter" className={th}>
+              Reporter
+            </th>
+            <th data-col="time" className={th} title="Time logged / estimate">
               Time
             </th>
-            <th className="px-3 py-2.5 font-semibold">Created</th>
-            <th className="px-3 py-2.5 font-semibold">Due</th>
+            <th data-col="created" className={th}>
+              Created
+            </th>
+            <th data-col="due" className={th}>
+              Due
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y">
           {tasks.map((t) => (
-            <tr key={t.id} className="hover:bg-muted/40">
+            <tr
+              key={t.id}
+              className={cn("hover:bg-muted/40", runningTaskId === t.id && "bg-primary/5")}
+            >
+              {back && (
+                <td data-col="timer" className="px-2 py-1.5">
+                  {(runningTaskId === t.id || (t.canUpdate && t.status !== "done")) && (
+                    <RowTimer taskId={t.id} running={runningTaskId === t.id} back={back} />
+                  )}
+                </td>
+              )}
               <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-muted-foreground">
                 {taskKey(t.number)}
               </td>
@@ -141,35 +185,43 @@ export function TaskList({
                 )}
               </td>
               {showProject && (
-                <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
+                <td
+                  data-col="project"
+                  className="px-3 py-2.5 whitespace-nowrap text-muted-foreground"
+                >
                   <Link href={`/dashboard/projects/${t.projectId}`} className="hover:underline">
                     {t.projectName}
                   </Link>
                 </td>
               )}
-              <td className="px-3 py-2.5">
+              <td data-col="status" className="px-3 py-2.5">
                 <TaskStatus status={t.status} />
               </td>
-              <td className="px-3 py-2.5">
+              <td data-col="priority" className="px-3 py-2.5">
                 <TaskPriority priority={t.priority} />
               </td>
-              <td className="px-3 py-2.5">
+              <td data-col="tag" className="px-3 py-2.5">
                 <TaskTag tag={t.tag} />
               </td>
-              <td className="px-3 py-2.5">
+              <td data-col="assignees" className="px-3 py-2.5">
                 <People people={t.assignees} />
               </td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
+              <td
+                data-col="reporter"
+                className="px-3 py-2.5 whitespace-nowrap text-muted-foreground"
+              >
                 {t.reporter?.name ?? "—"}
               </td>
-              <td className="px-3 py-2.5"></td>
-              <td className="px-3 py-2.5">
+              <td data-col="time" className="px-3 py-2.5">
                 <SpentTime task={t} />
               </td>
-              <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums">
+              <td
+                data-col="created"
+                className="px-3 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums"
+              >
                 {shortDate(t.createdAt)}
               </td>
-              <td className="px-3 py-2.5">
+              <td data-col="due" className="px-3 py-2.5">
                 <Due task={t} today={today} />
               </td>
             </tr>
@@ -177,5 +229,35 @@ export function TaskList({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Start or stop my timer on this task without leaving the list. */
+function RowTimer({ taskId, running, back }: { taskId: string; running: boolean; back: string }) {
+  return running ? (
+    <form action={stopTimerAction}>
+      <input type="hidden" name="back" value={back} />
+      <button
+        type="submit"
+        title="Stop timer"
+        aria-label="Stop timer"
+        className="flex size-7 items-center justify-center rounded-full bg-destructive text-white shadow-sm hover:brightness-95"
+      >
+        <Square className="size-3 fill-current" aria-hidden />
+      </button>
+    </form>
+  ) : (
+    <form action={startTimerAction}>
+      <input type="hidden" name="taskId" value={taskId} />
+      <input type="hidden" name="back" value={back} />
+      <button
+        type="submit"
+        title="Start timer"
+        aria-label="Start timer"
+        className="flex size-7 items-center justify-center rounded-full border bg-card text-primary hover:bg-primary hover:text-primary-foreground"
+      >
+        <Play className="size-3 fill-current" aria-hidden />
+      </button>
+    </form>
   );
 }

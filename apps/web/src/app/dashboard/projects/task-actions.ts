@@ -28,12 +28,19 @@ const taskPage = (id: string) => `/dashboard/tasks/${id}`;
 export async function createTaskAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
   const projectId = String(formData.get("projectId") ?? "");
+  // the form is a pop-up; after saving, go back to the list it was opened from
+  const from = String(formData.get("from") ?? "");
+  const safeFrom = /^\/dashboard\/projects\/[0-9a-f-]{36}$/.test(from) ? from : "";
   await submit(
-    async () =>
-      taskPage((await createTask(getDb(), actor, org.id, projectId, fields(formData))).id),
+    async () => {
+      await createTask(getDb(), actor, org.id, projectId, fields(formData));
+      return safeFrom
+        ? `${safeFrom}?tab=tasks&message=Task added`
+        : "/dashboard/tasks?message=Task added";
+    },
     {
       ok: "/dashboard/tasks",
-      error: `/dashboard/tasks?tab=new&project=${encodeURIComponent(projectId)}`,
+      error: `/dashboard/tasks?tab=new&project=${encodeURIComponent(projectId)}${safeFrom ? `&from=${encodeURIComponent(safeFrom)}` : ""}`,
     },
   );
 }

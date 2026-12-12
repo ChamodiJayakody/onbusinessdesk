@@ -108,7 +108,7 @@ export default async function ContactPage({
             <CardTitle>Deals</CardTitle>
             {access.permissions["crm.contact.create"] && (
               <Link
-                href="/dashboard/sales/new"
+                href="/dashboard/sales?new=1"
                 className="text-sm font-semibold text-primary hover:underline"
               >
                 New deal

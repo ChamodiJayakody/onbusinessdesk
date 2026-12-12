@@ -271,7 +271,7 @@ export function ChatRoomView({ room, initial }: { room: ChatRoom; initial: Loade
                         "rounded-2xl px-3.5 py-2 text-sm",
                         m.mine
                           ? "rounded-tr-md bg-primary text-primary-foreground [&_a]:text-primary-foreground [&_a]:underline"
-                          : "rounded-tl-md border border-white/80 bg-white/85 shadow-[0_2px_8px_rgb(0_0_0/0.04)]",
+                          : "rounded-tl-md border bg-card shadow-[0_2px_8px_rgb(0_0_0/0.04)]",
                       )}
                     >
                       <MessageText text={m.body ?? ""} />

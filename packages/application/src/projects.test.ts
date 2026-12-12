@@ -11,6 +11,7 @@ import {
   removeProjectMember,
   setProjectArchived,
   updateProject,
+  updateProjectRow,
 } from "./projects";
 import { createInvoice } from "./invoices";
 import { createTask, listProjectTasks } from "./tasks";
@@ -193,6 +194,35 @@ describe.skipIf(!url)("clients and projects", () => {
     });
     expect(await code(deleteProject(db, null, t.owner, t.orgId, billed.id, "Billed work"))).toBe(
       "CONFLICT",
+    );
+  });
+
+  it("changes a project from its row, keeping the rest", async () => {
+    const t = await makeTeam(db, "member");
+    const { id } = await createProject(db, t.owner, t.orgId, {
+      name: "Row edits",
+      description: "Keep me",
+      startDate: "2026-12-01",
+      dueDate: "2026-12-20",
+    });
+    expect((await listProjects(db, t.owner, t.orgId))[0]?.canUpdate).toBe(true);
+    await updateProjectRow(db, t.owner, t.orgId, id, { status: "on_hold" });
+    await updateProjectRow(db, t.owner, t.orgId, id, {
+      dueDate: "2026-12-31",
+      name: "Row edits 2",
+    });
+    expect(await getProject(db, t.owner, t.orgId, id)).toMatchObject({
+      name: "Row edits 2",
+      status: "on_hold",
+      description: "Keep me",
+      startDate: "2026-12-01",
+      dueDate: "2026-12-31",
+    });
+    expect(await code(updateProjectRow(db, t.owner, t.orgId, id, { dueDate: "2026-11-01" }))).toBe(
+      "VALIDATION",
+    );
+    expect(await code(updateProjectRow(db, t.owner, t.orgId, id, { status: "archived" }))).toBe(
+      "VALIDATION",
     );
   });
 

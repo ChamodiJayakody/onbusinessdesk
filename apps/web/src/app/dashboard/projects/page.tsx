@@ -4,6 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { Notice } from "@/components/time/time-bits";
+import { ProjectRow } from "@/components/projects/project-row";
+import { ColumnChooser } from "@/components/section/column-chooser";
+import { LiveSelect } from "@/components/section/live-filters";
+import { PROJECT_COLUMNS } from "@/lib/columns";
+import { hiddenColumns } from "@/server/columns";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/section/empty-state";
 import { ListToolbar, matches } from "@/components/section/list-toolbar";
@@ -86,6 +91,8 @@ export default async function ProjectsPage({
     q?: string;
     view?: string;
     deleted?: string;
+    client?: string;
+    status?: string;
   }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
@@ -94,7 +101,7 @@ export default async function ProjectsPage({
   const canCreate = Boolean(access.permissions["project.project.create"]);
   const tab: Tab = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : "active";
   if (tab === "new" && !canCreate) notFound();
-  const view = await listView(sp.view);
+  const view = await listView(sp.view, "projects");
   const db = getDb();
   const today = todayIn();
 
@@ -116,7 +123,30 @@ export default async function ProjectsPage({
   const shown =
     tab === "new"
       ? []
-      : projects.filter((p) => inTab(p, tab) && matches(sp.q, p.name, p.clientName));
+      : projects.filter(
+          (p) =>
+            inTab(p, tab) &&
+            (!sp.client || (p.clientName ?? "") === sp.client) &&
+            (!sp.status || p.status === sp.status) &&
+            matches(sp.q, p.name, p.clientName),
+        );
+  const clientOptions = [
+    ...new Set(projects.filter((p) => inTab(p, tab)).map((p) => p.clientName ?? "")),
+  ]
+    .filter(Boolean)
+    .sort()
+    .map((c) => ({ value: c, label: c }));
+  const backQuery = new URLSearchParams(
+    Object.entries({
+      tab: tab === "active" ? "" : tab,
+      q: sp.q ?? "",
+      client: sp.client ?? "",
+      status: sp.status ?? "",
+      view: sp.view ?? "",
+    }).filter(([, v]) => v),
+  ).toString();
+  const backHere = `/dashboard/projects${backQuery ? `?${backQuery}` : ""}`;
+  const hidden = await hiddenColumns("projects");
 
   return (
     <div className="grid w-full gap-4">
@@ -142,14 +172,38 @@ export default async function ProjectsPage({
       ) : (
         <>
           <ListToolbar
-            q={sp.q}
+            list="projects"
             placeholder="Search projects or clients"
             view={view}
-            keep={{ tab: tab === "active" ? undefined : tab }}
-          />
+            extra={
+              view === "table" && (
+                <ColumnChooser list="projects" columns={PROJECT_COLUMNS} hidden={hidden} />
+              )
+            }
+          >
+            {clientOptions.length > 0 && (
+              <LiveSelect
+                name="client"
+                label="Client"
+                anyLabel="All clients"
+                options={clientOptions}
+              />
+            )}
+            {tab === "active" && (
+              <LiveSelect
+                name="status"
+                label="Status"
+                anyLabel="Active and on hold"
+                options={[
+                  { value: "active", label: "Active" },
+                  { value: "on_hold", label: "On hold" },
+                ]}
+              />
+            )}
+          </ListToolbar>
           {shown.length === 0 ? (
             <EmptyState
-              title={sp.q ? "No projects match your search" : "No projects here yet"}
+              title={sp.q || sp.client || sp.status ? "No projects match" : "No projects here yet"}
               text={
                 sp.q
                   ? "Try another name, or clear the search."
@@ -196,43 +250,44 @@ export default async function ProjectsPage({
               ))}
             </ul>
           ) : (
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <div data-cols="projects" className="overflow-x-auto rounded-lg border bg-card">
               <table className="w-full text-sm">
                 <thead className="bg-muted/60 text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Project</th>
-                    <th className="px-4 py-2.5 font-semibold">Client</th>
-                    <th className="px-4 py-2.5 font-semibold">Status</th>
-                    <th className="px-4 py-2.5 font-semibold">Progress</th>
-                    <th className="px-4 py-2.5 font-semibold">People</th>
-                    <th className="px-4 py-2.5 font-semibold">Start</th>
-                    <th className="px-4 py-2.5 font-semibold">Due</th>
+                    <th data-col="client" className="px-4 py-2.5 font-semibold">
+                      Client
+                    </th>
+                    <th data-col="status" className="px-4 py-2.5 font-semibold">
+                      Status
+                    </th>
+                    <th data-col="progress" className="px-4 py-2.5 font-semibold">
+                      Progress
+                    </th>
+                    <th data-col="people" className="px-4 py-2.5 font-semibold">
+                      People
+                    </th>
+                    <th data-col="start" className="px-4 py-2.5 font-semibold">
+                      Start
+                    </th>
+                    <th data-col="due" className="px-4 py-2.5 font-semibold">
+                      Due
+                    </th>
+                    <th className="w-12">
+                      <span className="sr-only">Change</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {shown.map((p) => (
-                    <tr key={p.id} className="hover:bg-muted/40">
-                      <td className="px-4 py-2.5">
-                        <Link
-                          href={`/dashboard/projects/${p.id}`}
-                          className="font-semibold hover:underline"
-                        >
-                          {p.name}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2.5 text-muted-foreground">{p.clientName ?? "—"}</td>
-                      <td className="px-4 py-2.5">
-                        <StatusPill status={p.status} />
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <Progress done={p.doneCount} total={p.taskCount} />
-                      </td>
-                      <td className="px-4 py-2.5 tabular-nums">{p.memberCount}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground tabular-nums">
-                        {p.startDate ?? "—"}
-                      </td>
-                      <td className="px-4 py-2.5">{dueText(p, today)}</td>
-                    </tr>
+                    <ProjectRow
+                      key={p.id}
+                      p={p}
+                      back={backHere}
+                      statusPill={<StatusPill status={p.status} />}
+                      progress={<Progress done={p.doneCount} total={p.taskCount} />}
+                      due={dueText(p, today)}
+                    />
                   ))}
                 </tbody>
               </table>
