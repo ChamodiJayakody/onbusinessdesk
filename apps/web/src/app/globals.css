@@ -563,3 +563,68 @@
 [data-app-shell][data-theme="dark"] [data-hero] .bg-white {
   background-color: #eef1f3;
 }
+
+/*
+ * Pop-up forms (Modal): soft labelled fields and a two-button footer, like a sheet on top of the
+ * page. Scoped to [data-modal], so the same forms keep their look on full pages.
+ */
+[data-modal] form label:not(:has(input, select, textarea)),
+[data-modal] form legend {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+[data-modal]
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"], [type="file"]),
+    select,
+    textarea
+  ) {
+  min-height: 44px;
+  border-radius: 14px;
+  background-color: var(--card);
+  border-color: color-mix(in oklab, var(--border) 85%, transparent);
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 6px 16px -8px rgb(15 23 42 / 0.12);
+  padding-inline: 14px;
+}
+[data-modal] textarea {
+  min-height: 96px;
+  padding-block: 12px;
+}
+/* the footer: Cancel on the left, the main button on the right, both full-width pills */
+[data-modal] form > div:last-child:has(> button[type="submit"]) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+  margin-top: 4px;
+  border-top: 0;
+  padding-top: 4px;
+}
+[data-modal] form > div:last-child:has(> button[type="submit"]) > :is(a, button),
+[data-modal] form > button[type="submit"]:last-child {
+  height: 46px;
+  width: 100%;
+  border-radius: 999px;
+  justify-content: center;
+  font-weight: 500;
+}
+[data-modal] form > div:last-child:has(> button[type="submit"]) > button[type="submit"] {
+  order: 2;
+  background: var(--sx-ink, var(--foreground));
+  color: var(--card);
+}
+[data-modal] form > div:last-child:has(> button[type="submit"]) > button[type="submit"]:hover {
+  filter: brightness(1.15);
+}
+[data-modal] form > div:last-child:has(> button[type="submit"]) > :not(button[type="submit"]) {
+  order: 1;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+[data-app-shell][data-theme="dark"] [data-modal] {
+  border-color: rgb(255 255 255 / 0.08);
+}

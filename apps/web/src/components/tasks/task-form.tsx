@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, fieldClass, selectClass } from "@/lib/labels";
+import { Avatar } from "@/components/profile/avatar";
 import { cn } from "@/lib/utils";
 
 export type TaskFormValues = {
@@ -66,18 +67,22 @@ export function TaskFields({
       <label
         key={p.userId}
         className={cn(
-          "flex h-9 items-center gap-2 rounded-full border px-3 text-sm",
-          on ? "border-primary bg-secondary font-semibold" : "bg-card",
+          "flex h-10 items-center gap-2 rounded-full border py-1 pr-3 pl-1.5 text-sm",
+          on
+            ? "border-primary bg-secondary font-semibold ring-2 ring-primary/20"
+            : "bg-card hover:bg-muted/60",
+          "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
           allowed ? "cursor-pointer" : "opacity-60",
         )}
       >
         <input
           type="checkbox"
-          className="size-3.5 accent-primary"
           checked={on}
           disabled={!allowed}
           onChange={() => toggle(p.userId)}
+          className="peer sr-only"
         />
+        <Avatar name={p.name} src={null} className="size-7 text-[10px]" />
         {p.name}
         {p.userId === meId && <span className="text-muted-foreground">(you)</span>}
       </label>
