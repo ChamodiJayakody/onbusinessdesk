@@ -36,7 +36,9 @@ export default async function ContactPage({
 
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-4">
-      <BackLink href="/dashboard/clients">Clients &amp; suppliers</BackLink>
+      <BackLink href="/dashboard/clients" current={contact.name}>
+        Clients &amp; suppliers
+      </BackLink>
       <FormError message={error} />
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">

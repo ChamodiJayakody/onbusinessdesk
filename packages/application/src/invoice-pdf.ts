@@ -224,8 +224,16 @@ export function quotePdfModel(q: QuoteDetail): InvoicePdfModel {
   };
 }
 
-export async function renderQuotePdf(q: QuoteDetail): Promise<Uint8Array> {
-  return renderDocumentPdf(quotePdfModel(q));
+/** The quote as a PDF; `logoPng` is the business logo (a PNG data URL), drawn when given. */
+export async function renderQuotePdf(
+  q: QuoteDetail,
+  logoPng: string | null = null,
+): Promise<Uint8Array> {
+  const prefix = "data:image/png;base64,";
+  const logo = logoPng?.startsWith(prefix)
+    ? Uint8Array.from(Buffer.from(logoPng.slice(prefix.length), "base64"))
+    : null;
+  return renderDocumentPdf({ ...quotePdfModel(q), logo });
 }
 
 /** Draws an invoice or quote model on A4 pages. */

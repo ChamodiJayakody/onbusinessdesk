@@ -51,7 +51,10 @@ export default async function EventPage({
 
   return (
     <div className="grid w-full max-w-3xl gap-4">
-      <BackLink href={`/dashboard/calendar?month=${event.startDate.slice(0, 7)}`}>
+      <BackLink
+        href={`/dashboard/calendar?month=${event.startDate.slice(0, 7)}`}
+        current={event.title}
+      >
         Calendar
       </BackLink>
       <PageHeader eyebrow="Event" title={event.title} />

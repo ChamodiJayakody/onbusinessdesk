@@ -5,7 +5,7 @@ import Link from "next/link";
 import { isOverdue } from "@/lib/labels";
 import type { ListView } from "@/lib/list-view";
 import { cn } from "@/lib/utils";
-import { People, TaskPriority, TaskProgress, TaskStatus, TaskTag } from "./task-bits";
+import { People, TaskPriority, TaskStatus, TaskTag } from "./task-bits";
 
 const shortDate = (d: Date | string) =>
   new Date(typeof d === "string" ? `${d}T00:00:00Z` : d).toLocaleDateString("en-GB", {
@@ -79,7 +79,6 @@ export function TaskList({
                 <p className="font-bold">{t.title}</p>
                 {showProject && <p className="text-sm text-muted-foreground">{t.projectName}</p>}
               </div>
-              <TaskProgress value={t.progress} />
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <People people={t.assignees} />
                 <span className="flex items-center gap-3">
@@ -118,7 +117,6 @@ export function TaskList({
             <th className="px-3 py-2.5 font-semibold">Tag</th>
             <th className="px-3 py-2.5 font-semibold">Assignees</th>
             <th className="px-3 py-2.5 font-semibold">Reporter</th>
-            <th className="px-3 py-2.5 font-semibold">Progress</th>
             <th className="px-3 py-2.5 font-semibold" title="Time logged / estimate">
               Time
             </th>
@@ -164,9 +162,7 @@ export function TaskList({
               <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">
                 {t.reporter?.name ?? "—"}
               </td>
-              <td className="px-3 py-2.5">
-                <TaskProgress value={t.progress} />
-              </td>
+              <td className="px-3 py-2.5"></td>
               <td className="px-3 py-2.5">
                 <SpentTime task={t} />
               </td>

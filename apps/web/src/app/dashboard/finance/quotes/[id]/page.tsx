@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { todayIn } from "@/lib/labels";
 import { formatMoney } from "@/lib/money";
 import { getDb } from "@/server/db";
+import { logoUrl } from "@/lib/logo-url";
 import { requireActiveOrg } from "@/server/session";
 import { PrintButton } from "../../invoices/[id]/print-button";
 import {
@@ -34,6 +35,7 @@ export default async function QuotePage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { actor, org } = await requireActiveOrg();
+  const logo = logoUrl(org.id, org.logoVersion);
   const { id } = await params;
   const { error } = await searchParams;
   const today = todayIn();
@@ -170,7 +172,13 @@ export default async function QuotePage({
       <Card data-paper className="print:border-0 print:shadow-none">
         <CardContent className="grid gap-8 p-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <p className="text-lg font-semibold">{q.business}</p>
+            <div className="grid gap-1">
+              {logo && (
+                // eslint-disable-next-line @next/next/no-img-element -- the business's private logo
+                <img src={logo} alt="" className="mb-1 size-12 rounded-md object-cover" />
+              )}
+              <p className="text-lg font-semibold">{q.business}</p>
+            </div>
             <div className="text-right">
               <p className="text-2xl font-semibold tracking-tight">
                 {q.status === "draft" ? "Draft quotation" : "Quotation"}

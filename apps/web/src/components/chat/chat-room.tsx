@@ -205,28 +205,41 @@ export function ChatRoomView({ room, initial }: { room: ChatRoom; initial: Loade
                   <span className="h-px flex-1 bg-border" />
                 </div>
               )}
+              {/* your own messages sit on the right in the business colour; others on the left */}
               <div
                 className={cn(
-                  "group relative flex gap-3 rounded-md px-2 py-0.5 hover:bg-muted/50",
+                  "group relative flex gap-3 px-2 py-0.5",
+                  m.mine && "flex-row-reverse",
                   !grouped && "mt-2 pt-1.5",
                 )}
               >
-                <div className="w-9 shrink-0">
-                  {!grouped && (
-                    <Avatar name={m.author.name} src={null} className="size-9 text-xs" />
+                {!m.mine && (
+                  <div className="w-9 shrink-0">
+                    {!grouped && (
+                      <Avatar name={m.author.name} src={null} className="size-9 text-xs" />
+                    )}
+                  </div>
+                )}
+                <div
+                  className={cn(
+                    "flex max-w-[78%] min-w-0 flex-col gap-0.5",
+                    m.mine ? "items-end" : "items-start",
                   )}
-                </div>
-                <div className="min-w-0 flex-1">
+                >
                   {!grouped && (
-                    <p className="flex items-baseline gap-2">
-                      <span className="text-sm font-bold">{m.mine ? "You" : m.author.name}</span>
+                    <p className={cn("flex items-baseline gap-2", m.mine && "flex-row-reverse")}>
+                      <span className="text-sm font-semibold">
+                        {m.mine ? "You" : m.author.name}
+                      </span>
                       <span className="text-xs text-muted-foreground">{timeOf(m.createdAt)}</span>
                     </p>
                   )}
                   {m.deleted ? (
-                    <p className="text-sm text-muted-foreground italic">Message deleted</p>
+                    <p className="rounded-2xl border border-dashed px-3.5 py-2 text-sm text-muted-foreground italic">
+                      Message deleted
+                    </p>
                   ) : editing?.id === m.id ? (
-                    <div className="grid gap-2 py-1">
+                    <div className="grid w-[min(520px,70vw)] gap-2 py-1">
                       <textarea
                         value={editing.text}
                         onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
@@ -253,16 +266,36 @@ export function ChatRoomView({ room, initial }: { room: ChatRoom; initial: Loade
                       </div>
                     </div>
                   ) : (
-                    <>
+                    <div
+                      className={cn(
+                        "rounded-2xl px-3.5 py-2 text-sm",
+                        m.mine
+                          ? "rounded-tr-md bg-primary text-primary-foreground [&_a]:text-primary-foreground [&_a]:underline"
+                          : "rounded-tl-md border border-white/80 bg-white/85 shadow-[0_2px_8px_rgb(0_0_0/0.04)]",
+                      )}
+                    >
                       <MessageText text={m.body ?? ""} />
                       {m.editedAt && (
-                        <span className="text-[11px] text-muted-foreground">(edited)</span>
+                        <span
+                          className={cn(
+                            "text-[11px]",
+                            m.mine ? "text-primary-foreground/75" : "text-muted-foreground",
+                          )}
+                        >
+                          {" "}
+                          (edited)
+                        </span>
                       )}
-                    </>
+                    </div>
                   )}
                 </div>
                 {!m.deleted && editing?.id !== m.id && (m.mine || m.canDelete) && (
-                  <div className="absolute -top-3 right-2 hidden gap-0.5 rounded-md border bg-card p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
+                  <div
+                    className={cn(
+                      "absolute -top-3 hidden gap-0.5 rounded-md border bg-card p-0.5 shadow-sm group-hover:flex group-focus-within:flex",
+                      m.mine ? "left-2" : "right-2",
+                    )}
+                  >
                     {m.mine && (
                       <button
                         type="button"

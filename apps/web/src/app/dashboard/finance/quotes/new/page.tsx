@@ -25,7 +25,9 @@ export default async function NewQuotePage() {
   ]);
   return (
     <div className="grid w-full max-w-4xl gap-4">
-      <BackLink href="/dashboard/finance/quotes">Quotes</BackLink>
+      <BackLink href="/dashboard/finance/quotes" current="New quote">
+        Quotes
+      </BackLink>
       <Card>
         <CardHeader>
           <CardTitle>New quote</CardTitle>

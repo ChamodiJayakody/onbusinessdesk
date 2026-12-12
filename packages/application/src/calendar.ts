@@ -52,7 +52,7 @@ import type { Person } from "./tasks";
 const FORBIDDEN = () => new AppError("FORBIDDEN", "You don't have permission to do that.");
 const NOT_FOUND = () => new AppError("NOT_FOUND", "Event not found.");
 
-export const CALENDAR_KINDS = ["event", "task", "project", "invoice", "leave"] as const;
+export const CALENDAR_KINDS = ["event", "task", "project", "invoice", "leave", "holiday"] as const;
 export type CalendarKind = (typeof CALENDAR_KINDS)[number];
 
 // ---------- shared ----------
@@ -148,6 +148,7 @@ export async function getCalendar(
       ...(projectScope ? (["project"] as const) : []),
       ...(invoiceScope ? (["invoice"] as const) : []),
       "leave",
+      "holiday",
     ];
     const wanted = new Set((q.kinds ?? available).filter((k) => available.includes(k)));
     const items: CalendarItem[] = [];
@@ -370,12 +371,12 @@ export async function getCalendar(
       }
     }
 
-    // holidays go with leave (days off): everyone sees them, even in "only mine"
-    if (wanted.has("leave")) {
+    // holidays have their own colour and filter: everyone sees them, even in "only mine"
+    if (wanted.has("holiday")) {
       for (const h of await holidaysBetween(tx, orgId, q.from, q.to)) {
         items.push({
           key: `holiday:${h.id}`,
-          kind: "leave",
+          kind: "holiday",
           id: h.id,
           title: h.name,
           days: [h.date],

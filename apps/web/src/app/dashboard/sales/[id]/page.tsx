@@ -50,7 +50,9 @@ export default async function DealPage({
 
   return (
     <div className="grid w-full max-w-5xl gap-4">
-      <BackLink href="/dashboard/sales">Sales pipeline</BackLink>
+      <BackLink href="/dashboard/sales" current={d.title}>
+        Sales pipeline
+      </BackLink>
       <PageHeader eyebrow={`${STAGE_LABELS[d.stage]} · ${d.who}`} title={d.title} />
       <FormError message={error} />
       <Notice message={message} />

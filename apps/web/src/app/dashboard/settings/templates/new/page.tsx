@@ -21,7 +21,9 @@ export default async function NewTemplatePage({
   const base = list.templates.find((t) => t.key === from) ?? list.templates[0]!;
   return (
     <div className="grid w-full max-w-5xl gap-4">
-      <BackLink href="/dashboard/settings?tab=templates">Invoice templates</BackLink>
+      <BackLink href="/dashboard/settings?tab=templates" current="New template">
+        Invoice templates
+      </BackLink>
       <PageHeader eyebrow="Settings" title="New invoice template" />
       <FormError message={error} />
       <Card>

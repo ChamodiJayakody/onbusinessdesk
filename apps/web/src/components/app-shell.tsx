@@ -448,7 +448,9 @@ export function AppShell({
       {/* desktop sidebar */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 md:block print:hidden",
+          // z-30: the sidebar's own layer must sit above the frosted content sheet, or pop-ups
+          // that open from it (the business switcher) are drawn behind the sheet
+          "sticky top-0 z-30 hidden h-screen shrink-0 transition-[width] duration-200 md:block print:hidden",
           collapsed ? "w-[84px]" : "w-[240px]",
         )}
       >

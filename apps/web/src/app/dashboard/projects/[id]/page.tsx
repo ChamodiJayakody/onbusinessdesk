@@ -13,6 +13,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Attachments } from "@/components/files/attachments";
 import { FormError } from "@/components/form-error";
+import { ConfirmDelete } from "@/components/confirm-delete";
 import { BackLink, PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/section/empty-state";
 import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
@@ -31,6 +32,7 @@ import { requireActiveOrg } from "@/server/session";
 import {
   addProjectMemberAction,
   archiveProjectAction,
+  deleteProjectAction,
   removeProjectMemberAction,
   updateProjectAction,
 } from "../actions";
@@ -66,7 +68,7 @@ export default async function ProjectPage({
   });
   const archived = project.status === "archived";
   const canEdit = project.can.update && !archived;
-  const showSettings = canEdit || project.can.archive;
+  const showSettings = canEdit || project.can.archive || project.can.delete;
 
   const wanted = TABS.includes(sp.tab as Tab) ? (sp.tab as Tab) : null;
   const tab: Tab =
@@ -115,7 +117,9 @@ export default async function ProjectPage({
 
   return (
     <div className="grid w-full max-w-6xl gap-4">
-      <BackLink href="/dashboard/projects">Projects</BackLink>
+      <BackLink href="/dashboard/projects" current={project.name}>
+        Projects
+      </BackLink>
       <PageHeader
         eyebrow={[projectStatusLabel(project.status), project.clientName]
           .filter(Boolean)
@@ -344,6 +348,26 @@ export default async function ProjectPage({
                     {archived ? "Restore project" : "Archive project"}
                   </Button>
                 </form>
+              </CardContent>
+            </Card>
+          )}
+          {project.can.delete && (
+            <Card className="border-destructive/30">
+              <CardHeader>
+                <CardTitle>Delete project</CardTitle>
+                <CardDescription>
+                  Removes the project for good, with its tasks, time records, chat and files.
+                  Projects with invoices, quotes or money records can only be archived.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <ConfirmDelete
+                  action={deleteProjectAction}
+                  fields={{ id: project.id }}
+                  label="Delete project"
+                  what="This can't be undone."
+                  typeToConfirm={project.name}
+                />
               </CardContent>
             </Card>
           )}

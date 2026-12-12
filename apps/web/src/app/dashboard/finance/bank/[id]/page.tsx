@@ -54,7 +54,9 @@ export default async function StatementPage({
 
   return (
     <div className="grid w-full max-w-6xl gap-4">
-      <BackLink href="/dashboard/finance/bank">Bank statements</BackLink>
+      <BackLink href="/dashboard/finance/bank" current={statement.accountName}>
+        Bank statements
+      </BackLink>
       <PageHeader eyebrow={statement.fileName} title={statement.accountName} />
       <FormError message={sp.error} />
       <Notice message={sp.message} />

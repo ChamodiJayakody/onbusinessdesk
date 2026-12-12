@@ -1,9 +1,10 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronRight, Home as HomeIcon } from "lucide-react";
 import Link from "next/link";
+import { departmentOf } from "@/lib/navigation";
 import { DepartmentLabel } from "./department-names";
 
 /**
- * The top of every page: an optional back link, the department in small capitals,
+ * The top of every page: optional breadcrumbs, the department in small letters,
  * the page title, an optional line under it, and buttons on the right.
  */
 export function PageHeader({
@@ -45,15 +46,59 @@ export function PageHeader({
   );
 }
 
-/** "‹ Invoices": a small pill that goes back up one level. */
-export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
+/**
+ * Breadcrumbs: Home › the department › the page one level up (a link) › this item. So people can
+ * see where they are and step back to any level, not just one. The department comes from the
+ * sidebar; `current` is this page's own name (left out when the title below already says it).
+ */
+export function BackLink({
+  href,
+  current,
+  children,
+}: {
+  href: string;
+  current?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const department = departmentOf(href);
   return (
-    <Link
-      href={href}
-      className="inline-flex w-fit items-center gap-1 rounded-full border border-white/80 bg-white/70 py-1 pr-3 pl-2 text-[13px] font-medium text-muted-foreground shadow-[0_4px_12px_rgb(0_0_0/0.04)] hover:bg-white hover:text-foreground print:hidden"
-    >
-      <ChevronLeft className="size-4" aria-hidden />
-      {children}
-    </Link>
+    <nav aria-label="Breadcrumb" className="print:hidden">
+      <ol className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+        <li>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center rounded-full px-1.5 py-0.5 hover:bg-white/70 hover:text-foreground"
+          >
+            <HomeIcon className="size-3.5" aria-hidden />
+            <span className="sr-only">Home</span>
+          </Link>
+        </li>
+        {department && (
+          <li className="flex items-center gap-1">
+            <ChevronRight className="size-3.5 opacity-60" aria-hidden />
+            <span className="px-1">
+              <DepartmentLabel text={department} />
+            </span>
+          </li>
+        )}
+        <li className="flex items-center gap-1">
+          <ChevronRight className="size-3.5 opacity-60" aria-hidden />
+          <Link
+            href={href}
+            className="rounded-full px-1.5 py-0.5 font-medium text-foreground/80 hover:bg-white/70 hover:text-foreground"
+          >
+            {children}
+          </Link>
+        </li>
+        {current && (
+          <li className="flex min-w-0 items-center gap-1">
+            <ChevronRight className="size-3.5 opacity-60" aria-hidden />
+            <span aria-current="page" className="max-w-[40ch] truncate px-1">
+              {current}
+            </span>
+          </li>
+        )}
+      </ol>
+    </nav>
   );
 }
