@@ -341,6 +341,12 @@ async function loadDeal(tx: Tx, actor: Actor, orgId: string, id: string, r: Righ
   return deal;
 }
 
+/** For files on a deal: throws "not found" unless this person can see the deal. */
+export async function assertDealVisible(tx: Tx, actor: Actor, orgId: string, id: string) {
+  const r = await rights(tx, actor, orgId);
+  await loadDeal(tx, actor, orgId, id, r);
+}
+
 export async function getDeal(
   db: Db,
   actor: Actor,

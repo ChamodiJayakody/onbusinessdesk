@@ -267,6 +267,13 @@
       "when": 1797062911521,
       "tag": "0037_project_colours_client_logos",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797064031587,
+      "tag": "0038_crm_sales_subtasks_deal_files",
+      "breakpoints": true
     }
   ]
 }

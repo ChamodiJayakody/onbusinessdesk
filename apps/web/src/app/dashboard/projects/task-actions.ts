@@ -3,6 +3,7 @@
 import {
   addTaskComment,
   createTask,
+  createSubTask,
   deleteTask,
   setTaskStatus,
   updateTask,
@@ -42,6 +43,26 @@ export async function createTaskAction(formData: FormData) {
       ok: "/dashboard/tasks",
       error: `/dashboard/tasks?tab=new&project=${encodeURIComponent(projectId)}${safeFrom ? `&from=${encodeURIComponent(safeFrom)}` : ""}`,
     },
+  );
+}
+
+/** Quick-add a sub-task from its task's Sub-tasks tab (title, due date, one person, priority). */
+export async function createSubTaskAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const parentId = String(formData.get("taskId") ?? "");
+  const back = `${taskPage(parentId)}?tab=subtasks`;
+  const assignee = String(formData.get("assigneeId") ?? "");
+  await submit(
+    async () => {
+      await createSubTask(getDb(), actor, org.id, parentId, {
+        title: formData.get("title"),
+        dueDate: formData.get("dueDate"),
+        priority: formData.get("priority") || undefined,
+        assigneeIds: assignee ? [assignee] : [],
+      });
+      return `${back}&message=Sub-task added`;
+    },
+    { ok: back, error: back },
   );
 }
 

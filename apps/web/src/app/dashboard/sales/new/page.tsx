@@ -22,9 +22,9 @@ export default async function NewDealPage({
   return (
     <div className="grid w-full max-w-3xl gap-4">
       <BackLink href="/dashboard/sales" current="New deal">
-        Sales pipeline
+        Deals pipeline
       </BackLink>
-      <PageHeader eyebrow="Sales & CRM" title="New deal" />
+      <PageHeader eyebrow="CRM" title="New deal" />
       <FormError message={error} />
       <Card>
         <CardContent className="pt-6">

@@ -36,6 +36,7 @@ import {
   ClipboardCheck,
   HeartHandshake,
   Truck,
+  Store,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -82,7 +83,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   team: UsersRound,
   settings: Settings,
   "dept-projects": Briefcase,
-  "dept-sales": Handshake,
+  "dept-crm": Handshake,
+  "dept-sales": Store,
   "dept-finance": Landmark,
   "dept-admin": ServerCog,
 };

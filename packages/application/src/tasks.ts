@@ -240,6 +240,7 @@ export async function createTask(
   orgId: string,
   projectId: string,
   input: unknown,
+  opts: { parentTaskId?: string } = {},
 ): Promise<{ id: string; number: number }> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     const { project, can } = await authorizeProject(
@@ -251,6 +252,24 @@ export async function createTask(
     );
     const data = parseInput(taskInput, input);
     assertProjectOpen(project);
+    if (opts.parentTaskId) {
+      // a sub-task: of a task in the same project, and only one level deep
+      const [parent] = isUuid(opts.parentTaskId)
+        ? await tx
+            .select({ parentTaskId: tasks.parentTaskId })
+            .from(tasks)
+            .where(
+              and(
+                eq(tasks.id, opts.parentTaskId),
+                eq(tasks.orgId, orgId),
+                eq(tasks.projectId, projectId),
+              ),
+            )
+        : [];
+      if (!parent) throw NOT_FOUND();
+      if (parent.parentTaskId)
+        throw new AppError("VALIDATION", "A sub-task can't have sub-tasks of its own.");
+    }
     assertAssigneeChangeAllowed(can("project.task.assign"), actor, [], data.assigneeIds);
     const reporterId = data.reporterId ?? actor.userId;
     await ensurePeopleOnProject(
@@ -271,6 +290,7 @@ export async function createTask(
         projectId,
         number,
         ...fields,
+        parentTaskId: opts.parentTaskId ?? null,
         estimateMinutes: estimate,
         reporterId,
         completedAt: completedAtFor(fields.status, null),
@@ -289,9 +309,52 @@ export async function createTask(
       action: "task.created",
       entityType: "task",
       entityId: task!.id,
-      data: { number, title: data.title, projectId, assigneeIds },
+      data: {
+        number,
+        title: data.title,
+        projectId,
+        assigneeIds,
+        ...(opts.parentTaskId ? { parentTaskId: opts.parentTaskId } : {}),
+      },
     });
     return { id: task!.id, number };
+  });
+}
+
+/** Adds a sub-task to a task: same project, same rules as any new task. */
+export async function createSubTask(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  parentTaskId: string,
+  input: unknown,
+): Promise<{ id: string; number: number }> {
+  const projectId = await withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { task } = await loadTask(tx, actor, orgId, parentTaskId);
+    return task.projectId;
+  });
+  return createTask(db, actor, orgId, projectId, input, { parentTaskId });
+}
+
+/** The sub-tasks of one task, open first. */
+export async function listSubTasks(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  parentTaskId: string,
+): Promise<{ tasks: TaskRow[]; canCreate: boolean }> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { task, project, can } = await loadTask(tx, actor, orgId, parentTaskId);
+    const rows = await tx
+      .select(rowColumns)
+      .from(tasks)
+      .innerJoin(projects, eq(projects.id, tasks.projectId))
+      .where(and(eq(tasks.orgId, orgId), eq(tasks.parentTaskId, parentTaskId)))
+      .orderBy(sql`${tasks.status} = 'done'`, asc(tasks.createdAt));
+    return {
+      tasks: await decorate(tx, actor, rows, (_r, own) => can("project.task.update", own)),
+      canCreate: !task.parentTaskId && project.status !== "archived" && can("project.task.create"),
+    };
   });
 }
 
@@ -471,6 +534,12 @@ export type TaskRow = {
   reporter: Person | null;
   assignees: Person[];
   commentCount: number;
+  /** Set on a sub-task: the task it belongs to. */
+  parentTaskId: string | null;
+  parentNumber: number | null;
+  /** Sub-tasks of this task, and how many are done. */
+  subtaskCount: number;
+  subtaskDone: number;
   /** May the person asking change this task? (For showing controls; the server re-checks.) */
   canUpdate: boolean;
 };
@@ -513,6 +582,10 @@ async function decorate(
     createdBy: string;
     reporterId: string | null;
     commentCount: number;
+    parentTaskId: string | null;
+    parentNumber: number | null;
+    subtaskCount: number;
+    subtaskDone: number;
   }[],
   canUpdate: (row: { projectId: string; projectStatus: string }, own: boolean) => boolean,
 ): Promise<TaskRow[]> {
@@ -581,6 +654,12 @@ const rowColumns = {
   createdBy: tasks.createdBy,
   reporterId: tasks.reporterId,
   commentCount: sql<number>`(select count(*)::int from ${taskComments} c where c.task_id = ${tasks.id})`,
+  parentTaskId: tasks.parentTaskId,
+  parentNumber: sql<
+    number | null
+  >`(select pt.number from tasks pt where pt.id = "tasks"."parent_task_id")`,
+  subtaskCount: sql<number>`(select count(*)::int from tasks st where st.parent_task_id = "tasks"."id")`,
+  subtaskDone: sql<number>`(select count(*)::int from tasks st where st.parent_task_id = "tasks"."id" and st.status = 'done')`,
 };
 
 const PRIORITY_ORDER = sql`case ${tasks.priority} when 'urgent' then 0 when 'high' then 1 when 'medium' then 2 else 3 end`;

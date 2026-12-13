@@ -7,7 +7,7 @@ import { LogTimeForm, SpentBar, TimeEntryList } from "./time-bits";
 
 /** The Time card on a task page: total vs estimate, start/stop timer, log time, entries. */
 export function TaskTimeCard({ taskId, time }: { taskId: string; time: TaskTime }) {
-  const back = `/dashboard/tasks/${taskId}`;
+  const back = `/dashboard/tasks/${taskId}?tab=time`;
   return (
     <Card id="time">
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">

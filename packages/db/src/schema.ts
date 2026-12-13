@@ -15,6 +15,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -304,6 +305,10 @@ export const tasks = pgTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     /** Task ID shown to people ("T-12"): counts up per business and is never reused. */
     number: integer("number").notNull(),
+    /** Set on a sub-task: the task it belongs to (same project; one level deep). */
+    parentTaskId: uuid("parent_task_id").references((): AnyPgColumn => tasks.id, {
+      onDelete: "cascade",
+    }),
     title: text("title").notNull(),
     description: text("description"),
     status: text("status").notNull().default("todo"), // todo | in_progress | in_review | done
@@ -321,6 +326,7 @@ export const tasks = pgTable(
   },
   (t) => [
     index("tasks_project_idx").on(t.projectId),
+    index("tasks_parent_idx").on(t.parentTaskId),
     uniqueIndex("tasks_org_number_uq").on(t.orgId, t.number),
     check("tasks_status_chk", sql`${t.status} in ('todo','in_progress','in_review','done')`),
     check("tasks_priority_chk", sql`${t.priority} in ('low','medium','high','urgent')`),
@@ -1069,7 +1075,7 @@ export const files = pgTable(
     orgId: uuid("org_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    ownerType: text("owner_type").notNull(), // project | finance_entry
+    ownerType: text("owner_type").notNull(), // project | finance_entry | deal
     ownerId: uuid("owner_id").notNull(),
     name: text("name").notNull(),
     contentType: text("content_type").notNull(),
@@ -1080,7 +1086,7 @@ export const files = pgTable(
   },
   (t) => [
     index("files_owner_idx").on(t.orgId, t.ownerType, t.ownerId),
-    check("files_owner_type_chk", sql`${t.ownerType} in ('project','finance_entry')`),
+    check("files_owner_type_chk", sql`${t.ownerType} in ('project','finance_entry','deal')`),
     check("files_size_chk", sql`${t.sizeBytes} > 0 and ${t.sizeBytes} <= 10485760`),
   ],
 );

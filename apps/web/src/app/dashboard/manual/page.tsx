@@ -18,11 +18,11 @@ const CHAPTERS: Chapter[] = [
   {
     id: "sales",
     n: 4,
-    title: "Sales & CRM",
+    title: "CRM",
     lead: "Winning work: who you are talking to, what you are chasing and what you promised to do next.",
     pages: [
       {
-        name: "Sales pipeline",
+        name: "Deals pipeline",
         href: "/dashboard/sales",
         text: "Every deal you are chasing, as a board or a list: New lead → Contacted → Proposal sent → Negotiating → Won or Lost. Drag a card to move it. From a deal, turn a lead into a client, make a quote, or start a project once it is won.",
       },
@@ -210,7 +210,7 @@ const TOC = [
   { id: "start", label: "Getting started" },
   { id: "around", label: "Finding your way" },
   { id: "flow", label: "How it connects" },
-  { id: "sales", label: "Sales & CRM" },
+  { id: "sales", label: "CRM" },
   { id: "operations", label: "Operations" },
   { id: "people", label: "People & HR" },
   { id: "finance", label: "Finance" },
@@ -345,7 +345,7 @@ export default async function ManualPage() {
               {[
                 [
                   "Sidebar sections",
-                  "Sales & CRM, Operations, People & HR, Finance & Accounting, IT & Administration.",
+                  "CRM, Sales, Operations, People & HR, Finance & Accounting, IT & Administration.",
                 ],
                 ["Collapse button", "Top of the sidebar: shrink it to icons."],
                 ["Business switcher", "Bottom of the sidebar: your business and role."],
@@ -378,7 +378,7 @@ export default async function ManualPage() {
                 : every deal, project, quote and invoice belongs to a client
               </p>
               <div className="grid min-w-[640px] grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr_auto_1fr] gap-2">
-                <Step name="Deal" page="Sales pipeline" href="/dashboard/sales" />
+                <Step name="Deal" page="Deals pipeline" href="/dashboard/sales" />
                 <Right />
                 <Step name="Quote" page="Quotes" href="/dashboard/finance/quotes" />
                 <Right />
@@ -427,7 +427,7 @@ export default async function ManualPage() {
             </div>
             <ol className="grid list-decimal gap-1.5 pl-5 text-sm">
               <li>
-                Deal → Quote: price a deal from the Sales pipeline; the quote stays linked to it.
+                Deal → Quote: price a deal from the Deals pipeline; the quote stays linked to it.
               </li>
               <li>
                 Quote → Invoice: once the client accepts, convert the quote; nothing is retyped.

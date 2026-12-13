@@ -15,6 +15,7 @@ export const DEFAULT_SECONDARY = "#1b1a18";
 export const DEPARTMENT_KEYS = [
   "executive",
   "projects",
+  "crm",
   "sales",
   "marketing",
   "people",
@@ -54,9 +55,16 @@ export const DEPARTMENTS: readonly DepartmentInfo[] = [
     available: true,
   },
   {
+    key: "crm",
+    title: "CRM",
+    description: "Clients, follow-ups and the deals pipeline.",
+    required: false,
+    available: true,
+  },
+  {
     key: "sales",
-    title: "Sales & CRM",
-    description: "Clients, deals and follow-ups.",
+    title: "Sales",
+    description: "Quotes and selling your products and services.",
     required: false,
     available: true,
   },
