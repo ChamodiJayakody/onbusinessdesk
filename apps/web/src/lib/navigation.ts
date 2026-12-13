@@ -36,6 +36,8 @@ export type NavIcon =
   | "expenses"
   | "suppliers"
   | "counter"
+  | "inventory"
+  | "dept-logistics"
   | "bank"
   | "leave"
   | "follow-ups"
@@ -125,6 +127,20 @@ const SECTIONS: NavSection[] = [
         label: "Products & services",
         icon: "items",
         permission: "finance.invoice.read",
+      },
+    ],
+  },
+  {
+    title: "Logistics",
+    icon: "dept-logistics",
+    department: "logistics",
+    links: [
+      {
+        href: "/dashboard/inventory",
+        label: "Inventory",
+        icon: "inventory",
+        permission: "logistics.stock.read",
+        only: "products",
       },
     ],
   },

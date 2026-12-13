@@ -18,6 +18,8 @@ export function SellCard({
   image,
   soldToday,
   initials,
+  stockLeft = null,
+  lowStock = false,
 }: {
   id: string;
   name: string;
@@ -26,10 +28,15 @@ export function SellCard({
   image: string | null;
   soldToday: number;
   initials: string;
+  /** Stock left when it's counted (null: not counted). */
+  stockLeft?: number | null;
+  lowStock?: boolean;
 }) {
   const [qty, setQty] = useState(1);
+  const out = stockLeft !== null && stockLeft <= 0;
+  const max = stockLeft === null ? 999 : Math.max(1, Math.min(999, stockLeft));
   const [busy, setBusy] = useState(false);
-  const step = (by: number) => setQty((q) => Math.min(999, Math.max(1, q + by)));
+  const step = (by: number) => setQty((q) => Math.min(max, Math.max(1, q + by)));
   const money = (v: string) =>
     `${currency} ${Number(v).toLocaleString("en-LK", { minimumFractionDigits: 2 })}`;
 
@@ -52,13 +59,24 @@ export function SellCard({
           <p className="text-sm text-muted-foreground tabular-nums">{money(price)}</p>
         </div>
       </div>
-      <p
-        className={cn(
-          "text-xs font-medium",
-          soldToday > 0 ? "text-primary" : "text-muted-foreground",
+      <p className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+        <span className={soldToday > 0 ? "text-primary" : "text-muted-foreground"}>
+          {soldToday > 0 ? `${soldToday} sold today` : "None sold today"}
+        </span>
+        {stockLeft !== null && (
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 font-semibold",
+              out
+                ? "bg-destructive/10 text-destructive"
+                : lowStock
+                  ? "bg-[#fff1d6] text-[#8a5300]"
+                  : "bg-muted text-muted-foreground",
+            )}
+          >
+            {out ? "Out of stock" : `${stockLeft} left`}
+          </span>
         )}
-      >
-        {soldToday > 0 ? `${soldToday} sold today` : "None sold today"}
       </p>
       <form
         action={recordSaleAction}
@@ -82,7 +100,7 @@ export function SellCard({
             value={qty}
             onChange={(e) => {
               const n = Number(e.target.value.replace(/\D/g, ""));
-              setQty(Number.isFinite(n) && n > 0 ? Math.min(999, n) : 1);
+              setQty(Number.isFinite(n) && n > 0 ? Math.min(max, n) : 1);
             }}
             inputMode="numeric"
             aria-label={`How many ${name}`}
@@ -91,18 +109,19 @@ export function SellCard({
           <button
             type="button"
             onClick={() => step(1)}
+            disabled={qty >= max}
             aria-label={`One more ${name}`}
-            className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+            className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground disabled:opacity-30"
           >
             <Plus className="size-4" aria-hidden />
           </button>
         </div>
         <button
           type="submit"
-          disabled={busy}
+          disabled={busy || out}
           className="h-11 flex-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
         >
-          {busy ? "Saving…" : qty === 1 ? "Sell 1" : `Sell ${qty}`}
+          {out ? "Out of stock" : busy ? "Saving…" : `Sell ${qty}`}
         </button>
       </form>
     </li>

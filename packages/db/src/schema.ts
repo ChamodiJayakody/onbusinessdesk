@@ -806,6 +806,10 @@ export const items = pgTable(
     taxRateBp: integer("tax_rate_bp").notNull().default(0),
     /** A product's picture: data URL of a 256 x 256 PNG (same checks as the business logo). */
     imagePng: text("image_png"),
+    /** Stock is counted for this product (turned on when stock is first received). */
+    trackStock: boolean("track_stock").notNull().default(false),
+    /** Warn when stock on hand is at or below this (null: no warning). */
+    lowStockAt: integer("low_stock_at"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
@@ -816,6 +820,7 @@ export const items = pgTable(
     uniqueIndex("items_org_name_uq").on(t.orgId, sql`lower(${t.name})`),
     check("items_kind_chk", sql`${t.kind} in ('service','product')`),
     check("items_image_size_chk", sql`length(${t.imagePng}) <= 170000`),
+    check("items_low_stock_chk", sql`${t.lowStockAt} between 0 and 1000000`),
     check(
       "items_values_chk",
       sql`${t.unitPriceMinor} >= 0 and ${t.taxRateBp} between 0 and 10000 and length(${t.name}) between 1 and 120`,
@@ -856,6 +861,45 @@ export const itemSales = pgTable(
     index("item_sales_org_day_idx").on(t.orgId, t.soldOn),
     check("item_sales_quantity_chk", sql`${t.quantity} between 1 and 100000`),
     check("item_sales_money_chk", sql`${t.unitPriceMinor} >= 0 and ${t.totalMinor} >= 0`),
+  ],
+);
+
+/**
+ * Every change to a product's stock: received (in), sold at the counter (sale), a sale undone
+ * (undo), or corrected by hand (adjust: a recount, damage, loss). Stock on hand is the sum of
+ * the quantities, so history and the count can never disagree.
+ */
+export const stockMoves = pgTable(
+  "stock_moves",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(), // in | sale | undo | adjust
+    /** Positive adds stock, negative takes it out. */
+    quantity: integer("quantity").notNull(),
+    movedOn: date("moved_on").notNull(),
+    note: text("note"),
+    /** Stock in: who it came from. */
+    supplierId: uuid("supplier_id").references(() => contacts.id, { onDelete: "set null" }),
+    /** Stock in: what it cost, recorded as an expense too. */
+    costMinor: bigint("cost_minor", { mode: "bigint" }),
+    financeEntryId: uuid("finance_entry_id").references(() => financeEntries.id, {
+      onDelete: "set null",
+    }),
+    saleId: uuid("sale_id").references(() => itemSales.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("stock_moves_org_item_idx").on(t.orgId, t.itemId),
+    check("stock_moves_kind_chk", sql`${t.kind} in ('in','sale','undo','adjust')`),
+    check("stock_moves_quantity_chk", sql`${t.quantity} <> 0 and abs(${t.quantity}) <= 1000000`),
+    check("stock_moves_cost_chk", sql`${t.costMinor} >= 0`),
   ],
 );
 

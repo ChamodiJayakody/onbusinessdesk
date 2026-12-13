@@ -4,6 +4,7 @@ import {
   financeEntries,
   items,
   itemSales,
+  stockMoves,
   users,
   withTenant,
   type Db,
@@ -13,6 +14,7 @@ import { Money } from "@obd/domain";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
+import { onHand } from "./inventory";
 import { AppError } from "./errors";
 import { isUuid, parseInput } from "./input";
 import { baseCurrency } from "./invoices";
@@ -36,6 +38,9 @@ export type CounterProduct = {
   imageVersion: string | null;
   soldToday: number;
   soldAllTime: number;
+  /** Stock left, when stock is counted for this product (null: not counted, no limit). */
+  stockLeft: number | null;
+  lowStock: boolean;
 };
 
 export type CounterSale = {
@@ -103,6 +108,9 @@ export async function getCounter(
         >`case when "items"."image_png" is null then null else left(md5("items"."image_png"), 10) end`,
         soldToday: sql<number>`(select coalesce(sum(s.quantity), 0)::int from item_sales s where s.item_id = "items"."id" and s.undone_at is null and s.sold_on = ${today})`,
         soldAllTime: sql<number>`(select coalesce(sum(s.quantity), 0)::int from item_sales s where s.item_id = "items"."id" and s.undone_at is null)`,
+        trackStock: items.trackStock,
+        lowStockAt: items.lowStockAt,
+        onHand: sql<number>`(select coalesce(sum(m.quantity), 0)::int from stock_moves m where m.item_id = "items"."id")`,
       })
       .from(items)
       .where(and(eq(items.orgId, orgId), eq(items.kind, "product"), isNull(items.archivedAt)))
@@ -138,6 +146,8 @@ export async function getCounter(
         imageVersion: r.imageVersion,
         soldToday: r.soldToday,
         soldAllTime: r.soldAllTime,
+        stockLeft: r.trackStock ? r.onHand : null,
+        lowStock: r.trackStock && r.lowStockAt !== null && r.onHand <= r.lowStockAt,
       })),
       today: sales.map((s) => ({
         id: s.id,
@@ -158,22 +168,27 @@ export async function getCounter(
   });
 }
 
-/** The income category counter sales go under, made the first time it's needed. */
-async function salesCategory(tx: Tx, orgId: string): Promise<string> {
+/** A money category by name ("Product sales", "Stock purchases"), made the first time it's needed. */
+export async function ensureCategory(
+  tx: Tx,
+  orgId: string,
+  kind: "income" | "expense",
+  name: string,
+): Promise<string> {
   const [found] = await tx
     .select({ id: financeCategories.id })
     .from(financeCategories)
     .where(
       and(
         eq(financeCategories.orgId, orgId),
-        eq(financeCategories.kind, "income"),
-        sql`lower(${financeCategories.name}) = 'product sales'`,
+        eq(financeCategories.kind, kind),
+        sql`lower(${financeCategories.name}) = ${name.toLowerCase()}`,
       ),
     );
   if (found) return found.id;
   const [made] = await tx
     .insert(financeCategories)
-    .values({ orgId, kind: "income", name: "Product sales" })
+    .values({ orgId, kind, name })
     .returning({ id: financeCategories.id });
   return made!.id;
 }
@@ -189,14 +204,24 @@ export async function recordSale(
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     await authorize(tx, actor, orgId, "sales.sale.record");
     const data = parseInput(saleInput, input);
+    // locked, so two tills can't sell the last one twice
     const [item] = await tx
       .select()
       .from(items)
-      .where(and(eq(items.id, data.itemId), eq(items.orgId, orgId)));
+      .where(and(eq(items.id, data.itemId), eq(items.orgId, orgId)))
+      .for("update");
     if (!item || item.kind !== "product")
       throw new AppError("NOT_FOUND", "That product isn't on the list.");
     if (item.archivedAt)
       throw new AppError("CONFLICT", "That product is archived. Bring it back to sell it.");
+    if (item.trackStock) {
+      const left = await onHand(tx, item.id);
+      if (left < data.quantity)
+        throw new AppError(
+          "CONFLICT",
+          left <= 0 ? `${item.name} is out of stock.` : `Only ${left} ${item.name} left in stock.`,
+        );
+    }
     const currency = await baseCurrency(tx, orgId);
     const total = saleTotalMinor(item.unitPriceMinor, data.quantity, item.taxRateBp);
 
@@ -211,7 +236,7 @@ export async function recordSale(
           entryDate: today,
           amountMinor: total,
           currency,
-          categoryId: await salesCategory(tx, orgId),
+          categoryId: await ensureCategory(tx, orgId, "income", "Product sales"),
           description: `Sold ${data.quantity} × ${item.name}`,
           reference: "Sales counter",
           createdBy: actor.userId,
@@ -233,6 +258,16 @@ export async function recordSale(
         createdBy: actor.userId,
       })
       .returning({ id: itemSales.id });
+    if (item.trackStock)
+      await tx.insert(stockMoves).values({
+        orgId,
+        itemId: item.id,
+        kind: "sale",
+        quantity: -data.quantity,
+        movedOn: today,
+        saleId: sale!.id,
+        createdBy: actor.userId,
+      });
     await tx.insert(auditEvents).values({
       orgId,
       actorType: "user",
@@ -274,6 +309,21 @@ export async function undoSale(
       .update(itemSales)
       .set({ undoneAt: now, undoneBy: actor.userId })
       .where(eq(itemSales.id, sale.id));
+    // stock taken out by this sale goes back
+    const [taken] = await tx
+      .select({ quantity: stockMoves.quantity })
+      .from(stockMoves)
+      .where(and(eq(stockMoves.saleId, sale.id), eq(stockMoves.kind, "sale")));
+    if (taken)
+      await tx.insert(stockMoves).values({
+        orgId,
+        itemId: sale.itemId,
+        kind: "undo",
+        quantity: -taken.quantity,
+        movedOn: today,
+        saleId: sale.id,
+        createdBy: actor.userId,
+      });
     if (sale.financeEntryId)
       await tx
         .update(financeEntries)

@@ -33,3 +33,4 @@ export * from "./departments";
 export * from "./followups";
 export * from "./people";
 export * from "./counter";
+export * from "./inventory";

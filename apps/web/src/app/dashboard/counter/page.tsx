@@ -95,6 +95,8 @@ export default async function CounterPage({
                   image={itemImageUrl(p.id, p.imageVersion)}
                   soldToday={p.soldToday}
                   initials={initials(p.name)}
+                  stockLeft={p.stockLeft}
+                  lowStock={p.lowStock}
                 />
               ))}
             </ul>

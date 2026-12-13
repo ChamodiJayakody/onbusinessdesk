@@ -24,6 +24,7 @@ describe.skipIf(!url)("departments", () => {
       "projects",
       "crm",
       "sales",
+      "logistics",
       "people",
       "finance",
       "admin",
