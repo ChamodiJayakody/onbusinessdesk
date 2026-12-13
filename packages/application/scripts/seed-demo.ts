@@ -31,6 +31,8 @@ import {
   createOrganization,
   convertQuoteToInvoice,
   createItem,
+  listItems,
+  recordSale,
   createProject,
   createQuote,
   createTask,
@@ -900,8 +902,26 @@ async function main() {
       ["Hosting and support", "15000", "month", "18", "service"],
       ["Logo and brand guide", "65000", "", "18", "service"],
       ["Printed brochures (A4, 100)", "18500", "pack", "", "product"],
+      // shop products, for the sales counter
+      ["Ceylon tea, 400 g", "1450", "pack", "", "product"],
+      ["Coconut oil, 1 L", "980", "bottle", "", "product"],
+      ["Kithul treacle, 750 ml", "1650", "bottle", "", "product"],
+      ["Gift hamper", "6500", "box", "18", "product"],
     ] as const) {
       await createItem(db, owner, o, { name, unitPrice, unit, taxRate, kind });
+    }
+
+    // ---------- a few counter sales today and yesterday ----------
+    const shopItems = (await listItems(db, owner, o)).items.filter((i) => i.kind === "product");
+    const byName = (n: string) => shopItems.find((i) => i.name.startsWith(n))!.id;
+    for (const [who, item, quantity, when] of [
+      [owner, "Ceylon tea", "4", day(-1)],
+      [owner, "Coconut oil", "2", day(-1)],
+      [owner, "Ceylon tea", "3", day(0)],
+      [owner, "Kithul", "1", day(0)],
+      [owner, "Gift hamper", "1", day(0)],
+    ] as const) {
+      await recordSale(db, who, o, { itemId: byName(item), quantity }, when);
     }
 
     // ---------- quotes ----------

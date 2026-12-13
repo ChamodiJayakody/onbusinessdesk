@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { FormError } from "@/components/form-error";
 import { BackLink, PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { ItemImageForm } from "@/components/counter/item-image-form";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { itemImageUrl } from "@/lib/logo-url";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { updateItemAction } from "../actions";
@@ -29,7 +31,7 @@ export default async function EditItemPage({
       <BackLink href="/dashboard/finance/items" current={item.name}>
         Products & services
       </BackLink>
-      <PageHeader eyebrow="Finance & Accounting" title={item.name} />
+      <PageHeader eyebrow="Sales" title={item.name} />
       <FormError message={error} />
       <Card>
         <CardContent className="pt-6">
@@ -49,6 +51,16 @@ export default async function EditItemPage({
           </form>
         </CardContent>
       </Card>
+      {item.kind === "product" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Picture</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ItemImageForm itemId={item.id} current={itemImageUrl(item.id, item.imageVersion)} />
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

@@ -28,7 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div style={themeStyle(org)} className="contents">
       <AppShell
-        sections={sidebarSections(access, org.departments, org.departmentNames)}
+        sections={sidebarSections(access, org.departments, org.departmentNames, org.offering)}
         navPrefs={navPrefs}
         email={actor.email}
         myName={displayName(myName, actor.email)}

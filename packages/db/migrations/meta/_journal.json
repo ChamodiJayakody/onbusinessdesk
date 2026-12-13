@@ -274,6 +274,13 @@
       "when": 1797064031587,
       "tag": "0038_crm_sales_subtasks_deal_files",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797166885069,
+      "tag": "0039_products_counter_sales",
+      "breakpoints": true
     }
   ]
 }

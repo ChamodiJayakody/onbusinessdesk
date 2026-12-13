@@ -9,6 +9,7 @@ import {
   setDefaultInvoiceTemplate,
   updateBranding,
   updateTaxSettings,
+  updateOffering,
   updateTimeBilling,
 } from "@obd/application";
 import { revalidatePath } from "next/cache";
@@ -158,4 +159,18 @@ export async function updateTimeBillingAction(formData: FormData) {
   }
   revalidatePath("/dashboard", "layout");
   redirect("/dashboard/settings?tab=time&message=Saved");
+}
+
+/** Settings → Departments: what the business sells (services, products or both). */
+export async function updateOfferingAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  try {
+    await updateOffering(getDb(), actor, org.id, { offering: formData.get("offering") });
+  } catch (e) {
+    if (e instanceof AppError)
+      redirect(`/dashboard/settings?tab=departments&error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  revalidatePath("/dashboard", "layout");
+  redirect("/dashboard/settings?tab=departments&message=Saved");
 }

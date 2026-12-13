@@ -28,6 +28,8 @@ export const organizations = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     name: text("name").notNull(),
     baseCurrency: char("base_currency", { length: 3 }).notNull().default("LKR"),
+    /** What the business sells: services (projects, hours), products, or both. Shapes menus. */
+    offering: text("offering").notNull().default("both"),
     timezone: text("timezone").notNull().default("Asia/Colombo"),
     // Pilot: plan and seat limit are set by the platform operator (Blueprint §7.1: Starter = 3 seats)
     planKey: text("plan_key").notNull().default("starter"),
@@ -67,6 +69,7 @@ export const organizations = pgTable(
     check("organizations_logo_size_chk", sql`length(${t.logoPng}) <= 170000`),
     check("organizations_tin_chk", sql`${t.tin} ~ '^[0-9]{9}$'`),
     check("organizations_series_chk", sql`${t.invoiceSeriesCode} ~ '^[A-Z0-9]{1,15}$'`),
+    check("organizations_offering_chk", sql`${t.offering} in ('services','products','both')`),
   ],
 );
 
@@ -801,6 +804,8 @@ export const items = pgTable(
     unit: text("unit"), // e.g. "hour", "page", "item"
     unitPriceMinor: bigint("unit_price_minor", { mode: "bigint" }).notNull(),
     taxRateBp: integer("tax_rate_bp").notNull().default(0),
+    /** A product's picture: data URL of a 256 x 256 PNG (same checks as the business logo). */
+    imagePng: text("image_png"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
@@ -810,10 +815,47 @@ export const items = pgTable(
     index("items_org_idx").on(t.orgId),
     uniqueIndex("items_org_name_uq").on(t.orgId, sql`lower(${t.name})`),
     check("items_kind_chk", sql`${t.kind} in ('service','product')`),
+    check("items_image_size_chk", sql`length(${t.imagePng}) <= 170000`),
     check(
       "items_values_chk",
       sql`${t.unitPriceMinor} >= 0 and ${t.taxRateBp} between 0 and 10000 and length(${t.name}) between 1 and 120`,
     ),
+  ],
+);
+
+/**
+ * A sale at the counter ("sold 3 of this book"). Each one is also an income record (the money)
+ * and, once stock is kept, a stock movement. Undoing a sale removes its income record too.
+ */
+export const itemSales = pgTable(
+  "item_sales",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => items.id, { onDelete: "restrict" }),
+    quantity: integer("quantity").notNull(),
+    /** The price at the time of the sale (prices change later). */
+    unitPriceMinor: bigint("unit_price_minor", { mode: "bigint" }).notNull(),
+    totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull(),
+    soldOn: date("sold_on").notNull(),
+    financeEntryId: uuid("finance_entry_id").references(() => financeEntries.id, {
+      onDelete: "set null",
+    }),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    undoneBy: uuid("undone_by"),
+  },
+  (t) => [
+    index("item_sales_org_item_idx").on(t.orgId, t.itemId),
+    index("item_sales_org_day_idx").on(t.orgId, t.soldOn),
+    check("item_sales_quantity_chk", sql`${t.quantity} between 1 and 100000`),
+    check("item_sales_money_chk", sql`${t.unitPriceMinor} >= 0 and ${t.totalMinor} >= 0`),
   ],
 );
 

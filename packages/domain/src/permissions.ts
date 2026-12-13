@@ -508,6 +508,12 @@ export const PERMISSIONS = {
     phase: "pilot",
     stepUp: false,
   },
+  "sales.sale.record": {
+    module: "Sales",
+    description: "Record product sales at the counter (each sale is also income)",
+    phase: "pilot",
+    stepUp: false,
+  },
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -597,6 +603,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.read": "ALL",
     "hr.staff.manage": "ALL",
     "hr.leave.manage": "ALL",
+    "sales.sale.record": "ALL",
   },
   admin: {
     "org.settings.read": "ALL",
@@ -641,6 +648,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.read": "ALL",
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "ALL",
+    "sales.sale.record": "ALL",
   },
   finance_manager: {
     "org.settings.read": "ALL",
@@ -693,6 +701,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.read": "ALL",
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "GRANT",
+    "sales.sale.record": "ALL",
   },
   project_manager: {
     "org.settings.read": "ALL",
@@ -732,6 +741,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.read": "ALL",
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "GRANT",
+    "sales.sale.record": "GRANT",
   },
   member: {
     "org.settings.read": "ALL",
@@ -751,6 +761,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.read": "ALL",
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "GRANT",
+    "sales.sale.record": "GRANT",
   },
   viewer: {
     "org.settings.read": "ALL",

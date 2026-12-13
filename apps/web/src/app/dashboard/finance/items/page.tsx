@@ -8,6 +8,7 @@ import { ListToolbar, matches } from "@/components/section/list-toolbar";
 import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { itemImageUrl } from "@/lib/logo-url";
 import { formatMoney } from "@/lib/money";
 import { getDb } from "@/server/db";
 import { listView } from "@/server/list-view";
@@ -115,7 +116,17 @@ export default async function ItemsPage({
               {shown.map((i) => (
                 <li key={i.id} className="grid gap-2 rounded-lg border bg-card p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="font-bold">{i.name}</p>
+                    <span className="flex min-w-0 items-center gap-3">
+                      {itemImageUrl(i.id, i.imageVersion) && (
+                        // eslint-disable-next-line @next/next/no-img-element -- small private picture
+                        <img
+                          src={itemImageUrl(i.id, i.imageVersion)!}
+                          alt=""
+                          className="size-11 shrink-0 rounded-lg border object-cover"
+                        />
+                      )}
+                      <p className="font-bold">{i.name}</p>
+                    </span>
                     <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground uppercase">
                       {i.kind}
                     </span>

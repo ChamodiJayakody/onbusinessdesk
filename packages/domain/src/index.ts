@@ -18,3 +18,4 @@ export * from "./leave";
 export * from "./followups";
 export * from "./people";
 export * from "./project-colors";
+export * from "./offering";

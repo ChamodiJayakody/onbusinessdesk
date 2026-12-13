@@ -1,5 +1,13 @@
 import { auditEvents, items, withTenant, type Db, type Tx } from "@obd/db";
-import { formatTaxRate, InvoiceMathError, Money, parseTaxRate, parseUnitPrice } from "@obd/domain";
+import { createHash } from "node:crypto";
+import {
+  checkLogoDataUrl,
+  formatTaxRate,
+  InvoiceMathError,
+  Money,
+  parseTaxRate,
+  parseUnitPrice,
+} from "@obd/domain";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
@@ -25,6 +33,8 @@ export type Item = {
   /** "18" (%), "0" for none */
   taxRate: string;
   archived: boolean;
+  /** Changes when the picture changes; null when there is none. */
+  imageVersion: string | null;
 };
 
 const itemInput = z.object({
@@ -96,6 +106,7 @@ export async function listItems(
         unitPrice: Money.of(r.unitPriceMinor, currency).toDecimalString(),
         taxRate: formatTaxRate(r.taxRateBp),
         archived: r.archivedAt !== null,
+        imageVersion: r.imagePng ? imageVersion(r.imagePng) : null,
       })),
     };
   });
@@ -191,5 +202,66 @@ export async function setItemArchived(
           .returning({ id: items.id })
       : [];
     if (done.length === 0) throw new AppError("NOT_FOUND", "Item not found.");
+  });
+}
+
+/** A short fingerprint of a picture, for its URL (so a new picture is a new URL). */
+function imageVersion(png: string): string {
+  return createHash("md5").update(png).digest("hex").slice(0, 10);
+}
+
+/** Sets or removes a product's picture (a 256 x 256 PNG from the cropper). */
+export async function setItemImage(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  itemId: string,
+  imagePng: string | null,
+): Promise<void> {
+  const value = imagePng?.trim() || null;
+  if (value) {
+    const check = checkLogoDataUrl(value);
+    if (!check.ok) throw new AppError("VALIDATION", check.reason);
+  }
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await requireManage(tx, actor, orgId);
+    const [row] = isUuid(itemId)
+      ? await tx
+          .update(items)
+          .set({ imagePng: value, updatedAt: new Date() })
+          .where(and(eq(items.id, itemId), eq(items.orgId, orgId)))
+          .returning({ id: items.id, name: items.name })
+      : [];
+    if (!row) throw new AppError("NOT_FOUND", "That item isn't on the list.");
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: value ? "finance.item_image_set" : "finance.item_image_removed",
+      entityType: "item",
+      entityId: row.id,
+      data: { name: row.name },
+    });
+  });
+}
+
+/** A product's picture, for people who see the price list or sell at the counter. */
+export async function getItemImage(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  itemId: string,
+): Promise<string | null> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const canSee =
+      (await authorize(tx, actor, orgId, "finance.invoice.read").catch(() => null)) ||
+      (await authorize(tx, actor, orgId, "sales.sale.record").catch(() => null));
+    if (!canSee) throw new AppError("FORBIDDEN", "You can't see the price list.");
+    if (!isUuid(itemId)) return null;
+    const [row] = await tx
+      .select({ png: items.imagePng })
+      .from(items)
+      .where(and(eq(items.id, itemId), eq(items.orgId, orgId)));
+    return row?.png ?? null;
   });
 }

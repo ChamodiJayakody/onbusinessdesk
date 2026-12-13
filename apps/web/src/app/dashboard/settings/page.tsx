@@ -9,7 +9,7 @@ import {
 import { TemplatePreview } from "@/components/settings/template-preview";
 import Link from "next/link";
 import { BillingView } from "@/components/billing/billing-view";
-import { formatBytes } from "@obd/domain";
+import { formatBytes, OFFERING_CHOICES } from "@obd/domain";
 import { PageHeader } from "@/components/page-header";
 import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
 import { BrandForm } from "@/components/settings/brand-form";
@@ -28,6 +28,7 @@ import {
   renameOrganizationAction,
   setDefaultTemplateAction,
   updateDepartmentAction,
+  updateOfferingAction,
   updateTaxAction,
   updateTimeBillingAction,
 } from "./actions";
@@ -177,6 +178,42 @@ export default async function SettingsPage({
         </Card>
       )}
 
+      {tab === "departments" && (
+        <Card className="max-w-3xl">
+          <CardHeader>
+            <CardTitle>What you sell</CardTitle>
+            <CardDescription>
+              The menus and Home follow this: a products business sees the sales counter first and
+              no projects or timesheets; a services business the reverse.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form action={updateOfferingAction} className="grid gap-3">
+              <div className="grid gap-2 sm:grid-cols-3">
+                {OFFERING_CHOICES.map((o) => (
+                  <label
+                    key={o.value}
+                    className="grid cursor-pointer gap-1 rounded-xl border p-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-secondary has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+                  >
+                    <input
+                      type="radio"
+                      name="offering"
+                      value={o.value}
+                      defaultChecked={org.offering === o.value}
+                      className="sr-only"
+                    />
+                    <span className="font-semibold">{o.label}</span>
+                    <span className="text-xs text-muted-foreground">{o.hint}</span>
+                  </label>
+                ))}
+              </div>
+              <Button type="submit" className="w-fit" disabled={!canEdit}>
+                Save
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
       {tab === "departments" && (
         <Card className="max-w-3xl">
           <CardHeader>
