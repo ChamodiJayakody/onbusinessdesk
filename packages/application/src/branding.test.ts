@@ -42,6 +42,7 @@ describe.skipIf(!url)("business branding", () => {
       "projects",
       "crm",
       "sales",
+      "logistics",
       "people",
       "finance",
       "admin",

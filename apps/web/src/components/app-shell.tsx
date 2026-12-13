@@ -38,6 +38,8 @@ import {
   Truck,
   Store,
   ShoppingBasket,
+  Boxes,
+  Warehouse,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -82,6 +84,8 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   expenses: ArrowUpRight,
   suppliers: Truck,
   counter: ShoppingBasket,
+  inventory: Boxes,
+  "dept-logistics": Warehouse,
   team: UsersRound,
   settings: Settings,
   "dept-projects": Briefcase,

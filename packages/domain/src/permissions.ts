@@ -514,6 +514,18 @@ export const PERMISSIONS = {
     phase: "pilot",
     stepUp: false,
   },
+  "logistics.stock.read": {
+    module: "Logistics",
+    description: "See stock levels and stock history",
+    phase: "pilot",
+    stepUp: false,
+  },
+  "logistics.stock.manage": {
+    module: "Logistics",
+    description: "Receive stock, correct counts and set low-stock warnings",
+    phase: "pilot",
+    stepUp: false,
+  },
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -604,6 +616,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.manage": "ALL",
     "hr.leave.manage": "ALL",
     "sales.sale.record": "ALL",
+    "logistics.stock.read": "ALL",
+    "logistics.stock.manage": "ALL",
   },
   admin: {
     "org.settings.read": "ALL",
@@ -649,6 +663,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "ALL",
     "sales.sale.record": "ALL",
+    "logistics.stock.read": "ALL",
+    "logistics.stock.manage": "ALL",
   },
   finance_manager: {
     "org.settings.read": "ALL",
@@ -702,6 +718,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "GRANT",
     "sales.sale.record": "ALL",
+    "logistics.stock.read": "ALL",
+    "logistics.stock.manage": "ALL",
   },
   project_manager: {
     "org.settings.read": "ALL",
@@ -742,6 +760,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "GRANT",
     "sales.sale.record": "GRANT",
+    "logistics.stock.read": "ALL",
+    "logistics.stock.manage": "GRANT",
   },
   member: {
     "org.settings.read": "ALL",
@@ -762,6 +782,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "hr.staff.manage": "GRANT",
     "hr.leave.manage": "GRANT",
     "sales.sale.record": "GRANT",
+    "logistics.stock.read": "GRANT",
+    "logistics.stock.manage": "GRANT",
   },
   viewer: {
     "org.settings.read": "ALL",

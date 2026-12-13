@@ -281,6 +281,13 @@
       "when": 1797166885069,
       "tag": "0039_products_counter_sales",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797190065980,
+      "tag": "0040_inventory",
+      "breakpoints": true
     }
   ]
 }

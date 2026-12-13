@@ -32,7 +32,9 @@ import {
   convertQuoteToInvoice,
   createItem,
   listItems,
+  receiveStock,
   recordSale,
+  setStockSettings,
   createProject,
   createQuote,
   createTask,
@@ -911,9 +913,24 @@ async function main() {
       await createItem(db, owner, o, { name, unitPrice, unit, taxRate, kind });
     }
 
-    // ---------- a few counter sales today and yesterday ----------
+    // ---------- stock for the shop products, then a few counter sales ----------
     const shopItems = (await listItems(db, owner, o)).items.filter((i) => i.kind === "product");
     const byName = (n: string) => shopItems.find((i) => i.name.startsWith(n))!.id;
+    for (const [item, quantity, cost, lowStockAt] of [
+      ["Ceylon tea", "40", "38000", "10"],
+      ["Coconut oil", "24", "16800", "6"],
+      ["Kithul", "8", "9600", "4"],
+      ["Gift hamper", "3", "", "2"],
+    ] as const) {
+      await receiveStock(
+        db,
+        owner,
+        o,
+        { itemId: byName(item), quantity, supplierId: officeSupplies.id, cost, movedOn: day(-7) },
+        day(-7),
+      );
+      await setStockSettings(db, owner, o, { itemId: byName(item), trackStock: "on", lowStockAt });
+    }
     for (const [who, item, quantity, when] of [
       [owner, "Ceylon tea", "4", day(-1)],
       [owner, "Coconut oil", "2", day(-1)],
