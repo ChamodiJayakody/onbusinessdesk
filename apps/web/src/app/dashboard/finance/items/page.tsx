@@ -67,7 +67,7 @@ export default async function ItemsPage({
   return (
     <div className="grid w-full gap-4">
       <PageHeader
-        eyebrow="Finance & Accounting"
+        eyebrow="Sales"
         title="Products & services"
         description="What you sell, with its price, so quotes and invoices take seconds to fill in."
       />

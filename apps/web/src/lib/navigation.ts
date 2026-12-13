@@ -32,6 +32,7 @@ export type NavIcon =
   | "leave"
   | "follow-ups"
   | "dept-sales"
+  | "dept-crm"
   | "people"
   | "holidays"
   | "onboarding"
@@ -62,14 +63,14 @@ const SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: "Sales & CRM",
-    icon: "dept-sales",
-    department: "sales",
+    title: "CRM",
+    icon: "dept-crm",
+    department: "crm",
     links: [
       {
-        href: "/dashboard/sales",
-        label: "Sales pipeline",
-        icon: "sales",
+        href: "/dashboard/clients",
+        label: "Clients",
+        icon: "clients",
         permission: "crm.contact.read",
       },
       {
@@ -79,10 +80,29 @@ const SECTIONS: NavSection[] = [
         permission: "crm.contact.read",
       },
       {
-        href: "/dashboard/clients",
-        label: "Clients",
-        icon: "clients",
+        href: "/dashboard/sales",
+        label: "Deals pipeline",
+        icon: "sales",
         permission: "crm.contact.read",
+      },
+    ],
+  },
+  {
+    title: "Sales",
+    icon: "dept-sales",
+    department: "sales",
+    links: [
+      {
+        href: "/dashboard/finance/quotes",
+        label: "Quotes",
+        icon: "quotes",
+        permission: "finance.invoice.read",
+      },
+      {
+        href: "/dashboard/finance/items",
+        label: "Products & services",
+        icon: "items",
+        permission: "finance.invoice.read",
       },
     ],
   },
@@ -166,12 +186,6 @@ const SECTIONS: NavSection[] = [
         permission: "finance.dashboard.read",
       },
       {
-        href: "/dashboard/finance/quotes",
-        label: "Quotes",
-        icon: "quotes",
-        permission: "finance.invoice.read",
-      },
-      {
         href: "/dashboard/finance/invoices",
         label: "Invoices",
         icon: "invoices",
@@ -206,12 +220,6 @@ const SECTIONS: NavSection[] = [
         label: "Bank statements",
         icon: "bank",
         permission: "finance.payment.post",
-      },
-      {
-        href: "/dashboard/finance/items",
-        label: "Products & services",
-        icon: "items",
-        permission: "finance.invoice.read",
       },
     ],
   },
@@ -259,7 +267,7 @@ export function sidebarSections(
 
 /**
  * The department a page belongs to, from the sidebar: the section whose link is the page itself
- * or its closest parent (e.g. "/dashboard/sales/123" → Sales & CRM). Null for Home and pages
+ * or its closest parent (e.g. "/dashboard/sales/123" → CRM). Null for Home and pages
  * outside the sidebar. Used by the breadcrumbs.
  */
 export function departmentOf(href: string): string | null {

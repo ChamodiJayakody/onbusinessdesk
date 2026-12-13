@@ -1,6 +1,6 @@
 import type { TaskRow } from "@obd/application";
 import { formatEstimate, taskKey } from "@obd/domain";
-import { CalendarDays, Clock, MessageSquare, Play, Square } from "lucide-react";
+import { CalendarDays, Clock, ListTree, MessageSquare, Play, Square } from "lucide-react";
 import Link from "next/link";
 import { startTimerAction, stopTimerAction } from "@/app/dashboard/time/actions";
 import { isOverdue } from "@/lib/labels";
@@ -184,6 +184,19 @@ export function TaskList({
                 {t.commentCount > 0 && (
                   <span className="ml-2 inline-flex items-center gap-0.5 text-xs text-muted-foreground">
                     <MessageSquare className="size-3" aria-hidden /> {t.commentCount}
+                  </span>
+                )}
+                {t.subtaskCount > 0 && (
+                  <span
+                    className="ml-2 inline-flex items-center gap-0.5 text-xs text-muted-foreground"
+                    title="Sub-tasks done"
+                  >
+                    <ListTree className="size-3" aria-hidden /> {t.subtaskDone}/{t.subtaskCount}
+                  </span>
+                )}
+                {t.parentNumber && (
+                  <span className="block text-xs text-muted-foreground">
+                    Sub-task of {taskKey(t.parentNumber)}
                   </span>
                 )}
               </td>

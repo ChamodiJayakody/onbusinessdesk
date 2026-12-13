@@ -40,6 +40,7 @@ describe.skipIf(!url)("business branding", () => {
     expect(org.branding).toMatchObject({ logoPng: null, primaryColor: null, secondaryColor: null });
     expect(choosable(org.branding.departments)).toEqual([
       "projects",
+      "crm",
       "sales",
       "people",
       "finance",

@@ -41,7 +41,7 @@ import {
 } from "../actions";
 import { ProjectFields } from "../project-fields";
 
-const TABS = ["tasks", "time", "details", "people", "files", "settings"] as const;
+const TABS = ["details", "tasks", "time", "people", "settings"] as const;
 type Tab = (typeof TABS)[number];
 
 export default async function ProjectPage({
@@ -81,21 +81,21 @@ export default async function ProjectPage({
         ? "details"
         : wanted === "time" && !tasks.can.read
           ? "details"
-          : (wanted ?? (tasks.can.read ? "tasks" : "details"));
+          : (wanted ?? "details");
 
   const base = `/dashboard/projects/${project.id}`;
   const done = tasks.tasks.filter((t) => t.status === "done").length;
+  // Details comes first: what the project is, then its work
   const tabs: SectionTab[] = [
+    { key: "details", label: "Details", href: base },
     ...(tasks.can.read
-      ? [{ key: "tasks", label: "Tasks", href: base, count: tasks.tasks.length }]
+      ? [{ key: "tasks", label: "Tasks", href: `${base}?tab=tasks`, count: tasks.tasks.length }]
       : []),
     ...(tasks.can.read ? [{ key: "time", label: "Time", href: `${base}?tab=time` }] : []),
     ...(tasks.can.read
       ? [{ key: "chat", label: "Chat", href: `/dashboard/chat/p-${project.id}` }]
       : []),
-    { key: "details", label: "Details", href: `${base}?tab=details` },
     { key: "people", label: "People", href: `${base}?tab=people`, count: project.members.length },
-    { key: "files", label: "Files", href: `${base}?tab=files` },
     ...(showSettings ? [{ key: "settings", label: "Settings", href: `${base}?tab=settings` }] : []),
   ];
 
@@ -195,16 +195,27 @@ export default async function ProjectPage({
 
       {tab === "details" && (
         <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-          <Card>
-            <CardHeader>
-              <CardTitle>About this project</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm leading-relaxed whitespace-pre-wrap">
-                {project.description ?? "No description yet."}
-              </p>
-            </CardContent>
-          </Card>
+          <div className="grid content-start gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>About this project</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm leading-relaxed whitespace-pre-wrap">
+                  {project.description ?? "No description yet."}
+                </p>
+              </CardContent>
+            </Card>
+            {/* the project's files sit with its details (briefs, contracts, designs) */}
+            <Attachments
+              actor={actor}
+              orgId={org.id}
+              ownerType="project"
+              ownerId={project.id}
+              back={base}
+              title="Project files"
+            />
+          </div>
           <Card>
             <CardContent className="grid gap-3 pt-6 text-sm">
               <Fact label="Status" value={projectStatusLabel(project.status)} />
@@ -304,17 +315,6 @@ export default async function ProjectPage({
             )}
           </CardContent>
         </Card>
-      )}
-
-      {tab === "files" && (
-        <Attachments
-          actor={actor}
-          orgId={org.id}
-          ownerType="project"
-          ownerId={project.id}
-          back={base}
-          title="Project files"
-        />
       )}
 
       {tab === "settings" && showSettings && (

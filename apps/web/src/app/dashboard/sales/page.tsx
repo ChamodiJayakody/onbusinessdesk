@@ -71,7 +71,7 @@ export default async function SalesPage({
   return (
     <div className="grid w-full max-w-[1700px] gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <PageHeader eyebrow="Sales & CRM" title="Sales pipeline" />
+        <PageHeader eyebrow="CRM" title="Deals pipeline" />
         {p.canCreate && (
           <Button asChild size="sm">
             <Link href={link({ new: "1" })} scroll={false}>

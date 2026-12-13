@@ -138,8 +138,10 @@ async function main() {
       ["Dilini Fernando", "member"],
       ["Tharindu Jayasuriya", "member"],
       ["Ayesha Rahman", "finance_manager"],
+      // a second Member with no work assigned yet: to check the app from a member's side
+      ["Ishanka Jayakody", "member"],
     ] as const;
-    type Name = "Nimali" | "Kasun" | "Dilini" | "Tharindu" | "Ayesha";
+    type Name = "Nimali" | "Kasun" | "Dilini" | "Tharindu" | "Ayesha" | "Ishanka";
     const team = {} as Record<Name, Actor>;
     for (const [name, roleKey] of people) {
       const slug = name.toLowerCase().replace(/\s+/g, ".");

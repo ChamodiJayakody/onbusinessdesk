@@ -81,7 +81,7 @@ export async function ContactsPage({
   return (
     <div className="grid w-full gap-4">
       <PageHeader
-        eyebrow={isClient ? "Sales & CRM" : "Finance & Accounting"}
+        eyebrow={isClient ? "CRM" : "Finance & Accounting"}
         title={isClient ? "Clients" : "Suppliers"}
       />
       <SectionTabs tabs={tabs} active={adding ? "new" : "list"} />

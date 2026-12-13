@@ -19,6 +19,7 @@ import {
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AUTHZ_OPTIONS, loadMember } from "./authorization";
+import { assertDealVisible } from "./deals";
 import { AppError } from "./errors";
 import { loadEntry, type EntryKind } from "./finance";
 import { isUuid, parseInput } from "./input";
@@ -27,13 +28,13 @@ import type { FileStore } from "./file-store";
 import { authorizeProject } from "./project-access";
 
 /**
- * Files attached to a project or to an income/expense record.
+ * Files attached to a project, a deal or an income/expense record.
  * Who may do what (roles sheet): most roles have LINKED = only on things they can already see;
  * delete is ALL for Owner/Admin and OWN (files you uploaded) for others.
  * So every action first checks the person can see the file's owner, then the file permission.
  */
 
-export const FILE_OWNER_TYPES = ["project", "finance_entry"] as const;
+export const FILE_OWNER_TYPES = ["project", "finance_entry", "deal"] as const;
 export type FileOwnerType = (typeof FILE_OWNER_TYPES)[number];
 
 const owner = z.object({
@@ -53,6 +54,10 @@ async function checkOwnerVisible(
 ) {
   if (type === "project") {
     await authorizeProject(tx, actor, orgId, id, "project.project.read");
+    return;
+  }
+  if (type === "deal") {
+    await assertDealVisible(tx, actor, orgId, id);
     return;
   }
   const [entry] = await tx

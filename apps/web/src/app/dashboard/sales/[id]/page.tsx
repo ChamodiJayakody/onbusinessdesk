@@ -9,6 +9,8 @@ import { DealForm } from "@/components/sales/deal-form";
 import { FollowUpsCard } from "@/components/sales/follow-ups-card";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
+import { Attachments } from "@/components/files/attachments";
+import { RichText } from "@/components/notes/rich-text";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/money";
@@ -51,7 +53,7 @@ export default async function DealPage({
   return (
     <div className="grid w-full max-w-5xl gap-4">
       <BackLink href="/dashboard/sales" current={d.title}>
-        Sales pipeline
+        Deals pipeline
       </BackLink>
       <PageHeader eyebrow={`${STAGE_LABELS[d.stage]} · ${d.who}`} title={d.title} />
       <FormError message={error} />
@@ -174,7 +176,14 @@ export default async function DealPage({
                     </div>
                   ))}
                 </dl>
-                {d.notes && <p className="mt-3 text-sm whitespace-pre-wrap">{d.notes}</p>}
+                {d.notes && (
+                  <div className="mt-4 rounded-xl bg-muted/50 px-4 py-3">
+                    <p className="mb-1 text-xs font-semibold text-muted-foreground uppercase">
+                      Notes
+                    </p>
+                    <RichText text={d.notes} />
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}
@@ -223,6 +232,15 @@ export default async function DealPage({
               </CardContent>
             </Card>
           )}
+
+          <Attachments
+            actor={actor}
+            orgId={org.id}
+            ownerType="deal"
+            ownerId={d.id}
+            back={`/dashboard/sales/${d.id}`}
+            title="Files"
+          />
 
           <Card>
             <CardHeader>

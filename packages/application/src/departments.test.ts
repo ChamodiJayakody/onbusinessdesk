@@ -22,6 +22,7 @@ describe.skipIf(!url)("departments", () => {
     const first = await listDepartments(db, t.admin, t.orgId);
     expect(first.departments.map((d) => d.key)).toEqual([
       "projects",
+      "crm",
       "sales",
       "people",
       "finance",

@@ -52,7 +52,7 @@ export default async function QuotesPage({
   return (
     <div className="grid w-full gap-4">
       <PageHeader
-        eyebrow="Finance & Accounting"
+        eyebrow="Sales"
         title="Quotes"
         description="What you offer a client before the work. An accepted quote becomes an invoice in one click."
       />

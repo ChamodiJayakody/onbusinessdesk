@@ -13,8 +13,9 @@ import { createDealAction, updateDealAction } from "@/app/dashboard/sales/action
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { fieldClass, selectClass } from "@/lib/labels";
+import { selectClass } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { NotesEditor } from "@/components/notes/notes-editor";
 
 /** Add or change a deal. "Who is it for" switches between an existing client and a new lead. */
 export function DealForm({
@@ -247,14 +248,7 @@ export function DealForm({
         </div>
         <div className="grid gap-1.5 sm:col-span-2">
           <Label htmlFor="notes">Notes (optional)</Label>
-          <textarea
-            id="notes"
-            name="notes"
-            rows={3}
-            maxLength={4000}
-            defaultValue={deal?.notes ?? ""}
-            className={cn(fieldClass, "py-2")}
-          />
+          <NotesEditor id="notes" name="notes" defaultValue={deal?.notes ?? ""} />
         </div>
       </div>
 
