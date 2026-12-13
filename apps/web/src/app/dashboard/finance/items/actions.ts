@@ -1,6 +1,6 @@
 "use server";
 
-import { createItem, setItemArchived, updateItem } from "@obd/application";
+import { createItem, setItemArchived, setItemImage, updateItem } from "@obd/application";
 import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
@@ -40,4 +40,18 @@ export async function archiveItemAction(formData: FormData) {
     ok: archived ? BASE : `${BASE}?tab=archived`,
     error: BASE,
   });
+}
+
+/** Sets or removes a product's picture (empty removes it). */
+export async function setItemImageAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const id = String(formData.get("id") ?? "");
+  const page = `/dashboard/finance/items/${encodeURIComponent(id)}`;
+  await submit(
+    async () => {
+      await setItemImage(getDb(), actor, org.id, id, String(formData.get("imagePng") ?? ""));
+      return page;
+    },
+    { ok: page, error: page },
+  );
 }

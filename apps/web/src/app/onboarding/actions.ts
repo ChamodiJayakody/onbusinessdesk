@@ -12,6 +12,7 @@ export async function createOrganizationAction(formData: FormData) {
   try {
     const org = await createOrganization(getDb(), actor, {
       name: formData.get("name"),
+      offering: formData.get("offering"),
       logoPng: formData.get("logoPng"),
       primaryColor: formData.get("primaryColor"),
       secondaryColor: formData.get("secondaryColor"),

@@ -9,6 +9,7 @@ import {
   type Db,
 } from "@obd/db";
 import { and, asc, eq, sql } from "drizzle-orm";
+import { OFFERINGS } from "@obd/domain";
 import { z } from "zod";
 import { AppError } from "./errors";
 import { brandingFromRow, parseBranding, type OrgBranding } from "./branding";
@@ -25,6 +26,11 @@ export const createOrganizationInput = z.object({
     .trim()
     .min(2, "Business name is too short")
     .max(100, "Business name is too long"),
+  /** What it sells; menus follow this. Left out: both. */
+  offering: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : v),
+    z.enum(OFFERINGS, "Choose what your business sells").default("both"),
+  ),
 });
 
 export type OrgSummary = { id: string; name: string; roleKey: string; branding: OrgBranding };
@@ -72,6 +78,7 @@ export async function createOrganization(
       .values({
         id: orgId,
         name: parsed.data.name,
+        offering: parsed.data.offering,
         logoPng: branding.logoPng,
         primaryColor: branding.primaryColor,
         secondaryColor: branding.secondaryColor,

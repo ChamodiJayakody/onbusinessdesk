@@ -7,6 +7,8 @@ import {
   buildTheme,
   isHexColor,
   type DepartmentKey,
+  OFFERING_CHOICES,
+  type Offering,
 } from "@obd/domain";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
@@ -91,6 +93,7 @@ export function SetupWizard({
   email: string;
 }) {
   const [step, setStep] = useState(0);
+  const [offering, setOffering] = useState<Offering>("both");
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [logo, setLogo] = useState("");
@@ -165,6 +168,7 @@ export function SetupWizard({
         }}
       >
         <input type="hidden" name="name" value={name} />
+        <input type="hidden" name="offering" value={offering} />
         <input type="hidden" name="logoPng" value={logo} />
         <input type="hidden" name="primaryColor" value={colourOk ? primary : ""} />
         <input type="hidden" name="secondaryColor" value={colourOk ? secondary : ""} />
@@ -189,6 +193,34 @@ export function SetupWizard({
               />
               {nameError && <p className="text-sm text-destructive">{nameError}</p>}
             </div>
+            <fieldset className="mt-2 grid gap-2">
+              <legend className="mb-1 text-sm font-semibold">What do you sell?</legend>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {OFFERING_CHOICES.map((o) => (
+                  <label
+                    key={o.value}
+                    className={cn(
+                      "grid cursor-pointer gap-1 rounded-xl border p-3 text-sm has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
+                      offering === o.value ? "border-primary bg-secondary" : "hover:bg-muted/60",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="offering-choice"
+                      value={o.value}
+                      checked={offering === o.value}
+                      onChange={() => setOffering(o.value)}
+                      className="sr-only"
+                    />
+                    <span className="font-semibold">{o.label}</span>
+                    <span className="text-xs text-muted-foreground">{o.hint}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                The menus follow this. You can change it later in Settings.
+              </p>
+            </fieldset>
           </section>
 
           <section hidden={step !== 1} className="grid gap-3">

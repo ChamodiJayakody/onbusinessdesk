@@ -3,17 +3,17 @@ import { canAssignRole, effectivePermissions, resolveScope, scopeCovers } from "
 import { PERMISSIONS, ROLE_KEYS, ROLE_PERMISSIONS, type PermissionKey } from "./permissions";
 
 describe("permission catalogue", () => {
-  it("matches the final sheet (82 permissions: 79 + 3 People & HR rows, counts per role)", () => {
-    expect(Object.keys(PERMISSIONS)).toHaveLength(82);
+  it("matches the final sheet (83 permissions: 79 + 3 People & HR + 1 Sales row, counts per role)", () => {
+    expect(Object.keys(PERMISSIONS)).toHaveLength(83);
     const counts = Object.fromEntries(
       ROLE_KEYS.map((r) => [r, Object.keys(ROLE_PERMISSIONS[r]).length]),
     );
     expect(counts).toEqual({
-      owner: 82,
-      admin: 42,
-      finance_manager: 50,
-      project_manager: 37,
-      member: 17,
+      owner: 83,
+      admin: 43,
+      finance_manager: 51,
+      project_manager: 38,
+      member: 18,
       viewer: 7,
     });
   });

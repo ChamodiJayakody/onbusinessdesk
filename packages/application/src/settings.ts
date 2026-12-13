@@ -1,6 +1,6 @@
 import { auditEvents, organizations, withTenant, type Db } from "@obd/db";
 import { eq } from "drizzle-orm";
-import { cleanTin } from "@obd/domain";
+import { cleanTin, OFFERINGS } from "@obd/domain";
 import { z } from "zod";
 import { authorize, getAccess, type Access } from "./authorization";
 import { AppError } from "./errors";
@@ -184,6 +184,35 @@ export async function updateTimeBilling(
       entityType: "organization",
       entityId: orgId,
       data: { timeBilling },
+    });
+  });
+}
+
+/** What the business sells (services, products or both): shapes the menus and Home. */
+export async function updateOffering(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  input: unknown,
+): Promise<void> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await authorize(tx, actor, orgId, "org.settings.update");
+    const { offering } = parseInput(
+      z.object({ offering: z.enum(OFFERINGS, "Choose what your business sells") }),
+      input,
+    );
+    await tx
+      .update(organizations)
+      .set({ offering, updatedAt: new Date() })
+      .where(eq(organizations.id, orgId));
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "org.offering_changed",
+      entityType: "organization",
+      entityId: orgId,
+      data: { offering },
     });
   });
 }

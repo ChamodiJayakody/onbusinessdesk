@@ -1,5 +1,12 @@
 import type { Access } from "@obd/application";
-import { ALL_DEPARTMENTS, type DepartmentKey, type PermissionKey } from "@obd/domain";
+import {
+  ALL_DEPARTMENTS,
+  sellsProducts,
+  sellsServices,
+  type DepartmentKey,
+  type Offering,
+  type PermissionKey,
+} from "@obd/domain";
 
 /**
  * Sidebar sections follow the department templates in Blueprint §18.2 (decided at the 17 Nov 2026
@@ -28,6 +35,7 @@ export type NavIcon =
   | "income"
   | "expenses"
   | "suppliers"
+  | "counter"
   | "bank"
   | "leave"
   | "follow-ups"
@@ -44,7 +52,14 @@ export type NavIcon =
   | "dept-projects"
   | "dept-finance"
   | "dept-admin";
-export type NavLink = { href: string; label: string; icon: NavIcon; permission?: PermissionKey };
+export type NavLink = {
+  href: string;
+  label: string;
+  icon: NavIcon;
+  permission?: PermissionKey;
+  /** Only for businesses that sell services (projects, time) or products (counter, stock). */
+  only?: "services" | "products";
+};
 /** `icon` is the department's icon in the collapsed sidebar (sections with a title only). */
 export type NavSection = {
   title: string | null;
@@ -93,6 +108,13 @@ const SECTIONS: NavSection[] = [
     department: "sales",
     links: [
       {
+        href: "/dashboard/counter",
+        label: "Sales counter",
+        icon: "counter",
+        permission: "sales.sale.record",
+        only: "products",
+      },
+      {
         href: "/dashboard/finance/quotes",
         label: "Quotes",
         icon: "quotes",
@@ -116,12 +138,14 @@ const SECTIONS: NavSection[] = [
         label: "Projects",
         icon: "projects",
         permission: "project.project.read",
+        only: "services",
       },
       {
         href: "/dashboard/tasks",
         label: "Tasks",
         icon: "my-work",
         permission: "project.task.read",
+        only: "services",
       },
       {
         href: "/dashboard/chat",
@@ -140,6 +164,7 @@ const SECTIONS: NavSection[] = [
         label: "Timesheets",
         icon: "time",
         permission: "project.task.read",
+        only: "services",
       },
     ],
   },
@@ -253,13 +278,18 @@ export function sidebarSections(
   departments: readonly DepartmentKey[] = ALL_DEPARTMENTS,
   /** Names the business gave its departments (Settings → Departments). */
   names: Partial<Record<DepartmentKey, string>> = {},
+  /** What the business sells: hides the pages it has no use for. */
+  offering: Offering = "both",
 ): NavSection[] {
   return SECTIONS.filter((s) => !s.department || departments.includes(s.department))
     .map((section) => ({
       ...section,
       title: (section.department && names[section.department]) || section.title,
       links: section.links.filter(
-        (l) => !l.permission || Boolean(access.permissions[l.permission]),
+        (l) =>
+          (!l.permission || Boolean(access.permissions[l.permission])) &&
+          (l.only !== "services" || sellsServices(offering)) &&
+          (l.only !== "products" || sellsProducts(offering)),
       ),
     }))
     .filter((section) => section.links.length > 0);

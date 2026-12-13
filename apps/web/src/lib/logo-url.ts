@@ -11,3 +11,8 @@ export function logoUrl(orgId: string, version: string | null): string | null {
 export function contactLogoUrl(contactId: string, version: string | null): string | null {
   return version ? `/api/contact-logo/${contactId}?v=${version}` : null;
 }
+
+/** Where a product's picture is served from (null when it has none). */
+export function itemImageUrl(itemId: string, version: string | null): string | null {
+  return version ? `/api/item-image/${itemId}?v=${version}` : null;
+}

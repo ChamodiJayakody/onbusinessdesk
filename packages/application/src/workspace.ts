@@ -21,6 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import type { Actor } from "./organizations";
 import { unreadChatCount } from "./chat";
 import { activeDepartmentKeys, departmentNames } from "./departments";
+import { isOffering, type Offering } from "@obd/domain";
 import { loadRunningTimer, type RunningTimer } from "./time";
 
 /** A business as the app frame needs it: no logo bytes, only a version for the logo's URL. */
@@ -33,6 +34,8 @@ export type WorkspaceOrg = {
   primaryColor: string | null;
   secondaryColor: string | null;
   departments: DepartmentKey[];
+  /** What the business sells: services, products, or both (shapes menus and Home). */
+  offering: Offering;
   /** Names this business gave its departments (filled for the current business only). */
   departmentNames?: Partial<Record<DepartmentKey, string>>;
   /** Changes when the logo changes; null when there is no logo. */
@@ -74,6 +77,7 @@ export async function loadWorkspace(
         name: organizations.name,
         roleKey: memberships.roleKey,
         planKey: organizations.planKey,
+        offering: organizations.offering,
         primaryColor: organizations.primaryColor,
         secondaryColor: organizations.secondaryColor,
         departments: activeDepartmentKeys(),
@@ -101,6 +105,7 @@ export async function loadWorkspace(
               name: r.name,
               roleKey: r.roleKey,
               planKey: r.planKey,
+              offering: isOffering(r.offering) ? r.offering : "both",
               primaryColor: r.primaryColor,
               secondaryColor: r.secondaryColor,
               departments: normalizeDepartments(r.departments),
