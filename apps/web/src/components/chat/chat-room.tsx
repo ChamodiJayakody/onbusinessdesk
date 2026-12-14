@@ -216,7 +216,11 @@ export function ChatRoomView({ room, initial }: { room: ChatRoom; initial: Loade
                 {!m.mine && (
                   <div className="w-9 shrink-0">
                     {!grouped && (
-                      <Avatar name={m.author.name} src={null} className="size-9 text-xs" />
+                      <Avatar
+                        name={m.author.name}
+                        userId={m.author.userId}
+                        className="size-9 text-xs"
+                      />
                     )}
                   </div>
                 )}

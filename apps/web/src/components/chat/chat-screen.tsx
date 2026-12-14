@@ -35,7 +35,11 @@ function Row({ c, active }: { c: ChatSummary; active: boolean }) {
         )}
       >
         {c.kind === "direct" ? (
-          <Avatar name={c.title} src={null} className="size-8 text-[11px]" />
+          <Avatar
+            name={c.title}
+            userId={c.key.startsWith("dm-") ? c.key.slice(3) : null}
+            className="size-8 text-[11px]"
+          />
         ) : (
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
             {c.kind === "general" ? (
@@ -155,7 +159,7 @@ export async function ChatScreen({
                       href={`/dashboard/chat/dm-${p.userId}`}
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
                     >
-                      <Avatar name={p.name} src={null} className="size-6 text-[10px]" />
+                      <Avatar name={p.name} userId={p.userId} className="size-6 text-[10px]" />
                       {p.name}
                     </Link>
                   </li>

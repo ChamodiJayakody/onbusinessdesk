@@ -1,4 +1,5 @@
 import type { DayEvent, FinanceDashboard, HomeSummary, HomeTask } from "@obd/application";
+import { Avatar } from "@/components/profile/avatar";
 import { formatEstimate, type Offering, type RoleKey } from "@obd/domain";
 import {
   ArrowRight,
@@ -14,7 +15,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { setTaskStatusAction } from "@/app/dashboard/projects/task-actions";
-import { initials } from "@/lib/initials";
 import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { DayTimeline } from "./day-timeline";
@@ -737,13 +737,12 @@ export function HomeView({
               >
                 <span className="flex -space-x-2">
                   {away.slice(0, 4).map((p) => (
-                    <span
+                    <Avatar
                       key={p.userId}
-                      title={p.name}
+                      name={p.name}
+                      userId={p.userId}
                       className="flex size-8 items-center justify-center rounded-full border-2 border-white/70 bg-white/85 text-[11px] font-bold text-(--sx-ink)"
-                    >
-                      {initials(p.name)}
-                    </span>
+                    />
                   ))}
                 </span>
                 <span>

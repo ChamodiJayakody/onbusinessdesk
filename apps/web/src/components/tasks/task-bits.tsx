@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronsUp, Equal } from "lucide-react";
-import { initials } from "@/lib/initials";
+import { Avatar } from "@/components/profile/avatar";
 import { TASK_PRIORITY_LABELS, TASK_STATUS_LABELS, TASK_TAG_LABELS } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
@@ -74,12 +74,12 @@ export function People({
   return (
     <span className="flex items-center" title={people.map((p) => p.name).join(", ")}>
       {shown.map((p) => (
-        <span
+        <Avatar
           key={p.userId}
+          name={p.name}
+          userId={p.userId}
           className="-ml-1.5 flex size-7 items-center justify-center rounded-full bg-secondary text-[10px] font-bold text-secondary-foreground ring-2 ring-card first:ml-0"
-        >
-          {initials(p.name)}
-        </span>
+        />
       ))}
       {people.length > max && (
         <span className="-ml-1.5 flex size-7 items-center justify-center rounded-full bg-muted text-[10px] font-bold ring-2 ring-card">
