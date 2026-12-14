@@ -32,6 +32,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     id: o.id,
     name: o.name,
     roleKey: o.roleKey,
+    roleName: o.roleName,
     logoUrl: logoUrl(o.id, o.logoVersion),
   });
   return (

@@ -460,7 +460,10 @@ export function AppShell({
           businesses={businesses}
           canOpenSettings={canOpenSettings}
           compact={compact}
-          tipProps={tipProps(`${current.name} · ${roleLabel(current.roleKey)}`, compact)}
+          tipProps={tipProps(
+            `${current.name} · ${roleLabel(current.roleKey, current.roleName)}`,
+            compact,
+          )}
         />
       </div>
     </nav>

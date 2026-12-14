@@ -8,18 +8,17 @@ import {
   type Tx,
 } from "@obd/db";
 import {
-  canAssignRole,
   isPermissionKey,
   isRoleKey,
   PERMISSIONS,
-  ROLE_KEYS,
   ROLE_PERMISSIONS,
   type PermissionKey,
   type RoleKey,
 } from "@obd/domain";
 import { and, count, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { authorize, AUTHZ_OPTIONS, loadMember } from "./authorization";
+import { authorize, AUTHZ_OPTIONS, loadMember, type Member } from "./authorization";
+import { canManagePerson, resolveRoleChoice } from "./custom-roles";
 import { AppError } from "./errors";
 import { seatsUsed } from "./invitations";
 import type { Actor } from "./organizations";
@@ -44,12 +43,16 @@ async function lockOrg(tx: Tx, orgId: string) {
 async function loadTarget(tx: Tx, orgId: string, userId: string) {
   if (!z.uuid().safeParse(userId).success) throw new AppError("NOT_FOUND", "Member not found.");
   const [m] = await tx
-    .select({ roleKey: memberships.roleKey, status: memberships.status })
+    .select({
+      roleKey: memberships.roleKey,
+      status: memberships.status,
+      customRoleId: memberships.customRoleId,
+    })
     .from(memberships)
     .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, userId)))
     .limit(1);
   if (!m || !isRoleKey(m.roleKey)) throw new AppError("NOT_FOUND", "Member not found.");
-  return { roleKey: m.roleKey, status: m.status };
+  return { roleKey: m.roleKey, status: m.status, customRoleId: m.customRoleId };
 }
 
 async function activeOwnerCount(tx: Tx, orgId: string) {
@@ -66,11 +69,20 @@ async function activeOwnerCount(tx: Tx, orgId: string) {
   return r?.n ?? 0;
 }
 
-/** Owners can manage anyone. Admins can manage everyone except Owners (Blueprint §4.1). */
-function assertCanManage(actorRole: RoleKey, targetRole: RoleKey) {
-  if (actorRole === "owner") return;
-  if (actorRole === "admin" && targetRole !== "owner") return;
-  throw new AppError("FORBIDDEN", "Only an Owner can change another Owner.");
+/** Owners can manage anyone. Admins everyone except Owners (Blueprint §4.1). See canManagePerson. */
+async function assertCanManage(
+  tx: Tx,
+  me: Member,
+  orgId: string,
+  target: { roleKey: RoleKey; customRoleId: string | null },
+) {
+  if (await canManagePerson(tx, me, orgId, target)) return;
+  throw new AppError(
+    "FORBIDDEN",
+    target.roleKey === "owner"
+      ? "Only an Owner can change another Owner."
+      : "You can't change this person's access.",
+  );
 }
 
 const LAST_OWNER =
@@ -87,7 +99,8 @@ export function grantablePermissions(roleKey: RoleKey): PermissionKey[] {
 
 // ---------- change role ----------
 
-export const changeMemberRoleInput = z.object({ roleKey: z.enum(ROLE_KEYS) });
+/** `roleKey` is a built-in role ("member", …) or one of the business's own ("custom:<id>"). */
+export const changeMemberRoleInput = z.object({ roleKey: z.string() });
 
 export async function changeMemberRole(
   db: Db,
@@ -103,14 +116,11 @@ export async function changeMemberRole(
 
     const parsed = changeMemberRoleInput.safeParse(input);
     if (!parsed.success) throw new AppError("VALIDATION", "Choose a valid role.");
-    const newRole = parsed.data.roleKey;
-
     const target = await loadTarget(tx, orgId, targetUserId);
-    assertCanManage(me.roleKey, target.roleKey);
-    if (!canAssignRole(me.roleKey, newRole)) {
-      throw new AppError("FORBIDDEN", "You can't give someone that role.");
-    }
-    if (target.roleKey === newRole) return;
+    await assertCanManage(tx, me, orgId, target);
+    const choice = await resolveRoleChoice(tx, me, orgId, parsed.data.roleKey);
+    const newRole = choice.roleKey;
+    if (target.roleKey === newRole && target.customRoleId === choice.customRoleId) return;
 
     if (
       target.roleKey === "owner" &&
@@ -122,11 +132,12 @@ export async function changeMemberRole(
 
     await tx
       .update(memberships)
-      .set({ roleKey: newRole, updatedAt: new Date() })
+      .set({ roleKey: newRole, customRoleId: choice.customRoleId, updatedAt: new Date() })
       .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, targetUserId)));
 
     // Extra permissions that the new role doesn't offer are removed, so they can't come back later.
-    const keep = new Set<string>(grantablePermissions(newRole));
+    // A custom role has none: what it allows is set on the role itself.
+    const keep = new Set<string>(choice.customRoleId ? [] : grantablePermissions(newRole));
     const grants = await tx
       .select({ id: memberPermissionGrants.id, key: memberPermissionGrants.permissionKey })
       .from(memberPermissionGrants)
@@ -147,7 +158,12 @@ export async function changeMemberRole(
       action: "member.role_changed",
       entityType: "user",
       entityId: targetUserId,
-      data: { from: target.roleKey, to: newRole, grantsRemoved: stale.length },
+      data: {
+        from: target.roleKey,
+        to: newRole,
+        customRole: choice.name,
+        grantsRemoved: stale.length,
+      },
     });
   });
 }
@@ -172,7 +188,7 @@ export async function setMemberStatus(
     const newStatus = parsed.data;
 
     const target = await loadTarget(tx, orgId, targetUserId);
-    assertCanManage(me.roleKey, target.roleKey);
+    await assertCanManage(tx, me, orgId, target);
     if (target.status === newStatus) return;
 
     if (newStatus === "disabled") {
@@ -232,6 +248,7 @@ export async function setPermissionGrant(
     const target = await loadTarget(tx, orgId, targetUserId);
     if (target.status !== "active") throw new AppError("CONFLICT", "That member is disabled.");
     if (
+      target.customRoleId ||
       !isPermissionKey(permissionKey) ||
       !grantablePermissions(target.roleKey).includes(permissionKey)
     ) {

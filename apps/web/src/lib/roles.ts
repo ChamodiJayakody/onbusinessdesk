@@ -9,4 +9,6 @@ export const ROLE_LABELS: Record<RoleKey, string> = {
   viewer: "Viewer",
 };
 
-export const roleLabel = (key: string) => ROLE_LABELS[key as RoleKey] ?? key;
+/** A role's name: the business's own role when the person has one, else the built-in role's. */
+export const roleLabel = (key: string, customName?: string | null) =>
+  customName ?? ROLE_LABELS[key as RoleKey] ?? key;

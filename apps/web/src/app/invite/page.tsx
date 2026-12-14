@@ -61,7 +61,7 @@ export default async function InvitePage({
               <input type="hidden" name="token" value={token} />
               <p className="text-sm">
                 You have been invited to join <strong>{preview.orgName}</strong> as{" "}
-                <strong>{roleLabel(preview.roleKey)}</strong>.
+                <strong>{roleLabel(preview.roleKey, preview.roleName)}</strong>.
               </p>
               {preview.needsCode && (
                 <div className="grid gap-1.5">

@@ -28,7 +28,7 @@ function StaffCard({ s, me }: { s: StaffRow; me: boolean }) {
             {me && <span className="font-normal text-muted-foreground"> (you)</span>}
           </p>
           <p className="truncate text-sm text-muted-foreground">
-            {s.jobTitle ?? roleLabel(s.roleKey)}
+            {s.jobTitle ?? roleLabel(s.roleKey, s.roleName)}
           </p>
         </div>
       </div>

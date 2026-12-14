@@ -150,7 +150,7 @@ export default async function ChoosePage() {
                   <span className="grid min-w-0">
                     <span className="truncate font-bold">{o.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {roleLabel(o.roleKey)} · {planFor(o.planKey).name} plan
+                      {roleLabel(o.roleKey, o.roleName)} · {planFor(o.planKey).name} plan
                     </span>
                   </span>
                   <ArrowRight

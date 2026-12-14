@@ -191,7 +191,7 @@ export function ProfileView({
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate font-bold">{b.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {roleLabel(b.roleKey)} · joined {longDate(b.joinedAt)}
+                    {roleLabel(b.roleKey, b.roleName)} · joined {longDate(b.joinedAt)}
                   </span>
                 </span>
                 {isCurrent ? (

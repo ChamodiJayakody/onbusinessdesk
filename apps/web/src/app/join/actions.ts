@@ -39,7 +39,7 @@ async function checkJoin(_prev: JoinState, formData: FormData): Promise<JoinStat
     link,
     code,
     orgName: r.orgName,
-    role: roleLabel(r.roleKey),
+    role: roleLabel(r.roleKey, r.roleName),
     email: r.email,
   };
 }
@@ -62,7 +62,7 @@ async function join(_prev: JoinState, formData: FormData): Promise<JoinState> {
     link,
     code,
     orgName: r.orgName,
-    role: roleLabel(r.roleKey),
+    role: roleLabel(r.roleKey, r.roleName),
     email: r.email,
   };
 

@@ -201,7 +201,7 @@ export default async function StaffPage({
           ) : (
             <dl>
               <Row label="Job title" value={s.jobTitle} />
-              <Row label="Role" value={roleLabel(s.roleKey)} />
+              <Row label="Role" value={roleLabel(s.roleKey, s.roleName)} />
               <Row label="Department" value={s.department?.name} />
               <Row label="Reports to" value={s.manager?.name} />
               <Row
