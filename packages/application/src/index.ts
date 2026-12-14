@@ -33,5 +33,6 @@ export * from "./departments";
 export * from "./followups";
 export * from "./people";
 export * from "./team-photos";
+export * from "./my-space";
 export * from "./counter";
 export * from "./inventory";

@@ -21,6 +21,7 @@ import {
 export type NavIcon =
   | "home"
   | "my-work"
+  | "my-space"
   | "time"
   | "calendar"
   | "chat"
@@ -76,6 +77,7 @@ const SECTIONS: NavSection[] = [
     title: null, // personal items, not part of any department
     links: [
       { href: "/dashboard", label: "Home", icon: "home" },
+      { href: "/dashboard/my-space", label: "My space", icon: "my-space" },
       { href: "/dashboard/manual", label: "User manual", icon: "manual" },
     ],
   },
