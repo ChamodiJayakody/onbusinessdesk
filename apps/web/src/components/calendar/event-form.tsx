@@ -141,7 +141,7 @@ export function EventForm({
                 onChange={() => toggle(p.userId)}
                 className="sr-only"
               />
-              <Avatar name={p.name} src={null} className="size-7 text-[10px]" />
+              <Avatar name={p.name} userId={p.userId} className="size-7 text-[10px]" />
               {p.name}
               {p.userId === meId && <span className="text-muted-foreground">(you)</span>}
             </label>

@@ -7,12 +7,14 @@ import {
   renewInvitationLink,
   inviteMember,
   revokeInvitation,
+  setMemberPhoto,
   setMemberStatus,
   setPermissionGrant,
 } from "@obd/application";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { inviteLink } from "@/lib/invite-link";
+import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
@@ -129,5 +131,15 @@ export async function setGrantAction(formData: FormData) {
       String(formData.get("permissionKey") ?? ""),
       formData.get("granted") === "true",
     ),
+  );
+}
+
+export async function setMemberPhotoAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const value = String(formData.get("photoPng") ?? "");
+  await submit(
+    () =>
+      setMemberPhoto(getDb(), actor, org.id, String(formData.get("userId") ?? ""), value || null),
+    { ok: "/dashboard/members", error: "/dashboard/members" },
   );
 }

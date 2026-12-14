@@ -1,0 +1,2 @@
+ALTER TABLE "memberships" ADD COLUMN "photo_png" text;--> statement-breakpoint
+ALTER TABLE "memberships" ADD CONSTRAINT "memberships_photo_size_chk" CHECK (length("memberships"."photo_png") <= 170000);

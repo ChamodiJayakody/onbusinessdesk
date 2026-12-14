@@ -288,6 +288,13 @@
       "when": 1797190065980,
       "tag": "0040_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797241105201,
+      "tag": "0041_member_photos",
+      "breakpoints": true
     }
   ]
 }

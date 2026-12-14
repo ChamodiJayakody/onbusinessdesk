@@ -264,7 +264,9 @@ function Card({
         <span className="flex items-center gap-1.5 text-muted-foreground">
           {d.hasQuote && <FileText className="size-3.5" aria-label="Has a quote" />}
           {d.hasProject && <FolderKanban className="size-3.5" aria-label="Has a project" />}
-          {d.owner && <Avatar name={d.owner.name} src={null} className="size-6 text-[10px]" />}
+          {d.owner && (
+            <Avatar name={d.owner.name} userId={d.owner.userId} className="size-6 text-[10px]" />
+          )}
         </span>
       </div>
       {(d.followUpDate || d.nextStep) && d.stage !== "won" && d.stage !== "lost" && (

@@ -111,6 +111,9 @@ export const memberships = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     roleKey: text("role_key").notNull(), // owner | admin | finance_manager | project_manager | member | viewer
     status: text("status").notNull().default("active"), // active | disabled
+    // a photo the business adds for this person (Team & access), shown when they have none of
+    // their own: data URL of a 256 x 256 PNG, checked like logos
+    photoPng: text("photo_png"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -122,6 +125,7 @@ export const memberships = pgTable(
       sql`${t.roleKey} in ('owner','admin','finance_manager','project_manager','member','viewer')`,
     ),
     check("memberships_status_chk", sql`${t.status} in ('active','disabled')`),
+    check("memberships_photo_size_chk", sql`length(${t.photoPng}) <= 170000`),
   ],
 );
 

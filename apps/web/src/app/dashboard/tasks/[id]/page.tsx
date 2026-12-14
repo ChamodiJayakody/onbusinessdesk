@@ -1,4 +1,5 @@
 import { AppError, getTask, getTaskTime, listSubTasks } from "@obd/application";
+import { Avatar } from "@/components/profile/avatar";
 import { formatEstimate, taskKey } from "@obd/domain";
 import { Pencil } from "lucide-react";
 import Link from "next/link";
@@ -20,7 +21,6 @@ import { TaskTimeCard } from "@/components/time/task-time";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { initials } from "@/lib/initials";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fieldClass, selectClass, TASK_PRIORITY_LABELS, todayIn } from "@/lib/labels";
@@ -311,9 +311,11 @@ export default async function TaskPage({
             <ul className="grid gap-3">
               {task.comments.map((c) => (
                 <li key={c.id} className="flex gap-3">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-[11px] font-bold text-secondary-foreground">
-                    {initials(c.author?.name ?? "?")}
-                  </span>
+                  <Avatar
+                    name={c.author?.name ?? "?"}
+                    userId={c.author?.userId}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-[11px] font-bold text-secondary-foreground"
+                  />
                   <div className="min-w-0 flex-1 rounded-lg bg-muted/60 px-3 py-2">
                     <p className="text-xs text-muted-foreground">
                       <span className="font-semibold text-foreground">

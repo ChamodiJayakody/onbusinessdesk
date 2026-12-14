@@ -7,6 +7,7 @@ import {
   listMembers,
   listProjectTasks,
 } from "@obd/application";
+import { Avatar } from "@/components/profile/avatar";
 import { displayName } from "@obd/domain";
 import { CalendarDays, CircleCheck, UsersRound } from "lucide-react";
 import Link from "next/link";
@@ -24,7 +25,6 @@ import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { initials } from "@/lib/initials";
 import { isOverdue, projectStatusLabel, selectClass, todayIn } from "@/lib/labels";
 import { ColumnChooser } from "@/components/section/column-chooser";
 import { TASK_COLUMNS } from "@/lib/columns";
@@ -264,9 +264,11 @@ export default async function ProjectPage({
               {project.members.map((m) => (
                 <li key={m.userId} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="flex items-center gap-3">
-                    <span className="flex size-8 items-center justify-center rounded-full bg-secondary text-[11px] font-bold text-secondary-foreground">
-                      {initials(displayName(m.fullName, m.email))}
-                    </span>
+                    <Avatar
+                      name={displayName(m.fullName, m.email)}
+                      userId={m.userId}
+                      className="flex size-8 items-center justify-center rounded-full bg-secondary text-[11px] font-bold text-secondary-foreground"
+                    />
                     <span>
                       <span className="font-semibold">{displayName(m.fullName, m.email)}</span>
                       {m.userId === actor.userId && (

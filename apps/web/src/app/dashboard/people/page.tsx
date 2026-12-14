@@ -1,11 +1,11 @@
 import { listStaff, type StaffRow } from "@obd/application";
+import { Avatar } from "@/components/profile/avatar";
 import { EMPLOYMENT_TYPE_LABELS } from "@obd/domain";
 import { Contact, Phone, UserRound } from "lucide-react";
 import Link from "next/link";
 import { FormError } from "@/components/form-error";
 import { PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/time/time-bits";
-import { initials } from "@/lib/initials";
 import { roleLabel } from "@/lib/roles";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
@@ -17,9 +17,11 @@ function StaffCard({ s, me }: { s: StaffRow; me: boolean }) {
       className="group grid gap-3 rounded-2xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
     >
       <div className="flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">
-          {initials(s.person.name)}
-        </span>
+        <Avatar
+          name={s.person.name}
+          userId={s.person.userId}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground"
+        />
         <div className="min-w-0">
           <p className="truncate font-semibold group-hover:underline">
             {s.person.name}

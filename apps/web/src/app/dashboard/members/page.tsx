@@ -1,10 +1,13 @@
-import { Pencil } from "lucide-react";
+import Link from "next/link";
+import { Camera, Pencil } from "lucide-react";
+import { Avatar } from "@/components/profile/avatar";
 import { displayName } from "@obd/domain";
 import {
   grantablePermissions,
   listMemberGrants,
   listMembers,
   listPendingInvitations,
+  memberPhotoState,
   type MemberRow,
 } from "@obd/application";
 import { canAssignRole, isRoleKey, PERMISSIONS, ROLE_KEYS } from "@obd/domain";
@@ -20,6 +23,8 @@ import {
   setStatusAction,
 } from "./actions";
 import { InviteCode } from "./invite-code";
+import { MemberPhotoForm } from "./member-photo-form";
+import { Modal } from "@/components/modal";
 import { InviteForm } from "./invite-form";
 import { InviteLink } from "./invite-link";
 import { inviteLink } from "@/lib/invite-link";
@@ -27,7 +32,6 @@ import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/section/empty-state";
 import { ListToolbar, matches } from "@/components/section/list-toolbar";
 import { SectionTabs, type SectionTab } from "@/components/section/section-tabs";
-import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import { listView } from "@/server/list-view";
 
@@ -39,7 +43,13 @@ type Tab = (typeof TABS)[number];
 export default async function MembersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; tab?: string; q?: string; view?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    tab?: string;
+    q?: string;
+    view?: string;
+    photo?: string;
+  }>;
 }) {
   const { actor, org, access } = await requireActiveOrg();
   const sp = await searchParams;
@@ -57,6 +67,9 @@ export default async function MembersPage({
     canInvite ? listPendingInvitations(db, actor, org.id) : null,
     can("iam.permission.grant_sensitive") ? listMemberGrants(db, actor, org.id) : null,
   ]);
+  const canSetPhoto = can("iam.member.change_role");
+  const photoFor = canSetPhoto ? members.find((m) => m.userId === sp.photo) : undefined;
+  const photoState = photoFor ? await memberPhotoState(db, actor, org.id, photoFor.userId) : null;
   const assignable = ROLE_KEYS.filter((r) => canAssignRole(access.roleKey, r)).map((r) => ({
     key: r,
     label: ROLE_LABELS[r],
@@ -121,7 +134,7 @@ export default async function MembersPage({
   const statusPill = (m: MemberRow) => (
     <span
       className={cn(
-        "rounded-full px-2 py-0.5 text-xs font-semibold",
+        "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold",
         m.status === "active" ? "bg-[#e2f5ea] text-[#13703f]" : "bg-[#ffe9ea] text-destructive",
       )}
     >
@@ -169,10 +182,31 @@ export default async function MembersPage({
   };
 
   const who = (m: MemberRow) => (
-    <div className="flex items-center gap-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground">
-        {initials(displayName(m.fullName, m.email))}
-      </span>
+    <div className="flex min-w-0 items-center gap-3">
+      {canSetPhoto ? (
+        <Link
+          href={`/dashboard/members?photo=${m.userId}`}
+          scroll={false}
+          title="Add or change photo"
+          aria-label={`Photo of ${displayName(m.fullName, m.email)}`}
+          className="group/photo relative shrink-0 rounded-full"
+        >
+          <Avatar
+            name={displayName(m.fullName, m.email)}
+            userId={m.userId}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground"
+          />
+          <span className="absolute -right-1 -bottom-1 flex size-4.5 items-center justify-center rounded-full border bg-card text-muted-foreground group-hover/photo:text-foreground">
+            <Camera className="size-2.5" aria-hidden />
+          </span>
+        </Link>
+      ) : (
+        <Avatar
+          name={displayName(m.fullName, m.email)}
+          userId={m.userId}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground"
+        />
+      )}
       <div className="min-w-0">
         <p className="truncate font-semibold">
           {displayName(m.fullName, m.email)}
@@ -191,6 +225,20 @@ export default async function MembersPage({
         <p className="rounded-md border border-destructive p-3 text-sm text-destructive">
           {sp.error}
         </p>
+      )}
+
+      {photoFor && photoState && (
+        <Modal
+          title={`Photo: ${displayName(photoFor.fullName, photoFor.email)}`}
+          closeHref="/dashboard/members"
+        >
+          <MemberPhotoForm
+            userId={photoFor.userId}
+            name={displayName(photoFor.fullName, photoFor.email)}
+            ownPhoto={photoState.ownPhoto}
+            businessPhoto={photoState.businessPhoto}
+          />
+        </Modal>
       )}
 
       {tab === "invite" && invites && (
@@ -251,7 +299,7 @@ export default async function MembersPage({
               {shown.map((m) => (
                 <li
                   key={m.userId}
-                  className="grid content-start gap-3 rounded-lg border bg-card p-4"
+                  className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-lg border bg-card p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     {who(m)}

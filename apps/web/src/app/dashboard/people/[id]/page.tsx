@@ -1,4 +1,5 @@
 import { AppError, getStaff } from "@obd/application";
+import { Avatar } from "@/components/profile/avatar";
 import { EMPLOYMENT_TYPE_LABELS, EMPLOYMENT_TYPES } from "@obd/domain";
 import { BriefcaseBusiness, ClipboardCheck, Lock, Pencil, UsersRound } from "lucide-react";
 import Link from "next/link";
@@ -10,7 +11,6 @@ import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { initials } from "@/lib/initials";
 import { fieldClass, selectClass } from "@/lib/labels";
 import { roleLabel } from "@/lib/roles";
 import { getDb } from "@/server/db";
@@ -105,9 +105,11 @@ export default async function StaffPage({
         Staff directory
       </BackLink>
       <div className="flex flex-wrap items-center gap-4">
-        <span className="flex size-14 items-center justify-center rounded-full bg-secondary text-lg font-bold text-secondary-foreground">
-          {initials(s.person.name)}
-        </span>
+        <Avatar
+          name={s.person.name}
+          userId={s.person.userId}
+          className="flex size-14 items-center justify-center rounded-full bg-secondary text-lg font-bold text-secondary-foreground"
+        />
         <PageHeader
           eyebrow="People & HR"
           title={s.isMe ? `${s.person.name} (you)` : s.person.name}
@@ -347,9 +349,11 @@ export default async function StaffPage({
                       href={`/dashboard/people/${p.userId}`}
                       className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm hover:bg-muted"
                     >
-                      <span className="flex size-6 items-center justify-center rounded-full bg-secondary text-[10px] font-bold">
-                        {initials(p.name)}
-                      </span>
+                      <Avatar
+                        name={p.name}
+                        userId={p.userId}
+                        className="size-6 bg-secondary text-[10px] text-secondary-foreground"
+                      />
                       {p.name}
                     </Link>
                   </li>

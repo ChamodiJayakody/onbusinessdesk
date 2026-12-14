@@ -1,20 +1,29 @@
 import { displayName } from "@obd/domain";
-import type { WorkspaceOrg } from "@obd/application";
+import { teamPhotoVersions, type WorkspaceOrg } from "@obd/application";
 import { cookies } from "next/headers";
 import { DepartmentNamesProvider } from "@/components/department-names";
 import { AppShell } from "@/components/app-shell";
+import { TeamPhotosProvider } from "@/components/profile/avatar";
 import { SIDEBAR_COOKIE, SIDEBAR_STYLE_COOKIE, THEME_COOKIE } from "@/lib/shell-cookies";
 import { NAV_COOKIE, parseNavPrefs } from "@/lib/nav-prefs";
 import { sidebarSections } from "@/lib/navigation";
 import { avatarUrl } from "@/lib/avatar-url";
 import { logoUrl } from "@/lib/logo-url";
 import { themeStyle } from "@/lib/theme";
+import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } =
     await requireActiveOrg();
-  const cookieStore = await cookies();
+  const [cookieStore, photos] = await Promise.all([
+    cookies(),
+    teamPhotoVersions(getDb(), actor, org.id),
+  ]);
+  // my own photo, or else the one this business added for me
+  const myPhoto =
+    avatarUrl(myAvatarVersion) ??
+    (photos[actor.userId] ? `/api/avatar/${actor.userId}?v=${photos[actor.userId]}` : null);
   const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
   const sidebarStyle = cookieStore.get(SIDEBAR_STYLE_COOKIE)?.value === "dark" ? "dark" : "light";
   const theme = cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
@@ -32,7 +41,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         navPrefs={navPrefs}
         email={actor.email}
         myName={displayName(myName, actor.email)}
-        avatar={avatarUrl(myAvatarVersion)}
+        avatar={myPhoto}
         showBilling={Boolean(access.permissions["billing.plan.read"])}
         current={toBusiness(org)}
         businesses={orgs.map(toBusiness)}
@@ -43,9 +52,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
         sidebarStyle={sidebarStyle}
         theme={theme}
       >
-        <DepartmentNamesProvider names={org.departmentNames ?? {}}>
-          {children}
-        </DepartmentNamesProvider>
+        <TeamPhotosProvider versions={photos}>
+          <DepartmentNamesProvider names={org.departmentNames ?? {}}>
+            {children}
+          </DepartmentNamesProvider>
+        </TeamPhotosProvider>
       </AppShell>
     </div>
   );

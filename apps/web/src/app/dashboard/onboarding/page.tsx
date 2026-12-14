@@ -1,4 +1,5 @@
 import { getOnboarding, type OnboardingChecklist } from "@obd/application";
+import { Avatar } from "@/components/profile/avatar";
 import { Check, ClipboardCheck, Plus, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import {
@@ -14,7 +15,6 @@ import { PageHeader } from "@/components/page-header";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { initials } from "@/lib/initials";
 import { selectClass } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/server/db";
@@ -34,9 +34,11 @@ function Checklist({
   return (
     <section className="rounded-2xl border bg-card p-5 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground">
-          {initials(c.person.name)}
-        </span>
+        <Avatar
+          name={c.person.name}
+          userId={c.person.userId}
+          className="flex size-10 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground"
+        />
         <div className="min-w-0 flex-1">
           <h2 className="font-bold">
             {mine ? (
