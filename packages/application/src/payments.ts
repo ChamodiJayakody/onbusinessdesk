@@ -20,6 +20,7 @@ import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
+import { emitEvent } from "./webhooks";
 import { isUuid, optionalText, parseInput } from "./input";
 import type { Actor } from "./organizations";
 
@@ -139,6 +140,17 @@ export async function insertPayment(
       currency: c,
       method: data.method,
       status: { from: invoice.status, to: status },
+    });
+    await emitEvent(tx, orgId, "payment.recorded", {
+      id: payment!.id,
+      invoiceId,
+      invoiceNumber: invoice.number,
+      amount: amount.toDecimalString(),
+      currency: c,
+      method: data.method,
+      paymentDate: data.paymentDate,
+      invoiceStatus: status,
+      balance: decimal(invoice.totalMinor - paid, c),
     });
     return { id: payment!.id, status, balance: decimal(invoice.totalMinor - paid, c) };
   }

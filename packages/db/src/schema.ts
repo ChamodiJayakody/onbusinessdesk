@@ -1536,3 +1536,62 @@ export const personalNotes = pgTable(
     check("personal_notes_body_chk", sql`length(${t.body}) <= 20000`),
   ],
 );
+
+/**
+ * Webhooks out (Integrations → Webhooks): another system's https address that gets events from
+ * this business, signed with `secret` (HMAC-SHA256) so it can trust them.
+ */
+export const webhookEndpoints = pgTable(
+  "webhook_endpoints",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    description: text("description"),
+    // which events it gets, e.g. {task.created, sale.recorded}
+    events: text("events").array().notNull(),
+    // "whsec_…": shown once, used to sign every delivery
+    secret: text("secret").notNull(),
+    enabled: boolean("enabled").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("webhook_endpoints_org_idx").on(t.orgId),
+    check("webhook_endpoints_url_chk", sql`${t.url} like 'https://%' and length(${t.url}) <= 500`),
+    check("webhook_endpoints_description_chk", sql`length(${t.description}) <= 120`),
+  ],
+);
+
+/** One event to send to one endpoint, with its tries. Sent right after the change, retried later. */
+export const webhookDeliveries = pgTable(
+  "webhook_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    endpointId: uuid("endpoint_id")
+      .notNull()
+      .references(() => webhookEndpoints.id, { onDelete: "cascade" }),
+    // the same for every endpoint that gets this event, so receivers can skip repeats
+    eventId: uuid("event_id").notNull(),
+    eventType: text("event_type").notNull(),
+    payload: jsonb("payload").notNull(),
+    status: text("status").notNull().default("pending"), // pending | delivered | failed
+    attempts: integer("attempts").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    lastStatusCode: integer("last_status_code"),
+    lastError: text("last_error"),
+    createdAt: createdAt(),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("webhook_deliveries_due_idx").on(t.orgId, t.status, t.nextAttemptAt),
+    index("webhook_deliveries_endpoint_idx").on(t.endpointId, t.createdAt),
+    check("webhook_deliveries_status_chk", sql`${t.status} in ('pending','delivered','failed')`),
+  ],
+);

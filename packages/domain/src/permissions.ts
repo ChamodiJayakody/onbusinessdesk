@@ -526,6 +526,12 @@ export const PERMISSIONS = {
     phase: "pilot",
     stepUp: false,
   },
+  "integrations.webhook.manage": {
+    module: "Integrations",
+    description: "Send events to other systems (webhooks): add, change and test them",
+    phase: "pilot",
+    stepUp: false,
+  },
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -618,6 +624,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "sales.sale.record": "ALL",
     "logistics.stock.read": "ALL",
     "logistics.stock.manage": "ALL",
+    "integrations.webhook.manage": "ALL",
   },
   admin: {
     "org.settings.read": "ALL",
@@ -665,6 +672,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, Partial<Record<PermissionKey, Sco
     "sales.sale.record": "ALL",
     "logistics.stock.read": "ALL",
     "logistics.stock.manage": "ALL",
+    "integrations.webhook.manage": "ALL",
   },
   finance_manager: {
     "org.settings.read": "ALL",

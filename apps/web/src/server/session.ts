@@ -1,4 +1,5 @@
 import "server-only";
+import { sendWebhooksAfterResponse } from "./webhooks";
 import {
   loadWorkspace,
   type Access,
@@ -52,6 +53,7 @@ export async function requireActiveOrg(): Promise<{
   const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } =
     await workspace();
   if (!org || !access) redirect("/choose");
+  sendWebhooksAfterResponse(org.id);
   return { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat };
 }
 

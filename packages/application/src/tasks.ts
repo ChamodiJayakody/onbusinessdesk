@@ -24,6 +24,7 @@ import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
+import { emitEvent } from "./webhooks";
 import { isUuid, optionalDate, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
 import { authorizeProject } from "./project-access";
@@ -317,6 +318,16 @@ export async function createTask(
         ...(opts.parentTaskId ? { parentTaskId: opts.parentTaskId } : {}),
       },
     });
+    await emitEvent(tx, orgId, "task.created", {
+      id: task!.id,
+      number,
+      title: data.title,
+      status: fields.status,
+      dueDate: fields.dueDate,
+      projectId,
+      parentTaskId: opts.parentTaskId ?? null,
+      assigneeIds,
+    });
     return { id: task!.id, number };
   });
 }
@@ -422,6 +433,12 @@ export async function updateTask(
         assignees: { added, removed },
       },
     });
+    if (fields.status === "done" && task.status !== "done")
+      await emitEvent(tx, orgId, "task.completed", {
+        id: taskId,
+        title: fields.title,
+        projectId: task.projectId,
+      });
   });
 }
 
@@ -457,6 +474,12 @@ export async function setTaskStatus(
       entityId: taskId,
       data: { from: task.status, to: next },
     });
+    if (next === "done")
+      await emitEvent(tx, orgId, "task.completed", {
+        id: taskId,
+        title: task.title,
+        projectId: task.projectId,
+      });
   });
 }
 
