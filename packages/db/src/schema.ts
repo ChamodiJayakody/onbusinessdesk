@@ -30,6 +30,10 @@ export const organizations = pgTable(
     baseCurrency: char("base_currency", { length: 3 }).notNull().default("LKR"),
     /** What the business sells: services (projects, hours), products, or both. Shapes menus. */
     offering: text("offering").notNull().default("both"),
+    // start an onboarding checklist from the template when someone joins through an invitation
+    onboardingAuto: boolean("onboarding_auto").notNull().default(true),
+    // true once the business has its own onboarding template (onboarding_template_steps)
+    onboardingCustom: boolean("onboarding_custom").notNull().default(false),
     timezone: text("timezone").notNull().default("Asia/Colombo"),
     // Pilot: plan and seat limit are set by the platform operator (Blueprint §7.1: Starter = 3 seats)
     planKey: text("plan_key").notNull().default("starter"),
@@ -1405,6 +1409,29 @@ export const onboardingChecklists = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("onboarding_checklists_org_user_uq").on(t.orgId, t.userId)],
+);
+
+/**
+ * The business's own onboarding checklist: copied for every new person. A business with no rows
+ * here uses the usual steps (DEFAULT_ONBOARDING_STEPS) until it changes them.
+ */
+export const onboardingTemplateSteps = pgTable(
+  "onboarding_template_steps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    owner: text("owner").notNull().default("hr"),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("onboarding_template_steps_org_idx").on(t.orgId, t.position),
+    check("onboarding_template_steps_label_chk", sql`length(trim(${t.label})) between 1 and 160`),
+    check("onboarding_template_steps_owner_chk", sql`${t.owner} in ('hr','person')`),
+  ],
 );
 
 /** A step on an onboarding checklist, ticked by HR or by the new person. */

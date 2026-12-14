@@ -3,14 +3,20 @@
 import {
   addHoliday,
   addOnboardingStep,
+  addTemplateStep,
   AppError,
   deleteHoliday,
   deleteOnboarding,
   deleteOnboardingStep,
+  deleteTemplateStep,
   importSriLankaHolidays,
+  moveTemplateStep,
+  resetOnboardingTemplate,
   setHolidayDayOff,
+  setOnboardingAuto,
   setOnboardingStepDone,
   startOnboarding,
+  updateTemplateStep,
   updateStaffPrivate,
   updateStaffWork,
 } from "@obd/application";
@@ -182,5 +188,70 @@ export async function deleteOnboardingAction(formData: FormData) {
     "/dashboard/onboarding",
     () => deleteOnboarding(getDb(), actor, org.id, id(formData)),
     "Checklist removed",
+  );
+}
+
+// ---------- the onboarding template ----------
+
+const TEMPLATE = "/dashboard/onboarding?tab=template";
+
+export async function addTemplateStepAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await run(formData, TEMPLATE, () =>
+    addTemplateStep(getDb(), actor, org.id, {
+      label: field(formData, "label"),
+      owner: field(formData, "owner"),
+    }),
+  );
+}
+
+export async function updateTemplateStepAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await run(formData, TEMPLATE, () =>
+    updateTemplateStep(getDb(), actor, org.id, id(formData, "key"), {
+      label: field(formData, "label"),
+      owner: field(formData, "owner"),
+    }),
+  );
+}
+
+export async function deleteTemplateStepAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await run(formData, TEMPLATE, () =>
+    deleteTemplateStep(getDb(), actor, org.id, id(formData, "key")),
+  );
+}
+
+export async function moveTemplateStepAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await run(formData, TEMPLATE, () =>
+    moveTemplateStep(
+      getDb(),
+      actor,
+      org.id,
+      id(formData, "key"),
+      field(formData, "direction") === "up" ? "up" : "down",
+    ),
+  );
+}
+
+export async function resetOnboardingTemplateAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  await run(
+    formData,
+    TEMPLATE,
+    () => resetOnboardingTemplate(getDb(), actor, org.id),
+    "Back to the usual steps",
+  );
+}
+
+export async function setOnboardingAutoAction(formData: FormData) {
+  const { actor, org } = await requireActiveOrg();
+  const on = field(formData, "auto") === "1";
+  await run(
+    formData,
+    TEMPLATE,
+    () => setOnboardingAuto(getDb(), actor, org.id, on),
+    on ? "New people will get a checklist when they join" : "Checklists won't start by themselves",
   );
 }

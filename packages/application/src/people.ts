@@ -4,6 +4,7 @@ import {
   memberships,
   onboardingChecklists,
   onboardingSteps,
+  onboardingTemplateSteps,
   organizations,
   publicHolidays,
   staffProfiles,
@@ -15,7 +16,6 @@ import {
 import {
   closedOn,
   dateIn,
-  DEFAULT_ONBOARDING_STEPS,
   departmentInfo,
   displayName,
   EMPLOYMENT_TYPES,
@@ -38,6 +38,7 @@ import { authorize } from "./authorization";
 import { AppError } from "./errors";
 import { optionalDate, optionalEmail, optionalText, optionalUuid, parseInput } from "./input";
 import { scopeOf } from "./invoices";
+import { createChecklistFromTemplate, templateStepsOf } from "./onboarding-template-core";
 import type { Actor } from "./organizations";
 import type { Person } from "./tasks";
 
@@ -757,29 +758,171 @@ async function staffRights(tx: Tx, actor: Actor, orgId: string) {
   if (!canManageStaff) throw FORBIDDEN();
 }
 
-/** Starts a checklist for someone with the usual steps. */
+/** Starts a checklist for someone with the business's template steps. */
 export async function startOnboarding(db: Db, actor: Actor, orgId: string, userId: string) {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     await staffRights(tx, actor, orgId);
     if (!z.uuid().safeParse(userId).success || !(await isActiveMember(tx, orgId, userId)))
       throw NOT_FOUND();
-    const [list] = await tx
-      .insert(onboardingChecklists)
-      .values({ orgId, userId, createdBy: actor.userId })
-      .onConflictDoNothing()
-      .returning({ id: onboardingChecklists.id });
-    if (!list) throw new AppError("VALIDATION", "This person already has a checklist.");
-    await tx.insert(onboardingSteps).values(
-      DEFAULT_ONBOARDING_STEPS.map((s, i) => ({
-        orgId,
-        checklistId: list.id,
-        label: s.label,
-        owner: s.owner,
-        position: i,
-      })),
-    );
+    const id = await createChecklistFromTemplate(tx, orgId, userId, actor.userId);
+    if (!id) throw new AppError("VALIDATION", "This person already has a checklist.");
     await audit(tx, actor, orgId, "hr.onboarding.start", "user", userId, {});
-    return { id: list.id };
+    return { id };
+  });
+}
+
+// ---------- the onboarding template ----------
+
+const stepInput = z.object({
+  label: z.string().trim().min(1, "Write the step").max(160, "Keep the step under 160 characters"),
+  owner: z.preprocess((v) => (v === "" || v == null ? "hr" : v), z.enum(ONBOARDING_OWNERS)),
+});
+
+export type OnboardingTemplate = {
+  /** `key` is the step's id, or "d<n>" for the n-th usual step while the template is unchanged. */
+  steps: { key: string; label: string; owner: OnboardingOwner }[];
+  /** false while the business still uses the usual steps. */
+  custom: boolean;
+  /** Start a checklist when someone joins through an invitation. */
+  auto: boolean;
+};
+
+export async function getOnboardingTemplate(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+): Promise<OnboardingTemplate> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await staffRights(tx, actor, orgId);
+    const [{ steps, custom }, [org]] = await Promise.all([
+      templateStepsOf(tx, orgId),
+      tx
+        .select({ auto: organizations.onboardingAuto })
+        .from(organizations)
+        .where(eq(organizations.id, orgId)),
+    ]);
+    return {
+      steps: steps.map((s, i) => ({ key: s.id ?? `d${i}`, label: s.label, owner: s.owner })),
+      custom,
+      auto: org?.auto ?? true,
+    };
+  });
+}
+
+/** Turns the usual steps into the business's own, so they can be changed. Returns the step ids. */
+async function ownTemplate(tx: Tx, orgId: string): Promise<string[]> {
+  const { steps, custom } = await templateStepsOf(tx, orgId);
+  if (custom) return steps.map((s) => s.id!);
+  const rows = steps.length
+    ? await tx
+        .insert(onboardingTemplateSteps)
+        .values(steps.map((s, i) => ({ orgId, label: s.label, owner: s.owner, position: i })))
+        .returning({ id: onboardingTemplateSteps.id })
+    : [];
+  await tx
+    .update(organizations)
+    .set({ onboardingCustom: true, updatedAt: new Date() })
+    .where(eq(organizations.id, orgId));
+  return rows.map((r) => r.id);
+}
+
+/** Finds a template step by key ("d<n>" or its id), making the template the business's own. */
+async function templateStepId(tx: Tx, orgId: string, key: string): Promise<string[]> {
+  const ids = await ownTemplate(tx, orgId);
+  const n = /^d(\d{1,2})$/.exec(key);
+  const id = n ? ids[Number(n[1])] : ids.find((x) => x === key);
+  if (!id) throw NOT_FOUND("Step");
+  return [id, ...ids];
+}
+
+export async function addTemplateStep(db: Db, actor: Actor, orgId: string, input: unknown) {
+  const q = parseInput(stepInput, input);
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await staffRights(tx, actor, orgId);
+    const ids = await ownTemplate(tx, orgId);
+    if (ids.length >= MAX_ONBOARDING_STEPS)
+      throw new AppError(
+        "VALIDATION",
+        `The template can have at most ${MAX_ONBOARDING_STEPS} steps.`,
+      );
+    await tx.insert(onboardingTemplateSteps).values({ orgId, ...q, position: ids.length });
+    await audit(tx, actor, orgId, "hr.onboarding.template", "organization", orgId, {
+      add: q.label,
+    });
+  });
+}
+
+export async function updateTemplateStep(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  key: string,
+  input: unknown,
+) {
+  const q = parseInput(stepInput, input);
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await staffRights(tx, actor, orgId);
+    const [id] = await templateStepId(tx, orgId, key);
+    await tx.update(onboardingTemplateSteps).set(q).where(eq(onboardingTemplateSteps.id, id!));
+    await audit(tx, actor, orgId, "hr.onboarding.template", "organization", orgId, {
+      edit: q.label,
+    });
+  });
+}
+
+export async function deleteTemplateStep(db: Db, actor: Actor, orgId: string, key: string) {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await staffRights(tx, actor, orgId);
+    const [id] = await templateStepId(tx, orgId, key);
+    await tx.delete(onboardingTemplateSteps).where(eq(onboardingTemplateSteps.id, id!));
+    await audit(tx, actor, orgId, "hr.onboarding.template", "organization", orgId, { remove: id });
+  });
+}
+
+/** Moves a template step one place up or down. */
+export async function moveTemplateStep(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  key: string,
+  direction: "up" | "down",
+) {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await staffRights(tx, actor, orgId);
+    const [id, ...ids] = await templateStepId(tx, orgId, key);
+    const from = ids.indexOf(id!);
+    const to = direction === "up" ? from - 1 : from + 1;
+    if (to < 0 || to >= ids.length) return;
+    [ids[from], ids[to]] = [ids[to]!, ids[from]!];
+    for (const [i, stepId] of ids.entries())
+      await tx
+        .update(onboardingTemplateSteps)
+        .set({ position: i })
+        .where(eq(onboardingTemplateSteps.id, stepId));
+  });
+}
+
+/** Goes back to the usual steps. Checklists already started keep their own steps. */
+export async function resetOnboardingTemplate(db: Db, actor: Actor, orgId: string) {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await staffRights(tx, actor, orgId);
+    await tx.delete(onboardingTemplateSteps).where(eq(onboardingTemplateSteps.orgId, orgId));
+    await tx
+      .update(organizations)
+      .set({ onboardingCustom: false, updatedAt: new Date() })
+      .where(eq(organizations.id, orgId));
+    await audit(tx, actor, orgId, "hr.onboarding.template", "organization", orgId, { reset: true });
+  });
+}
+
+export async function setOnboardingAuto(db: Db, actor: Actor, orgId: string, auto: boolean) {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await staffRights(tx, actor, orgId);
+    await tx
+      .update(organizations)
+      .set({ onboardingAuto: auto, updatedAt: new Date() })
+      .where(eq(organizations.id, orgId));
+    await audit(tx, actor, orgId, "hr.onboarding.template", "organization", orgId, { auto });
   });
 }
 
@@ -792,11 +935,6 @@ async function loadChecklist(tx: Tx, orgId: string, id: string) {
   if (!row) throw NOT_FOUND("Checklist");
   return row;
 }
-
-const stepInput = z.object({
-  label: z.string().trim().min(1, "Write the step").max(160, "Keep the step under 160 characters"),
-  owner: z.preprocess((v) => (v === "" || v == null ? "hr" : v), z.enum(ONBOARDING_OWNERS)),
-});
 
 export async function addOnboardingStep(
   db: Db,
