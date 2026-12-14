@@ -22,6 +22,7 @@ import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize, loadMember } from "./authorization";
 import { AppError } from "./errors";
+import { autoStartOnboarding } from "./onboarding-template-core";
 import type { Actor } from "./organizations";
 
 const INVITE_DAYS = 7;
@@ -556,6 +557,7 @@ export async function acceptInvitation(
       }
       if (!existing) {
         await tx.insert(memberships).values({ orgId, userId: actor.userId, roleKey: inv.roleKey });
+        await autoStartOnboarding(tx, orgId, actor.userId);
       }
 
       await tx

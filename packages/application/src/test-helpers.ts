@@ -19,12 +19,15 @@ export const code = (p: Promise<unknown>) =>
     (e) => (e instanceof AppError ? e.code : String(e)),
   );
 
-/** A business with an Owner and one person per requested role (10 seats). */
+/** A business with an Owner and one person per requested role (10 seats; joining starts no checklist). */
 export async function makeTeam<R extends string>(db: Db, ...roles: R[]) {
   const owner = person("owner");
   const org = await createOrganization(db, owner, { name: `Team ${randomUUID().slice(0, 6)}` });
   await withTenant(db, { orgId: org.id, userId: owner.userId }, (tx) =>
-    tx.update(organizations).set({ seatLimit: 10 }).where(eq(organizations.id, org.id)),
+    tx
+      .update(organizations)
+      .set({ seatLimit: 10, onboardingAuto: false })
+      .where(eq(organizations.id, org.id)),
   );
   const people = {} as Record<R, Actor>;
   for (const roleKey of roles) {
