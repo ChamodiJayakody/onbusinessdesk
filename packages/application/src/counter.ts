@@ -16,6 +16,7 @@ import { z } from "zod";
 import { authorize } from "./authorization";
 import { onHand } from "./inventory";
 import { AppError } from "./errors";
+import { emitEvent } from "./webhooks";
 import { isUuid, parseInput } from "./input";
 import { baseCurrency } from "./invoices";
 import type { Actor } from "./organizations";
@@ -276,6 +277,15 @@ export async function recordSale(
       entityType: "item_sale",
       entityId: sale!.id,
       data: { item: item.name, quantity: data.quantity, totalMinor: total.toString() },
+    });
+    await emitEvent(tx, orgId, "sale.recorded", {
+      id: sale!.id,
+      itemId: item.id,
+      itemName: item.name,
+      quantity: data.quantity,
+      total: Money.of(total, currency).toDecimalString(),
+      currency,
+      soldOn: today,
     });
     return { id: sale!.id, total: Money.of(total, currency).toDecimalString() };
   });

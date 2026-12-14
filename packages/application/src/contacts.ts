@@ -13,6 +13,7 @@ import { checkLogoDataUrl, cleanTin } from "@obd/domain";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
+import { emitEvent } from "./webhooks";
 import { isUuid, optionalEmail, optionalText, parseInput } from "./input";
 import type { Actor } from "./organizations";
 
@@ -88,6 +89,11 @@ export async function createContact(
       entityType: "contact",
       entityId: row!.id,
       data: { name: data.name, kind: data.kind },
+    });
+    await emitEvent(tx, orgId, "contact.created", {
+      id: row!.id,
+      name: data.name,
+      kind: data.kind,
     });
     return row!;
   });

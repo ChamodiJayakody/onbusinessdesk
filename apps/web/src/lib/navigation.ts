@@ -22,6 +22,7 @@ export type NavIcon =
   | "home"
   | "my-work"
   | "my-space"
+  | "webhooks"
   | "time"
   | "calendar"
   | "chat"
@@ -282,6 +283,12 @@ const SECTIONS: NavSection[] = [
         label: "Settings",
         icon: "settings",
         permission: "org.settings.read",
+      },
+      {
+        href: "/dashboard/webhooks",
+        label: "Webhooks",
+        icon: "webhooks",
+        permission: "integrations.webhook.manage",
       },
     ],
   },
