@@ -1,5 +1,5 @@
 import type { DayEvent, FinanceDashboard, HomeSummary, HomeTask } from "@obd/application";
-import { formatEstimate, type RoleKey } from "@obd/domain";
+import { formatEstimate, type Offering, type RoleKey } from "@obd/domain";
 import {
   ArrowRight,
   CalendarClock,
@@ -10,6 +10,7 @@ import {
   Sparkles,
   Wallet,
   type LucideIcon,
+  ShoppingBasket,
 } from "lucide-react";
 import Link from "next/link";
 import { setTaskStatusAction } from "@/app/dashboard/projects/task-actions";
@@ -53,9 +54,24 @@ function dueLabel(due: string, today: string) {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export type QuickAction = "invoice" | "project" | "expense" | "client";
+export type QuickAction = "sale" | "stock" | "invoice" | "project" | "expense" | "client";
+
+/** The shop at a glance (businesses that sell products). */
+export type ShopToday = {
+  currency: string;
+  /** Null when this person can't use the counter. */
+  takings: string | null;
+  items: number | null;
+  top: { name: string; sold: number }[];
+  /** Products running low or out, fewest first (null-free: only counted products). */
+  short: { name: string; left: number; unit: string | null }[];
+  low: number;
+  out: number;
+};
 
 const NEW_ITEMS: Record<QuickAction, { label: string; href: string }> = {
+  sale: { label: "Sale", href: "/dashboard/counter" },
+  stock: { label: "Stock in", href: "/dashboard/inventory" },
   invoice: { label: "Invoice", href: "/dashboard/finance/invoices/new" },
   project: { label: "Project", href: "/dashboard/projects?tab=new" },
   expense: { label: "Expense", href: "/dashboard/finance/expenses?tab=new" },
@@ -138,7 +154,13 @@ function Tile({
         <span
           className={cn(
             "figures block leading-none text-(--sx-ink)",
-            value.length > 9 ? "text-[28px]" : value.length > 6 ? "text-[34px]" : "text-[46px]",
+            value.length > 12
+              ? "text-[23px]"
+              : value.length > 9
+                ? "text-[28px]"
+                : value.length > 6
+                  ? "text-[34px]"
+                  : "text-[46px]",
             red && !zero && "text-[#b3262c]",
           )}
         >
@@ -283,6 +305,8 @@ export function HomeView({
   leave = null,
   followUps = null,
   onboarding = 0,
+  offering = "both",
+  shop = null,
   roleKey,
   actionsAllowed,
   today,
@@ -304,6 +328,9 @@ export function HomeView({
   onboarding?: number;
   /** My follow-ups due today or late; null when I can't see clients. */
   followUps?: { due: number; overdue: number } | null;
+  /** What the business sells: a products business leads with the shop, not tasks. */
+  offering?: Offering;
+  shop?: ShopToday | null;
   roleKey?: RoleKey;
   actionsAllowed: QuickAction[];
   today: string;
@@ -336,81 +363,114 @@ export function HomeView({
           action: { label: "See them", href: "/dashboard/finance/invoices?view=overdue" },
           red: true,
         }
-      : my && my.overdue > 0
+      : shop && shop.out > 0
         ? {
-            text: `You have ${plural(my.overdue, "overdue task")}.`,
-            action: { label: "Open tasks", href: "/dashboard/tasks" },
+            text: `${plural(shop.out, "product is", "products are")} out of stock.`,
+            action: { label: "Stock in", href: "/dashboard/inventory?state=out" },
             red: true,
           }
-        : followLate > 0
+        : shop && shop.low > 0
           ? {
-              text: `${plural(followLate, "follow-up is", "follow-ups are")} late.`,
-              action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
-              red: true,
+              text: `${plural(shop.low, "product is", "products are")} running low.`,
+              action: { label: "See stock", href: "/dashboard/inventory?state=low" },
             }
-          : toApprove > 0
+          : my && my.overdue > 0
             ? {
-                text: `${plural(toApprove, "leave request is", "leave requests are")} waiting for your answer.`,
-                action: { label: "Review", href: "/dashboard/leave" },
+                text: `You have ${plural(my.overdue, "overdue task")}.`,
+                action: { label: "Open tasks", href: "/dashboard/tasks" },
+                red: true,
               }
-            : unassigned > 0
+            : followLate > 0
               ? {
-                  text: `${plural(unassigned, "task has", "tasks have")} no one working on ${unassigned === 1 ? "it" : "them"}.`,
-                  action: { label: "Assign", href: "/dashboard/tasks?tab=open" },
+                  text: `${plural(followLate, "follow-up is", "follow-ups are")} late.`,
+                  action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
+                  red: true,
                 }
-              : onboarding > 0
+              : toApprove > 0
                 ? {
-                    text: `Welcome! ${plural(onboarding, "onboarding step")} for you to finish.`,
-                    action: { label: "Open checklist", href: "/dashboard/onboarding" },
+                    text: `${plural(toApprove, "leave request is", "leave requests are")} waiting for your answer.`,
+                    action: { label: "Review", href: "/dashboard/leave" },
                   }
-                : followDue > 0
+                : unassigned > 0
                   ? {
-                      text: `${plural(followDue, "follow-up")} to do today.`,
-                      action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
+                      text: `${plural(unassigned, "task has", "tasks have")} no one working on ${unassigned === 1 ? "it" : "them"}.`,
+                      action: { label: "Assign", href: "/dashboard/tasks?tab=open" },
                     }
-                  : dueToday > 0
+                  : onboarding > 0
                     ? {
-                        text: `${plural(dueToday, "task")} due today.`,
-                        action: { label: "Open tasks", href: "/dashboard/tasks" },
+                        text: `Welcome! ${plural(onboarding, "onboarding step")} for you to finish.`,
+                        action: { label: "Open checklist", href: "/dashboard/onboarding" },
                       }
-                    : nextMeeting
+                    : followDue > 0
                       ? {
-                          text: `Next up at ${nextMeeting.start}: ${nextMeeting.title}.`,
-                          action: {
-                            label: "Open",
-                            href: `/dashboard/calendar/events/${nextMeeting.id}`,
-                          },
+                          text: `${plural(followDue, "follow-up")} to do today.`,
+                          action: { label: "Open follow-ups", href: "/dashboard/follow-ups" },
                         }
-                      : { text: "All clear today. Nothing needs you right now." };
+                      : dueToday > 0
+                        ? {
+                            text: `${plural(dueToday, "task")} due today.`,
+                            action: { label: "Open tasks", href: "/dashboard/tasks" },
+                          }
+                        : nextMeeting
+                          ? {
+                              text: `Next up at ${nextMeeting.start}: ${nextMeeting.title}.`,
+                              action: {
+                                label: "Open",
+                                href: `/dashboard/calendar/events/${nextMeeting.id}`,
+                              },
+                            }
+                          : { text: "All clear today. Nothing needs you right now." };
   const allClear = !headline.action;
 
   // ---- 2. four numbers ----
+  const servicesToo = offering !== "products";
   const tiles = [
-    my && {
-      key: "due",
-      label: "Due today",
-      value: String(dueToday),
-      sub: my.doneToday ? `${my.doneToday} done so far` : null,
-      href: "/dashboard/tasks",
-      zero: dueToday === 0,
-    },
-    (my || s.overdueTasks) && {
-      key: "late",
-      label: "Overdue",
-      value: String(overdueTasks + lateProjects),
-      sub:
-        overdueTasks + lateProjects === 0
-          ? null
-          : [
-              overdueTasks ? plural(overdueTasks, "task") : null,
-              lateProjects ? plural(lateProjects, "project") : null,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-      href: "/dashboard/tasks?tab=open",
-      red: true,
-      zero: overdueTasks === 0 && lateProjects === 0,
-    },
+    shop &&
+      shop.takings !== null && {
+        key: "takings",
+        label: "Takings today",
+        value: formatMoney(shop.takings, shop.currency),
+        sub: shop.items ? plural(shop.items, "item") + " sold" : null,
+        href: "/dashboard/counter",
+        zero: Number(shop.takings) === 0,
+      },
+    shop &&
+      !servicesToo && {
+        key: "stock",
+        label: "Low stock",
+        value: String(shop.low + shop.out),
+        sub: shop.out ? `${shop.out} out` : null,
+        href: "/dashboard/inventory",
+        red: shop.out > 0,
+        zero: shop.low + shop.out === 0,
+      },
+    servicesToo &&
+      my && {
+        key: "due",
+        label: "Due today",
+        value: String(dueToday),
+        sub: my.doneToday ? `${my.doneToday} done so far` : null,
+        href: "/dashboard/tasks",
+        zero: dueToday === 0,
+      },
+    servicesToo &&
+      (my || s.overdueTasks) && {
+        key: "late",
+        label: "Overdue",
+        value: String(overdueTasks + lateProjects),
+        sub:
+          overdueTasks + lateProjects === 0
+            ? null
+            : [
+                overdueTasks ? plural(overdueTasks, "task") : null,
+                lateProjects ? plural(lateProjects, "project") : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+        href: "/dashboard/tasks?tab=open",
+        red: true,
+        zero: overdueTasks === 0 && lateProjects === 0,
+      },
     (leave?.toApprove != null || s.unassignedTasks != null || followUps) && {
       key: "waiting",
       label: "Waiting on you",
@@ -470,37 +530,86 @@ export function HomeView({
       <DayTimeline events={day.events} now={day.now} tasksDue={dueToday} />
     </Panel>
   ) : null;
-  const cards: Record<"tasks" | "money", React.ReactNode> = {
-    tasks: my ? (
+  const cards: Record<"shop" | "tasks" | "money", React.ReactNode> = {
+    shop: shop ? (
       <Panel
-        title="My next tasks"
-        icon={ListChecks}
-        href="/dashboard/tasks"
-        aside={
-          ringTotal > 0 ? (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-              <ProgressRing done={done} total={ringTotal} />
-              {done} of {ringTotal} done today
-            </span>
-          ) : null
-        }
+        title="Shop today"
+        icon={ShoppingBasket}
+        href={shop.takings !== null ? "/dashboard/counter" : "/dashboard/inventory"}
+        linkLabel={shop.takings !== null ? "Counter" : "Inventory"}
       >
-        {my.upcoming.length === 0 ? (
-          <p className="py-3 text-sm text-muted-foreground">Nothing due this week.</p>
-        ) : (
-          <ul className="divide-y divide-black/[0.06]">
-            {my.upcoming.slice(0, 3).map((t) => (
-              <TaskRow key={t.id} task={t} today={today} />
-            ))}
-          </ul>
-        )}
-        {weekMinutes !== null && (
-          <Link href="/dashboard/time" className="text-xs text-muted-foreground hover:underline">
-            {formatEstimate(weekMinutes)} logged this week
-          </Link>
-        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid content-start gap-1.5">
+            <p className="text-xs font-semibold text-(--sx-ink-soft) uppercase">Best sellers</p>
+            {shop.top.length === 0 ? (
+              <p className="text-sm text-(--sx-ink-soft)">No sales yet today.</p>
+            ) : (
+              <ul className="grid gap-1 text-sm">
+                {shop.top.map((t) => (
+                  <li key={t.name} className="flex justify-between gap-2">
+                    <span className="truncate">{t.name}</span>
+                    <strong className="figures font-normal">{t.sold}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="grid content-start gap-1.5">
+            <p className="text-xs font-semibold text-(--sx-ink-soft) uppercase">Running out</p>
+            {shop.short.length === 0 ? (
+              <p className="text-sm text-(--sx-ink-soft)">Stock looks fine.</p>
+            ) : (
+              <ul className="grid gap-1 text-sm">
+                {shop.short.map((t) => (
+                  <li key={t.name} className="flex justify-between gap-2">
+                    <span className="truncate">{t.name}</span>
+                    <strong
+                      className={cn(
+                        "figures font-normal",
+                        t.left <= 0 ? "text-[#b3262c]" : "text-[#8a5300]",
+                      )}
+                    >
+                      {t.left <= 0 ? "out" : `${t.left} left`}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       </Panel>
     ) : null,
+    tasks:
+      my && servicesToo ? (
+        <Panel
+          title="My next tasks"
+          icon={ListChecks}
+          href="/dashboard/tasks"
+          aside={
+            ringTotal > 0 ? (
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <ProgressRing done={done} total={ringTotal} />
+                {done} of {ringTotal} done today
+              </span>
+            ) : null
+          }
+        >
+          {my.upcoming.length === 0 ? (
+            <p className="py-3 text-sm text-muted-foreground">Nothing due this week.</p>
+          ) : (
+            <ul className="divide-y divide-black/[0.06]">
+              {my.upcoming.slice(0, 3).map((t) => (
+                <TaskRow key={t.id} task={t} today={today} />
+              ))}
+            </ul>
+          )}
+          {weekMinutes !== null && (
+            <Link href="/dashboard/time" className="text-xs text-muted-foreground hover:underline">
+              {formatEstimate(weekMinutes)} logged this week
+            </Link>
+          )}
+        </Panel>
+      ) : null,
     money: finance ? (
       <Panel title="Money" icon={Wallet} href="/dashboard/finance" linkLabel="Overview">
         <MoneyGauge
@@ -540,7 +649,11 @@ export function HomeView({
     ) : null,
   };
   const layout = layoutFor(roleKey);
-  const shown = layout.cards.filter((k) => cards[k] !== null);
+  // a products business leads with the shop; one that does both puts it beside the tasks
+  const order: ("shop" | "tasks" | "money")[] = servicesToo
+    ? [...layout.cards.slice(0, 1), "shop", ...layout.cards.slice(1)]
+    : ["shop", ...layout.cards];
+  const shown = order.filter((k) => cards[k] !== null);
   const away = leave?.offToday ?? [];
   const newItems = actionsAllowed.map((a) => NEW_ITEMS[a]);
 
@@ -650,7 +763,11 @@ export function HomeView({
           <div
             className={cn(
               "mt-8 grid grid-cols-2 gap-3",
-              tiles.length === 3 ? "lg:grid-cols-3" : tiles.length >= 4 && "lg:grid-cols-4",
+              tiles.length === 3
+                ? "lg:grid-cols-3"
+                : tiles.length === 4
+                  ? "lg:grid-cols-4"
+                  : tiles.length >= 5 && "sm:grid-cols-3 lg:grid-cols-5",
             )}
           >
             {tiles.map(({ key, ...t }) => (
