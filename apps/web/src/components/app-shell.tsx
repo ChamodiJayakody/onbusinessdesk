@@ -10,6 +10,7 @@ import {
   FolderKanban,
   House,
   ListChecks,
+  NotebookPen,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -61,6 +62,7 @@ import type { RunningTimer } from "@obd/application";
 const ICONS: Record<NavIcon, LucideIcon> = {
   home: House,
   "my-work": ListChecks,
+  "my-space": NotebookPen,
   time: Timer,
   leave: TreePalm,
   manual: BookOpen,

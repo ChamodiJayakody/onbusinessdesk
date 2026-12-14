@@ -1431,3 +1431,52 @@ export const onboardingSteps = pgTable(
     check("onboarding_steps_owner_chk", sql`${t.owner} in ('hr','person')`),
   ],
 );
+
+/**
+ * My space: each person's own to-do list in a business. Private: the database rules only let the
+ * person who wrote an item see it, not even the business's Owner.
+ */
+export const personalTodos = pgTable(
+  "personal_todos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    dueOn: date("due_on"),
+    doneAt: timestamp("done_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("personal_todos_owner_idx").on(t.orgId, t.userId),
+    check("personal_todos_text_chk", sql`length(${t.text}) between 1 and 300`),
+  ],
+);
+
+/** My space: each person's own notes in a business. Private like their to-dos. */
+export const personalNotes = pgTable(
+  "personal_notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    body: text("body").notNull().default(""),
+    pinned: boolean("pinned").notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("personal_notes_owner_idx").on(t.orgId, t.userId),
+    check("personal_notes_title_chk", sql`length(${t.title}) between 1 and 120`),
+    check("personal_notes_body_chk", sql`length(${t.body}) <= 20000`),
+  ],
+);
