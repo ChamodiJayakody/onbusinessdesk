@@ -13,7 +13,7 @@ export default async function HomePage({
   return (
     <div className="grid gap-4">
       <FormError message={error} />
-      <HomeView {...await loadHomeData(actor, org.id, access)} />
+      <HomeView {...await loadHomeData(actor, org.id, access, org.offering)} />
     </div>
   );
 }

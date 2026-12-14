@@ -12,17 +12,22 @@ import { Button } from "@/components/ui/button";
 import { initials } from "@/lib/initials";
 import { logoUrl } from "@/lib/logo-url";
 import { themeStyle } from "@/lib/theme";
+import type { Offering } from "@obd/domain";
 import { roleLabel } from "@/lib/roles";
 import { getDb } from "@/server/db";
 import { loadHomeData } from "@/server/home-data";
 import { loadMyWorkspace, requireActor } from "@/server/session";
 
 /** What a tile shows: the business's own home page, small. If it can't be loaded, just the name. */
-async function previewOf(actor: Awaited<ReturnType<typeof requireActor>>, orgId: string) {
+async function previewOf(
+  actor: Awaited<ReturnType<typeof requireActor>>,
+  orgId: string,
+  offering: Offering,
+) {
   try {
     const access = await getMyAccess(getDb(), actor, orgId);
     if (!access) return null;
-    return await loadHomeData(actor, orgId, access);
+    return await loadHomeData(actor, orgId, access, offering);
   } catch {
     return null;
   }
@@ -107,7 +112,7 @@ export default async function ChoosePage() {
     );
   }
 
-  const previews = await Promise.all(orgs.map((o) => previewOf(actor, o.id)));
+  const previews = await Promise.all(orgs.map((o) => previewOf(actor, o.id, o.offering)));
 
   return (
     <SitePage plain>
