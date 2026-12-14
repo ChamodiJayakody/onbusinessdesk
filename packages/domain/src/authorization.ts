@@ -34,8 +34,18 @@ export function resolveScope(
   grants: ReadonlySet<PermissionKey> = new Set(),
   opts: AuthzOptions = {},
 ): EffectiveScope | null {
+  return resolveScopeIn(ROLE_PERMISSIONS[role], permission, grants, opts);
+}
+
+/** The same, for any table of permissions: a built-in role's, or a custom role's. */
+export function resolveScopeIn(
+  table: Partial<Record<PermissionKey, Scope>>,
+  permission: PermissionKey,
+  grants: ReadonlySet<PermissionKey> = new Set(),
+  opts: AuthzOptions = {},
+): EffectiveScope | null {
   if (PERMISSIONS[permission].phase === "phase2" && !opts.phase2Enabled) return null;
-  const scope = ROLE_PERMISSIONS[role][permission];
+  const scope = table[permission];
   if (!scope) return null;
   if (scope === "GRANT") return grants.has(permission) ? "ALL" : null;
   return scope;
@@ -47,9 +57,17 @@ export function effectivePermissions(
   grants: ReadonlySet<PermissionKey> = new Set(),
   opts: AuthzOptions = {},
 ): Partial<Record<PermissionKey, EffectiveScope>> {
+  return effectivePermissionsIn(ROLE_PERMISSIONS[role], grants, opts);
+}
+
+export function effectivePermissionsIn(
+  table: Partial<Record<PermissionKey, Scope>>,
+  grants: ReadonlySet<PermissionKey> = new Set(),
+  opts: AuthzOptions = {},
+): Partial<Record<PermissionKey, EffectiveScope>> {
   const out: Partial<Record<PermissionKey, EffectiveScope>> = {};
   for (const key of Object.keys(PERMISSIONS) as PermissionKey[]) {
-    const scope = resolveScope(role, key, grants, opts);
+    const scope = resolveScopeIn(table, key, grants, opts);
     if (scope) out[key] = scope;
   }
   return out;

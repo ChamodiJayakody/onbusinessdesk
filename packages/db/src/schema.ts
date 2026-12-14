@@ -102,6 +102,31 @@ export const users = pgTable(
   ],
 );
 
+/**
+ * A role a business makes itself (Team & access → Roles), with its own permissions. People with one
+ * keep `member` as their built-in role, plus `custom_role_id` on their membership.
+ */
+export const customRoles = pgTable(
+  "custom_roles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    // { "<permission key>": "ALL" | "PROJ" | "OWN" | "LINKED" }, checked by the app
+    permissions: jsonb("permissions").$type<Record<string, string>>().notNull().default({}),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("custom_roles_org_name_uq").on(t.orgId, sql`lower(${t.name})`),
+    check("custom_roles_name_chk", sql`length(trim(${t.name})) between 1 and 40`),
+    check("custom_roles_description_chk", sql`length(${t.description}) <= 200`),
+  ],
+);
+
 /** Who belongs to which organisation, with which role. */
 export const memberships = pgTable(
   "memberships",
@@ -114,6 +139,8 @@ export const memberships = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     roleKey: text("role_key").notNull(), // owner | admin | finance_manager | project_manager | member | viewer
+    // a custom role, for people whose role_key is "member" (their permissions come from it)
+    customRoleId: uuid("custom_role_id").references(() => customRoles.id, { onDelete: "restrict" }),
     status: text("status").notNull().default("active"), // active | disabled
     // a photo the business adds for this person (Team & access), shown when they have none of
     // their own: data URL of a 256 x 256 PNG, checked like logos
@@ -188,6 +215,8 @@ export const invitations = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     email: text("email").notNull(), // stored lower-case
     roleKey: text("role_key").notNull(),
+    // invite with a custom role (role_key is then "member"); cleared if the role is deleted
+    customRoleId: uuid("custom_role_id").references(() => customRoles.id, { onDelete: "set null" }),
     tokenHash: text("token_hash").notNull(),
     // The link's secret, kept so admins can copy the link again later. Joining also needs the
     // one-time access code (codeHash), which is never stored readable.

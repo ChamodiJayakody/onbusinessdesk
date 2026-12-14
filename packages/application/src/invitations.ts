@@ -8,6 +8,7 @@ import {
 } from "node:crypto";
 import {
   auditEvents,
+  customRoles,
   invitations,
   memberships,
   organizations,
@@ -17,11 +18,12 @@ import {
   type Db,
   type Tx,
 } from "@obd/db";
-import { canAssignRole, isRoleKey, ROLE_KEYS, type RoleKey } from "@obd/domain";
+import { isRoleKey, roleChoiceOf, type RoleKey } from "@obd/domain";
 import { and, count, eq, gt, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize, loadMember } from "./authorization";
 import { AppError } from "./errors";
+import { resolveRoleChoice } from "./custom-roles";
 import { autoStartOnboarding } from "./onboarding-template-core";
 import type { Actor } from "./organizations";
 
@@ -134,7 +136,8 @@ export async function seatsUsed(tx: Tx, orgId: string): Promise<number> {
 
 export const inviteMemberInput = z.object({
   email: z.email("Enter a valid email address").transform((e) => e.trim().toLowerCase()),
-  roleKey: z.enum(ROLE_KEYS),
+  /** A built-in role ("member", …) or one of the business's own ("custom:<id>"). */
+  roleKey: z.string(),
 });
 
 export async function inviteMember(db: Db, actor: Actor, orgId: string, input: unknown) {
@@ -146,10 +149,9 @@ export async function inviteMember(db: Db, actor: Actor, orgId: string, input: u
     if (!parsed.success) {
       throw new AppError("VALIDATION", parsed.error.issues[0]?.message ?? "Invalid input");
     }
-    const { email, roleKey } = parsed.data;
-    if (!canAssignRole(me.roleKey, roleKey)) {
-      throw new AppError("FORBIDDEN", "You can't give someone that role.");
-    }
+    const { email } = parsed.data;
+    const choice = await resolveRoleChoice(tx, me, orgId, parsed.data.roleKey);
+    const roleKey = choice.roleKey;
 
     const [existing] = await tx
       .select({ id: memberships.id, status: memberships.status })
@@ -212,6 +214,7 @@ export async function inviteMember(db: Db, actor: Actor, orgId: string, input: u
       orgId,
       email,
       roleKey,
+      customRoleId: choice.customRoleId,
       tokenHash: sha256(secret),
       linkSecret: secret,
       invitedBy: actor.userId,
@@ -224,7 +227,7 @@ export async function inviteMember(db: Db, actor: Actor, orgId: string, input: u
       action: "member.invited",
       entityType: "invitation",
       entityId: invitationId,
-      data: { email, roleKey },
+      data: { email, roleKey, customRole: choice.name },
     });
 
     // The token goes in the link. Its secret is kept so the link can be copied again from the Team
@@ -240,6 +243,9 @@ export type MemberRow = {
   email: string;
   fullName: string | null;
   roleKey: string;
+  /** Their custom role, if they have one (its name is shown instead of "Member"). */
+  customRoleId: string | null;
+  roleName: string | null;
   status: string;
 };
 
@@ -253,10 +259,13 @@ export async function listMembers(db: Db, actor: Actor, orgId: string): Promise<
         email: users.email,
         fullName: users.fullName,
         roleKey: memberships.roleKey,
+        customRoleId: memberships.customRoleId,
+        roleName: customRoles.name,
         status: memberships.status,
       })
       .from(memberships)
       .innerJoin(users, eq(users.id, memberships.userId))
+      .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
       .where(eq(memberships.orgId, orgId))
       .orderBy(memberships.createdAt);
     if (scope === "ALL") return rows;
@@ -292,12 +301,14 @@ export async function listPendingInvitations(db: Db, actor: Actor, orgId: string
         id: invitations.id,
         email: invitations.email,
         roleKey: invitations.roleKey,
+        roleName: customRoles.name,
         expiresAt: invitations.expiresAt,
         linkSecret: invitations.linkSecret,
         hasCode: sql<boolean>`${invitations.codeHash} is not null`,
         codeLocked: sql<boolean>`${invitations.codeAttempts} >= ${MAX_CODE_TRIES}`,
       })
       .from(invitations)
+      .leftJoin(customRoles, eq(customRoles.id, invitations.customRoleId))
       .where(
         and(
           eq(invitations.orgId, orgId),
@@ -363,7 +374,11 @@ export async function generateInvitationCode(
       throw new AppError("NOT_FOUND", "Invitation not found.");
 
     const [inv] = await tx
-      .select({ email: invitations.email, roleKey: invitations.roleKey })
+      .select({
+        email: invitations.email,
+        roleKey: invitations.roleKey,
+        customRoleId: invitations.customRoleId,
+      })
       .from(invitations)
       .where(
         and(
@@ -376,9 +391,12 @@ export async function generateInvitationCode(
       .for("update");
     if (!inv) throw new AppError("NOT_FOUND", "Invitation not found, expired or already used.");
     // same rule as inviting: you can't hand out access to a role you couldn't give
-    if (!isRoleKey(inv.roleKey) || !canAssignRole(me.roleKey, inv.roleKey)) {
-      throw new AppError("FORBIDDEN", "You can't give someone that role.");
-    }
+    await resolveRoleChoice(
+      tx,
+      me,
+      orgId,
+      inv.customRoleId ? roleChoiceOf(inv.customRoleId) : inv.roleKey,
+    );
 
     const code = makeCode();
     await tx
@@ -444,7 +462,15 @@ export async function renewInvitationLink(
 // ---------- accept ----------
 
 export type InvitePreview =
-  | { status: "ok"; orgName: string; roleKey: RoleKey; email: string; needsCode: boolean }
+  | {
+      status: "ok";
+      orgName: string;
+      roleKey: RoleKey;
+      /** The business's own role they are invited with, if any. */
+      roleName: string | null;
+      email: string;
+      needsCode: boolean;
+    }
   | { status: "invalid" | "expired" | "used" | "wrong_email"; email?: string };
 
 /** `actor` null = someone with no account yet (the join page); any email is then accepted here. */
@@ -470,6 +496,12 @@ async function readInvite(tx: Tx, actor: Actor | null, token: string, lock = fal
     .select({ name: organizations.name })
     .from(organizations)
     .where(eq(organizations.id, t.orgId));
+  const [custom] = inv.customRoleId
+    ? await tx
+        .select({ name: customRoles.name })
+        .from(customRoles)
+        .where(eq(customRoles.id, inv.customRoleId))
+    : [];
   return {
     inv,
     orgId: t.orgId,
@@ -477,6 +509,7 @@ async function readInvite(tx: Tx, actor: Actor | null, token: string, lock = fal
       status: "ok",
       orgName: org?.name ?? "",
       roleKey: inv.roleKey,
+      roleName: custom?.name ?? null,
       email: inv.email,
       needsCode: inv.codeHash !== null,
     } as InvitePreview,
@@ -556,7 +589,12 @@ export async function acceptInvitation(
         throw new AppError("FORBIDDEN", "Your access to this business was removed. Ask the Owner.");
       }
       if (!existing) {
-        await tx.insert(memberships).values({ orgId, userId: actor.userId, roleKey: inv.roleKey });
+        await tx.insert(memberships).values({
+          orgId,
+          userId: actor.userId,
+          roleKey: inv.roleKey,
+          customRoleId: inv.customRoleId,
+        });
         await autoStartOnboarding(tx, orgId, actor.userId);
       }
 
@@ -588,7 +626,7 @@ export async function acceptInvitation(
 // ---------- join (a person with no account yet) ----------
 
 export type JoinCheck =
-  | { status: "ok"; orgName: string; roleKey: RoleKey; email: string }
+  | { status: "ok"; orgName: string; roleKey: RoleKey; roleName: string | null; email: string }
   | { status: "invalid" | "expired" | "used" | "no_code" | "bad_code" | "locked"; message: string };
 
 const NIL_USER = "00000000-0000-0000-0000-000000000000";
@@ -621,6 +659,7 @@ export async function verifyJoinCode(db: Db, token: string, code: string): Promi
       status: "ok",
       orgName: r.preview.orgName,
       roleKey: r.preview.roleKey,
+      roleName: r.preview.roleName,
       email: r.preview.email,
     };
   });

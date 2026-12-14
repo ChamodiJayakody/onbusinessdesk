@@ -1,5 +1,6 @@
 import {
   auditEvents,
+  customRoles,
   departments,
   memberships,
   onboardingChecklists,
@@ -137,6 +138,8 @@ export type StaffRow = {
   person: Person;
   email: string;
   roleKey: string;
+  /** Their custom role's name, if they have one. */
+  roleName: string | null;
   jobTitle: string | null;
   department: { id: string; name: string } | null;
   manager: Person | null;
@@ -176,6 +179,7 @@ function directoryQuery(tx: Tx, orgId: string) {
       fullName: users.fullName,
       email: users.email,
       roleKey: memberships.roleKey,
+      roleName: customRoles.name,
       jobTitle: staffProfiles.jobTitle,
       departmentId: departments.id,
       departmentName: departments.name,
@@ -188,6 +192,7 @@ function directoryQuery(tx: Tx, orgId: string) {
     })
     .from(memberships)
     .innerJoin(users, eq(users.id, memberships.userId))
+    .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
     .leftJoin(
       staffProfiles,
       and(eq(staffProfiles.orgId, memberships.orgId), eq(staffProfiles.userId, users.id)),
@@ -204,6 +209,7 @@ function toStaffRow(r: DirRow, today: string): StaffRow {
     person: { userId: r.userId, name: displayName(r.fullName, r.email) },
     email: r.email,
     roleKey: r.roleKey,
+    roleName: r.roleName,
     jobTitle: r.jobTitle,
     department:
       r.departmentId && r.departmentName ? { id: r.departmentId, name: r.departmentName } : null,

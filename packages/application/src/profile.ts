@@ -1,4 +1,4 @@
-import { memberships, organizations, users, withTenant, type Db } from "@obd/db";
+import { customRoles, memberships, organizations, users, withTenant, type Db } from "@obd/db";
 import { and, asc, eq } from "drizzle-orm";
 import { checkLogoDataUrl } from "@obd/domain";
 import { z } from "zod";
@@ -16,6 +16,7 @@ export type MyBusiness = {
   id: string;
   name: string;
   roleKey: string;
+  roleName: string | null;
   joinedAt: Date;
 };
 
@@ -47,10 +48,12 @@ export async function getMyProfile(db: Db, actor: Actor): Promise<MyProfile> {
         id: organizations.id,
         name: organizations.name,
         roleKey: memberships.roleKey,
+        roleName: customRoles.name,
         joinedAt: memberships.createdAt,
       })
       .from(memberships)
       .innerJoin(organizations, eq(organizations.id, memberships.orgId))
+      .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
       .where(and(eq(memberships.userId, actor.userId), eq(memberships.status, "active")))
       .orderBy(asc(memberships.createdAt));
     return {

@@ -6,11 +6,20 @@ import {
   grantablePermissions,
   listMemberGrants,
   listMembers,
+  listCustomRoles,
   listPendingInvitations,
   memberPhotoState,
   type MemberRow,
 } from "@obd/application";
-import { canAssignRole, isRoleKey, PERMISSIONS, ROLE_KEYS } from "@obd/domain";
+import {
+  canAssignCustomRole,
+  canAssignRole,
+  isRoleKey,
+  PERMISSIONS,
+  permissionsWithin,
+  ROLE_KEYS,
+  roleChoiceOf,
+} from "@obd/domain";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROLE_LABELS, roleLabel } from "@/lib/roles";
@@ -62,22 +71,37 @@ export default async function MembersPage({
       : "members";
   const view = await listView(sp.view, "members");
 
-  const [members, invites, grants] = await Promise.all([
+  const [members, invites, grants, customRoles] = await Promise.all([
     listMembers(db, actor, org.id),
     canInvite ? listPendingInvitations(db, actor, org.id) : null,
     can("iam.permission.grant_sensitive") ? listMemberGrants(db, actor, org.id) : null,
+    listCustomRoles(db, actor, org.id),
   ]);
   const canSetPhoto = can("iam.member.change_role");
   const photoFor = canSetPhoto ? members.find((m) => m.userId === sp.photo) : undefined;
   const photoState = photoFor ? await memberPhotoState(db, actor, org.id, photoFor.userId) : null;
-  const assignable = ROLE_KEYS.filter((r) => canAssignRole(access.roleKey, r)).map((r) => ({
-    key: r,
-    label: ROLE_LABELS[r],
-  }));
+  // Roles I can give: built-in ones, then the business's own. The server checks again.
+  const mine = access.customRole;
+  const assignable = [
+    ...ROLE_KEYS.filter((r) =>
+      mine ? r === "member" || r === "viewer" : canAssignRole(access.roleKey, r),
+    ).map((r) => ({ key: r as string, label: ROLE_LABELS[r] })),
+    ...customRoles
+      .filter((c) =>
+        mine
+          ? permissionsWithin(c.permissions, access.permissions)
+          : canAssignCustomRole(access.roleKey, c.permissions),
+      )
+      .map((c) => ({ key: roleChoiceOf(c.id), label: c.name })),
+  ];
+  const roleOf = (m: MemberRow) => roleLabel(m.roleKey, m.roleName);
 
   // The buttons only appear where the action is allowed. The server checks again on every click.
   const canManage = (m: MemberRow) =>
-    m.userId !== actor.userId && (access.roleKey === "owner" || m.roleKey !== "owner");
+    m.userId !== actor.userId &&
+    (mine
+      ? m.roleKey === "viewer" || m.roleKey === "member"
+      : access.roleKey === "owner" || (access.roleKey === "admin" && m.roleKey !== "owner"));
   const href = (t: Tab) => (t === "members" ? "/dashboard/members" : `/dashboard/members?tab=${t}`);
   const tabs: SectionTab[] = [
     { key: "members", label: "Members", href: href("members"), count: members.length },
@@ -89,24 +113,32 @@ export default async function MembersPage({
             href: href("pending"),
             count: invites.pending.length,
           },
-          { key: "invite", label: "Invite someone", href: href("invite"), create: true },
         ]
       : []),
+    { key: "roles", label: "Roles", href: "/dashboard/members/roles", count: customRoles.length },
+    ...(invites
+      ? [{ key: "invite", label: "Invite someone", href: href("invite"), create: true }]
+      : []),
   ];
-  const shown = members.filter((m) => matches(sp.q, m.fullName, m.email, roleLabel(m.roleKey)));
+  const shown = members.filter((m) => matches(sp.q, m.fullName, m.email, roleOf(m)));
 
   const roleControl = (m: MemberRow) =>
     canManage(m) && can("iam.member.change_role") ? (
       <details className="group">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 [&::-webkit-details-marker]:hidden">
-          <span>{roleLabel(m.roleKey)}</span>
+          <span>{roleOf(m)}</span>
           <span className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground group-open:hidden hover:bg-muted hover:text-foreground">
             <Pencil className="size-3" aria-hidden /> Change
           </span>
         </summary>
         <form action={changeRoleAction} className="mt-2 flex items-center gap-2">
           <input type="hidden" name="userId" value={m.userId} />
-          <select name="roleKey" defaultValue={m.roleKey} aria-label="Role" className={selectClass}>
+          <select
+            name="roleKey"
+            defaultValue={m.customRoleId ? roleChoiceOf(m.customRoleId) : m.roleKey}
+            aria-label="Role"
+            className={selectClass}
+          >
             {assignable.map((r) => (
               <option key={r.key} value={r.key}>
                 {r.label}
@@ -117,7 +149,7 @@ export default async function MembersPage({
         </form>
       </details>
     ) : (
-      <span>{roleLabel(m.roleKey)}</span>
+      <span>{roleOf(m)}</span>
     );
 
   const statusControl = (m: MemberRow) =>
@@ -144,7 +176,11 @@ export default async function MembersPage({
 
   const grantsFor = (m: MemberRow) => {
     const grantable =
-      grants && m.status === "active" && isRoleKey(m.roleKey) && m.userId !== actor.userId
+      grants &&
+      m.status === "active" &&
+      !m.customRoleId &&
+      isRoleKey(m.roleKey) &&
+      m.userId !== actor.userId
         ? grantablePermissions(m.roleKey)
         : [];
     if (grantable.length === 0) return null;
@@ -272,7 +308,8 @@ export default async function MembersPage({
                     <span className="font-semibold">{i.email}</span>
                     <span className="text-muted-foreground">
                       {" "}
-                      · {roleLabel(i.roleKey)} · expires {i.expiresAt.toISOString().slice(0, 10)}
+                      · {roleLabel(i.roleKey, i.roleName)} · expires{" "}
+                      {i.expiresAt.toISOString().slice(0, 10)}
                     </span>
                   </p>
                   <form action={revokeInvitationAction}>

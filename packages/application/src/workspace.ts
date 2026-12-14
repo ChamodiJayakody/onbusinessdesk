@@ -1,4 +1,5 @@
 import {
+  customRoles,
   memberPermissionGrants,
   memberships,
   organizations,
@@ -8,10 +9,12 @@ import {
   type Db,
 } from "@obd/db";
 import {
-  effectivePermissions,
+  cleanCustomPermissions,
+  effectivePermissionsIn,
   isPermissionKey,
   isRoleKey,
   normalizeDepartments,
+  ROLE_PERMISSIONS,
   type DepartmentKey,
 } from "@obd/domain";
 import { and, asc, eq, sql } from "drizzle-orm";
@@ -29,6 +32,8 @@ export type WorkspaceOrg = {
   id: string;
   name: string;
   roleKey: string;
+  /** The business's own role I have there, if any. */
+  roleName: string | null;
   /** The plan the business is on (starter, growth, business). */
   planKey: string;
   primaryColor: string | null;
@@ -76,6 +81,7 @@ export async function loadWorkspace(
         id: organizations.id,
         name: organizations.name,
         roleKey: memberships.roleKey,
+        customRoleName: customRoles.name,
         planKey: organizations.planKey,
         offering: organizations.offering,
         primaryColor: organizations.primaryColor,
@@ -92,6 +98,7 @@ export async function loadWorkspace(
         and(eq(memberships.userId, users.id), eq(memberships.status, "active")),
       )
       .leftJoin(organizations, eq(organizations.id, memberships.orgId))
+      .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
       .where(eq(users.id, actor.userId))
       .orderBy(asc(memberships.createdAt));
 
@@ -104,6 +111,7 @@ export async function loadWorkspace(
               id: r.id,
               name: r.name,
               roleKey: r.roleKey,
+              roleName: r.customRoleName,
               planKey: r.planKey,
               offering: isOffering(r.offering) ? r.offering : "both",
               primaryColor: r.primaryColor,
@@ -132,11 +140,15 @@ export async function loadWorkspace(
     const [m] = await tx
       .select({
         roleKey: memberships.roleKey,
+        customId: customRoles.id,
+        customName: customRoles.name,
+        customPermissions: customRoles.permissions,
         grants: sql<
           string[]
         >`coalesce((select array_agg(g.permission_key) from ${memberPermissionGrants} g where g.org_id = ${org.id} and g.user_id = ${actor.userId}), '{}')`,
       })
       .from(memberships)
+      .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
       .where(
         and(
           eq(memberships.orgId, org.id),
@@ -158,7 +170,14 @@ export async function loadWorkspace(
     const grants = new Set(m.grants.filter(isPermissionKey));
     const access: Access = {
       roleKey: m.roleKey,
-      permissions: effectivePermissions(m.roleKey, grants, AUTHZ_OPTIONS),
+      customRole: m.customId ? { id: m.customId, name: m.customName! } : null,
+      permissions: effectivePermissionsIn(
+        m.customId
+          ? cleanCustomPermissions(m.customPermissions ?? {})
+          : ROLE_PERMISSIONS[m.roleKey],
+        grants,
+        AUTHZ_OPTIONS,
+      ),
     };
     const [runningTimer, unreadChat, names] = await Promise.all([
       loadRunningTimer(tx, org.id, actor.userId),

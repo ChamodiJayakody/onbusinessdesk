@@ -9,7 +9,14 @@ import { roleLabel } from "@/lib/roles";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
-export type Business = { id: string; name: string; roleKey: string; logoUrl?: string | null };
+export type Business = {
+  id: string;
+  name: string;
+  roleKey: string;
+  /** Their custom role's name in that business, if any. */
+  roleName?: string | null;
+  logoUrl?: string | null;
+};
 
 /** Each business gets its own tile colour, always the same one for the same name. */
 const TILES = [
@@ -146,7 +153,7 @@ export function AccountMenu({
                   <span className="grid min-w-0 flex-1">
                     <span className="truncate font-bold">{b.name}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {roleLabel(b.roleKey)}
+                      {roleLabel(b.roleKey, b.roleName)}
                     </span>
                   </span>
                   {isCurrent && <Check className="size-[18px] text-primary" strokeWidth={2.6} />}
@@ -224,7 +231,7 @@ export function AccountMenu({
         <span className={cn("grid min-w-0 flex-1", compact && "sr-only")}>
           <span className="truncate text-[13px] font-bold">{current.name}</span>
           <span className="truncate text-xs text-frame-foreground">
-            {roleLabel(current.roleKey)}
+            {roleLabel(current.roleKey, current.roleName)}
           </span>
         </span>
         {!compact && <ChevronsUpDown className="size-4 text-frame-foreground" aria-hidden />}

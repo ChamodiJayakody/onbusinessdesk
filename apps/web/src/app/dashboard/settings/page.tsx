@@ -144,7 +144,7 @@ export default async function SettingsPage({
           </Card>
           <details className="rounded-lg border bg-card p-4">
             <summary className="cursor-pointer text-sm font-semibold">
-              Your access: {roleLabel(access.roleKey)}
+              Your access: {roleLabel(access.roleKey, access.customRole?.name)}
             </summary>
             <ul className="mt-3 grid gap-1 font-mono text-xs">
               {Object.entries(access.permissions).map(([key, scope]) => (
