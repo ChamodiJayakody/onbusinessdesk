@@ -62,6 +62,7 @@ describe.skipIf(!url)("custom roles", () => {
 
     // the member becomes a Cashier: those permissions instead of a Member's
     await changeMemberRole(db, t.owner, t.orgId, t.member.userId, { roleKey: roleChoiceOf(id) });
+    expect((await listCustomRoles(db, t.owner, t.orgId))[0]!.people).toBe(1);
     const a = (await access(t.member, t.orgId))!;
     expect(a.customRole).toEqual({ id, name: "Cashier" });
     expect(a.roleKey).toBe("member");

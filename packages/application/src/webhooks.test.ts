@@ -81,24 +81,16 @@ describe.skipIf(!url)("webhooks", () => {
   it("sends signed events to the endpoints that listen for them", async () => {
     const t = await makeTeam(db, "admin", "member");
     expect(
-      await code(
-        createWebhook(db, t.member, t.orgId, {
-          url: "https://a.example.com",
-          events: ["task.created"],
-        }),
-      ),
-    ).toBe("FORBIDDEN");
-    expect(
-      await code(createWebhook(db, t.owner, t.orgId, { url: "https://a.example.com", events: [] })),
+      await code(createWebhook(db, t.orgId, { url: "https://a.example.com", events: [] })),
     ).toBe("VALIDATION");
 
-    const tasksHook = await createWebhook(db, t.admin, t.orgId, {
+    const tasksHook = await createWebhook(db, t.orgId, {
       url: "https://a.example.com/hook",
       description: "Task board",
       events: ["task.created", "task.completed", "not.an.event"],
     });
     expect(tasksHook.secret).toMatch(/^whsec_/);
-    const contactsHook = await createWebhook(db, t.owner, t.orgId, {
+    const contactsHook = await createWebhook(db, t.orgId, {
       url: "https://b.example.com/hook",
       events: ["contact.created"],
     });
@@ -132,7 +124,7 @@ describe.skipIf(!url)("webhooks", () => {
     const toB = r.calls.filter((c) => c.url === "https://b.example.com/hook");
     expect(toB.map((c) => JSON.parse(c.body).data.name)).toEqual(["Sarasavi"]);
 
-    const list = await listWebhooks(db, t.owner, t.orgId);
+    const list = await listWebhooks(db, t.orgId);
     expect(list.map((w) => w.events)).toEqual([
       ["task.created", "task.completed"],
       ["contact.created"],
@@ -141,8 +133,8 @@ describe.skipIf(!url)("webhooks", () => {
     expect(JSON.stringify(list)).not.toContain(tasksHook.secret); // never shown again
 
     // a new secret signs from now on
-    const rolled = await rollWebhookSecret(db, t.owner, t.orgId, contactsHook.id);
-    await sendTestWebhook(db, t.owner, t.orgId, contactsHook.id);
+    const rolled = await rollWebhookSecret(db, t.orgId, contactsHook.id);
+    await sendTestWebhook(db, t.orgId, contactsHook.id);
     const r2 = receiver();
     await deliverDue(db, t.orgId, r2.opts);
     const ping = r2.calls[0]!;
@@ -153,7 +145,7 @@ describe.skipIf(!url)("webhooks", () => {
 
   it("retries failures later, then gives up; a turned-off webhook gets nothing", async () => {
     const t = await makeTeam(db);
-    const hook = await createWebhook(db, t.owner, t.orgId, {
+    const hook = await createWebhook(db, t.orgId, {
       url: "https://c.example.com/hook",
       events: ["contact.created"],
     });
@@ -161,7 +153,7 @@ describe.skipIf(!url)("webhooks", () => {
 
     const r = receiver([500]);
     await deliverDue(db, t.orgId, r.opts);
-    let [d] = (await listWebhooks(db, t.owner, t.orgId))[0]!.recent;
+    let [d] = (await listWebhooks(db, t.orgId))[0]!.recent;
     expect(d).toMatchObject({ status: "pending", attempts: 1, lastStatusCode: 500 });
     expect(d!.lastError).toBe("The address answered 500");
     // not due yet: the next try is a minute away
@@ -177,32 +169,32 @@ describe.skipIf(!url)("webhooks", () => {
       await dueNow();
       await deliverDue(db, t.orgId, receiver([503]).opts);
     }
-    [d] = (await listWebhooks(db, t.owner, t.orgId))[0]!.recent;
+    [d] = (await listWebhooks(db, t.orgId))[0]!.recent;
     expect(d!.status).toBe("failed");
-    await retryWebhookDelivery(db, t.owner, t.orgId, d!.id);
+    await retryWebhookDelivery(db, t.orgId, d!.id);
     const ok = receiver([204]);
     expect(await deliverDue(db, t.orgId, ok.opts)).toBe(1);
-    [d] = (await listWebhooks(db, t.owner, t.orgId))[0]!.recent;
+    [d] = (await listWebhooks(db, t.orgId))[0]!.recent;
     expect(d!.status).toBe("delivered");
 
     // turned off: new events aren't queued for it
-    await setWebhookEnabled(db, t.owner, t.orgId, hook.id, false);
+    await setWebhookEnabled(db, t.orgId, hook.id, false);
     await createContact(db, t.owner, t.orgId, { name: "Another", kind: "client" });
     expect(await deliverDue(db, t.orgId, ok.opts)).toBe(0);
-    expect(await code(sendTestWebhook(db, t.owner, t.orgId, hook.id))).toBe("VALIDATION");
+    expect(await code(sendTestWebhook(db, t.orgId, hook.id))).toBe("VALIDATION");
 
     // a private address is refused when sending too
-    await setWebhookEnabled(db, t.owner, t.orgId, hook.id, true);
-    await updateWebhook(db, t.owner, t.orgId, hook.id, {
+    await setWebhookEnabled(db, t.orgId, hook.id, true);
+    await updateWebhook(db, t.orgId, hook.id, {
       url: "https://c.example.com/hook",
       events: ["contact.created"],
     });
-    await sendTestWebhook(db, t.owner, t.orgId, hook.id);
+    await sendTestWebhook(db, t.orgId, hook.id);
     await deliverDue(db, t.orgId, { ...ok.opts, hostIsPublic: async () => false });
-    [d] = (await listWebhooks(db, t.owner, t.orgId))[0]!.recent;
+    [d] = (await listWebhooks(db, t.orgId))[0]!.recent;
     expect(d!.lastError).toBe("The address points to a private network");
 
-    await deleteWebhook(db, t.owner, t.orgId, hook.id);
-    expect(await listWebhooks(db, t.owner, t.orgId)).toEqual([]);
+    await deleteWebhook(db, t.orgId, hook.id);
+    expect(await listWebhooks(db, t.orgId)).toEqual([]);
   });
 });
