@@ -1,5 +1,5 @@
 import { customRoles, memberships, organizations, users, withTenant, type Db } from "@obd/db";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { checkLogoDataUrl } from "@obd/domain";
 import { z } from "zod";
 import { AppError } from "./errors";
@@ -88,6 +88,36 @@ export async function updateMyProfile(db: Db, actor: Actor, input: unknown): Pro
       .insert(users)
       .values({ id: actor.userId, email: actor.email, fullName })
       .onConflictDoUpdate({ target: users.id, set: { fullName, updatedAt: new Date() } }),
+  );
+}
+
+/** A sign-in email someone could move to: a valid address that isn't their current one. */
+export function checkNewEmail(current: string, input: unknown): string {
+  const email = parseInput(
+    z.object({
+      email: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .pipe(z.email("Enter a valid email address").max(254, "That email is too long")),
+    }),
+    input,
+  ).email;
+  if (email === current.toLowerCase())
+    throw new AppError("VALIDATION", "That is already your sign-in email.");
+  return email;
+}
+
+/**
+ * After a sign-in email change is confirmed, the app's own record follows it (it is shown to the
+ * team and used to match invitations). Does nothing when it already matches.
+ */
+export async function syncMyEmail(db: Db, actor: Actor): Promise<void> {
+  await withTenant(db, { orgId: null, userId: actor.userId }, (tx) =>
+    tx
+      .update(users)
+      .set({ email: actor.email, updatedAt: new Date() })
+      .where(and(eq(users.id, actor.userId), sql`${users.email} <> ${actor.email}`)),
   );
 }
 

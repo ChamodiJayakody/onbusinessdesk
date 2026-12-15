@@ -817,6 +817,8 @@ export const invoiceLines = pgTable(
     taxRateBp: integer("tax_rate_bp").notNull().default(0), // 18 % → 1800
     subtotalMinor: bigint("subtotal_minor", { mode: "bigint" }).notNull(),
     taxMinor: bigint("tax_minor", { mode: "bigint" }).notNull(),
+    /** The product or service the line was picked from (products come out of stock on issue). */
+    itemId: uuid("item_id").references(() => items.id, { onDelete: "set null" }),
   },
   (t) => [
     index("invoice_lines_invoice_idx").on(t.invoiceId, t.position),
@@ -866,6 +868,57 @@ export const items = pgTable(
 );
 
 /**
+ * A sale at the counter: one customer's basket, paid in one go. Its lines are item_sales rows.
+ * The money is one income record (after any discount). Undoing the sale undoes every line and
+ * its income record, and puts the stock back. Numbered R-000001, R-000002… per business.
+ */
+export const counterReceipts = pgTable(
+  "counter_receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    /** A client the sale is for (optional; walk-in customers have none). */
+    contactId: uuid("contact_id").references(() => contacts.id, { onDelete: "set null" }),
+    /** cash | card | bank_transfer | online | other */
+    paymentMethod: text("payment_method").notNull().default("cash"),
+    /** The lines added up, tax included, before the discount. */
+    subtotalMinor: bigint("subtotal_minor", { mode: "bigint" }).notNull(),
+    discountMinor: bigint("discount_minor", { mode: "bigint" })
+      .notNull()
+      .default(sql`0`),
+    totalMinor: bigint("total_minor", { mode: "bigint" }).notNull(),
+    /** Cash handed over, when paid in cash and entered (the change is this minus the total). */
+    tenderedMinor: bigint("tendered_minor", { mode: "bigint" }),
+    currency: char("currency", { length: 3 }).notNull(),
+    soldOn: date("sold_on").notNull(),
+    note: text("note"),
+    financeEntryId: uuid("finance_entry_id").references(() => financeEntries.id, {
+      onDelete: "set null",
+    }),
+    createdBy: uuid("created_by").notNull(),
+    createdAt: createdAt(),
+    undoneAt: timestamp("undone_at", { withTimezone: true }),
+    undoneBy: uuid("undone_by"),
+  },
+  (t) => [
+    uniqueIndex("counter_receipts_org_seq_uq").on(t.orgId, t.seq),
+    index("counter_receipts_org_day_idx").on(t.orgId, t.soldOn),
+    check(
+      "counter_receipts_method_chk",
+      sql`${t.paymentMethod} in ('cash','card','bank_transfer','online','other')`,
+    ),
+    check(
+      "counter_receipts_money_chk",
+      sql`${t.subtotalMinor} >= 0 and ${t.discountMinor} >= 0 and ${t.discountMinor} <= ${t.subtotalMinor} and ${t.totalMinor} = ${t.subtotalMinor} - ${t.discountMinor} and (${t.tenderedMinor} is null or ${t.tenderedMinor} >= ${t.totalMinor})`,
+    ),
+    check("counter_receipts_note_chk", sql`length(${t.note}) <= 300`),
+  ],
+);
+
+/**
  * A sale at the counter ("sold 3 of this book"). Each one is also an income record (the money)
  * and, once stock is kept, a stock movement. Undoing a sale removes its income record too.
  */
@@ -876,6 +929,12 @@ export const itemSales = pgTable(
     orgId: uuid("org_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    /** The sale (basket) this line belongs to. */
+    receiptId: uuid("receipt_id")
+      .notNull()
+      .references(() => counterReceipts.id, { onDelete: "cascade" }),
+    /** Its place on the receipt (1, 2, 3…). */
+    line: integer("line").notNull().default(1),
     itemId: uuid("item_id")
       .notNull()
       .references(() => items.id, { onDelete: "restrict" }),
@@ -895,6 +954,7 @@ export const itemSales = pgTable(
   },
   (t) => [
     index("item_sales_org_item_idx").on(t.orgId, t.itemId),
+    index("item_sales_receipt_idx").on(t.receiptId),
     index("item_sales_org_day_idx").on(t.orgId, t.soldOn),
     check("item_sales_quantity_chk", sql`${t.quantity} between 1 and 100000`),
     check("item_sales_money_chk", sql`${t.unitPriceMinor} >= 0 and ${t.totalMinor} >= 0`),
@@ -903,7 +963,7 @@ export const itemSales = pgTable(
 
 /**
  * Every change to a product's stock: received (in), sold at the counter (sale), a sale undone
- * (undo), or corrected by hand (adjust: a recount, damage, loss). Stock on hand is the sum of
+ * (undo), sold on an invoice (invoice), or corrected by hand (adjust: a recount, damage, loss). Stock on hand is the sum of
  * the quantities, so history and the count can never disagree.
  */
 export const stockMoves = pgTable(
@@ -916,7 +976,7 @@ export const stockMoves = pgTable(
     itemId: uuid("item_id")
       .notNull()
       .references(() => items.id, { onDelete: "restrict" }),
-    kind: text("kind").notNull(), // in | sale | undo | adjust
+    kind: text("kind").notNull(), // in | sale | undo | adjust | invoice
     /** Positive adds stock, negative takes it out. */
     quantity: integer("quantity").notNull(),
     movedOn: date("moved_on").notNull(),
@@ -929,12 +989,15 @@ export const stockMoves = pgTable(
       onDelete: "set null",
     }),
     saleId: uuid("sale_id").references(() => itemSales.id, { onDelete: "set null" }),
+    /** Sold on an invoice: taken out when it is issued, put back (kind undo) if it is voided. */
+    invoiceId: uuid("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
     createdBy: uuid("created_by").notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     index("stock_moves_org_item_idx").on(t.orgId, t.itemId),
-    check("stock_moves_kind_chk", sql`${t.kind} in ('in','sale','undo','adjust')`),
+    check("stock_moves_kind_chk", sql`${t.kind} in ('in','sale','undo','adjust','invoice')`),
+    index("stock_moves_invoice_idx").on(t.invoiceId),
     check("stock_moves_quantity_chk", sql`${t.quantity} <> 0 and abs(${t.quantity}) <= 1000000`),
     check("stock_moves_cost_chk", sql`${t.costMinor} >= 0`),
   ],
@@ -1010,6 +1073,8 @@ export const quoteLines = pgTable(
     taxRateBp: integer("tax_rate_bp").notNull().default(0),
     subtotalMinor: bigint("subtotal_minor", { mode: "bigint" }).notNull(),
     taxMinor: bigint("tax_minor", { mode: "bigint" }).notNull(),
+    /** The product or service the line was picked from; carried onto the invoice. */
+    itemId: uuid("item_id").references(() => items.id, { onDelete: "set null" }),
   },
   (t) => [
     index("quote_lines_quote_idx").on(t.quoteId, t.position),

@@ -114,8 +114,8 @@ function ActiveTab() {
 }
 
 /**
- * A department in the narrow rail (e.g. Finance & Accounting). Resting the pointer on the rail opens
- * the full sidebar; clicking a department opens it at once. It shows the active tab when the current
+ * A department in the narrow rail (e.g. Finance & Accounting). Clicking it opens the full sidebar
+ * so one of its pages can be picked. It shows the active tab when the current
  * page belongs to it.
  */
 function DepartmentButton({
@@ -274,23 +274,18 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
 
   /**
-   * The sidebar stays a narrow rail of icons. When the pointer rests on it for a moment (or keyboard
-   * focus goes into it) it widens and pushes the page aside, so nothing is ever covered. Clicking an
-   * icon goes straight to that page; a quick pass or click never opens it.
+   * The sidebar is a narrow rail of icons with their names. It widens only when someone clicks a
+   * department (Finance, CRM…) to pick one of its pages, and pushes the page aside rather than
+   * covering it. Home, My space and User manual just open. Once the pointer leaves the wide sidebar
+   * (or a page is picked, or Esc is pressed) it narrows again.
    */
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** After a click on a link, the rail stays narrow until the pointer leaves it. */
-  const justClicked = useRef(false);
   const stopTimer = () => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
   };
-  const openSoon = (ms = 450) => {
-    stopTimer();
-    timer.current = setTimeout(() => setOpen(true), ms);
-  };
-  const closeSoon = (ms = 250) => {
+  const closeSoon = (ms = 300) => {
     stopTimer();
     timer.current = setTimeout(() => setOpen(false), ms);
   };
@@ -312,7 +307,6 @@ export function AppShell({
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) {
           stopTimer();
-          justClicked.current = true;
           setMenuOpen(false);
           setOpen(false);
         }
@@ -447,27 +441,19 @@ export function AppShell({
       data-theme={theme}
       className={cn("min-h-screen bg-frame md:flex", theme === "dark" && "dark")}
     >
-      {/* computers: a narrow rail that widens (pushing the page) while you use it */}
+      {/* computers: a narrow rail that widens (pushing the page) when a department is clicked */}
       <aside
         className={cn(
           "sticky top-0 z-30 hidden h-screen shrink-0 overflow-hidden transition-[width] duration-200 ease-out md:block print:hidden",
           open ? "w-[248px]" : "w-[84px]",
         )}
-        onMouseEnter={() => {
-          justClicked.current = false;
-          openSoon();
-        }}
-        onMouseMove={() => {
-          // it opens once the pointer rests here; each move restarts the short wait
-          if (!open && !justClicked.current) openSoon();
-        }}
+        // moving back in before it closes keeps it open
+        onMouseEnter={stopTimer}
         onMouseLeave={() => {
-          justClicked.current = false;
-          closeSoon();
+          if (open) closeSoon();
         }}
-        onFocus={(e) => {
-          // keyboard focus opens it; a mouse click on an icon does not
-          if (e.target.matches(":focus-visible")) openSoon(0);
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setOpen(false);
         }}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closeSoon(0);

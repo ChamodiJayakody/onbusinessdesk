@@ -1,12 +1,11 @@
 import { getCounter } from "@obd/application";
-import { CheckCircle2, ShoppingBasket, Undo2 } from "lucide-react";
+import { CheckCircle2, Printer, ShoppingBasket, Undo2 } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { SellCard } from "@/components/counter/sell-card";
+import { Till } from "@/components/counter/till";
 import { FormError } from "@/components/form-error";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/section/empty-state";
-import { matches } from "@/components/section/list-toolbar";
-import { LiveSearch } from "@/components/section/live-filters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { initials } from "@/lib/initials";
 import { todayIn } from "@/lib/labels";
@@ -20,19 +19,27 @@ import { undoSaleAction } from "./actions";
 const time = (d: Date) =>
   d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Colombo" });
 
+const METHOD: Record<string, string> = {
+  cash: "Cash",
+  card: "Card",
+  bank_transfer: "Bank transfer",
+  online: "Online / QR",
+  other: "Other",
+};
+
 /**
- * The sales counter: every product with a Sell button. Each sale also counts as income, so the
- * day's takings are right without typing them again. Today's sales are listed beside it, with
- * Undo for a slip of the finger.
+ * The sales counter: a till. Tap products into the basket, take off a discount, choose how the
+ * customer paid and charge. Each sale gets a numbered receipt that can be printed, and counts as
+ * income, so the day's takings are right without typing them again. Today's sales are listed
+ * below, with Print and Undo.
  */
 export default async function CounterPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    q?: string;
     error?: string;
-    sold?: string;
-    total?: string;
+    receipt?: string;
+    change?: string;
     undone?: string;
   }>;
 }) {
@@ -40,77 +47,78 @@ export default async function CounterPage({
   if (!access.permissions["sales.sale.record"]) notFound();
   const sp = await searchParams;
   const c = await getCounter(getDb(), actor, org.id, todayIn());
-  const shown = c.products.filter((p) => matches(sp.q, p.name));
+  const done = sp.receipt ? c.today.find((r) => r.id === sp.receipt) : undefined;
   const canManage = Boolean(access.permissions["finance.invoice.create"]);
 
   return (
     <div className="grid w-full gap-4">
       <PageHeader eyebrow="Sales" title="Sales counter" />
       <FormError message={sp.error} />
-      {sp.sold && (
-        <p
+      {done && (
+        <div
           role="status"
-          className="flex items-center gap-2 rounded-xl bg-[#e2f5ea] px-4 py-3 text-sm font-semibold text-[#13703f]"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-[#e2f5ea] px-4 py-3 text-sm text-[#13703f]"
         >
-          <CheckCircle2 className="size-4" aria-hidden />
-          Sold {sp.sold}
-          {sp.total && ` · ${formatMoney(sp.total, c.currency)} added to income`}
-        </p>
+          <CheckCircle2 className="size-5" aria-hidden />
+          <span className="font-semibold">
+            Sale {done.number} done · {formatMoney(done.total, c.currency)}
+          </span>
+          {sp.change && Number(sp.change) > 0 && (
+            <span className="text-base font-bold">
+              Give change: {formatMoney(sp.change, c.currency)}
+            </span>
+          )}
+          <Link
+            href={`/dashboard/counter/receipts/${done.id}?print=1`}
+            target="_blank"
+            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-full bg-[#13703f] px-3.5 text-sm font-semibold text-white hover:bg-[#0f5a32]"
+          >
+            <Printer className="size-4" aria-hidden /> Print receipt
+          </Link>
+        </div>
       )}
       {sp.undone && (
         <p
           role="status"
           className="rounded-xl bg-muted px-4 py-3 text-sm font-semibold text-muted-foreground"
         >
-          Sale undone. Its income was taken off too.
+          Sale undone. Its income was taken off and the stock put back.
         </p>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1fr_340px]">
-        <section className="grid gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <LiveSearch placeholder="Find a product" />
-          </div>
-          {c.products.length === 0 ? (
-            <EmptyState
-              title="No products to sell yet"
-              text="Add products (not services) to your price list and they appear here."
-              action={
-                canManage
-                  ? { label: "Add a product", href: "/dashboard/finance/items?tab=new" }
-                  : undefined
-              }
-            />
-          ) : shown.length === 0 ? (
-            <EmptyState title="No product matches your search" />
-          ) : (
-            <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              {shown.map((p) => (
-                <SellCard
-                  key={p.id}
-                  id={p.id}
-                  name={p.name}
-                  price={p.price}
-                  currency={c.currency}
-                  image={itemImageUrl(p.id, p.imageVersion)}
-                  soldToday={p.soldToday}
-                  initials={initials(p.name)}
-                  stockLeft={p.stockLeft}
-                  lowStock={p.lowStock}
-                />
-              ))}
-            </ul>
+      {c.products.length === 0 ? (
+        <EmptyState
+          title="No products to sell yet"
+          text="Add products (not services) to your price list and they appear here."
+          action={
+            canManage
+              ? { label: "Add a product", href: "/dashboard/finance/items?tab=new" }
+              : undefined
+          }
+        />
+      ) : (
+        <Till
+          key={sp.receipt ?? "new"}
+          products={c.products}
+          currency={c.currency}
+          customers={c.customers}
+          images={Object.fromEntries(
+            c.products.map((p) => [p.id, itemImageUrl(p.id, p.imageVersion)]),
           )}
-        </section>
+          initials={Object.fromEntries(c.products.map((p) => [p.id, initials(p.name)]))}
+        />
+      )}
 
-        <Card className="xl:sticky xl:top-4">
+      <div>
+        <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <ShoppingBasket className="size-4 text-muted-foreground" aria-hidden /> Today
+              <ShoppingBasket className="size-4 text-muted-foreground" aria-hidden /> Today&apos;s
+              sales
             </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <dl className="grid grid-cols-2 gap-3">
+            <dl className="grid max-w-md grid-cols-2 gap-3">
               <div className="rounded-xl bg-muted/60 p-3">
                 <dt className="text-xs text-muted-foreground">Takings</dt>
                 <dd className="text-xl font-semibold tabular-nums">
@@ -125,47 +133,69 @@ export default async function CounterPage({
             {c.today.length === 0 ? (
               <p className="text-sm text-muted-foreground">No sales yet today.</p>
             ) : (
-              <ul className="grid max-h-[55vh] gap-1 overflow-y-auto">
-                {c.today.map((s) => (
-                  <li
-                    key={s.id}
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-muted/50",
-                      s.undone && "opacity-50",
-                    )}
-                  >
-                    <span className="w-11 shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {time(s.createdAt)}
-                    </span>
-                    <span className={cn("min-w-0 flex-1", s.undone && "line-through")}>
-                      <span className="block truncate">
-                        {s.quantity} × {s.itemName}
-                      </span>
-                      {s.soldBy && (
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {s.soldBy}
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left">
+                    <th>Time</th>
+                    <th>Receipt</th>
+                    <th>Items</th>
+                    <th>Paid by</th>
+                    <th className="text-right">Total</th>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {c.today.map((s) => (
+                    <tr key={s.id} className={cn(s.undone && "opacity-50")}>
+                      <td className="text-muted-foreground tabular-nums">{time(s.createdAt)}</td>
+                      <td className="font-medium whitespace-nowrap">
+                        {s.number}
+                        {s.undone && (
+                          <span className="ml-1.5 text-xs text-destructive">undone</span>
+                        )}
+                      </td>
+                      <td className={cn("max-w-[28rem]", s.undone && "line-through")}>
+                        <span className="line-clamp-1">{s.summary}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {[s.customer, s.soldBy].filter(Boolean).join(" · ")}
                         </span>
-                      )}
-                    </span>
-                    <span className="font-semibold tabular-nums">
-                      {formatMoney(s.total, c.currency)}
-                    </span>
-                    {s.canUndo && (
-                      <form action={undoSaleAction}>
-                        <input type="hidden" name="saleId" value={s.id} />
-                        <button
-                          type="submit"
-                          title="Undo this sale"
-                          aria-label={`Undo ${s.quantity} × ${s.itemName}`}
-                          className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                        >
-                          <Undo2 className="size-3.5" aria-hidden />
-                        </button>
-                      </form>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                      </td>
+                      <td className="whitespace-nowrap">{METHOD[s.method] ?? s.method}</td>
+                      <td className="text-right font-semibold whitespace-nowrap tabular-nums">
+                        {formatMoney(s.total, c.currency)}
+                      </td>
+                      <td>
+                        <span className="flex justify-end gap-1">
+                          <Link
+                            href={`/dashboard/counter/receipts/${s.id}?print=1`}
+                            target="_blank"
+                            title="Print receipt"
+                            aria-label={`Print receipt ${s.number}`}
+                            className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <Printer className="size-3.5" aria-hidden />
+                          </Link>
+                          {s.canUndo && (
+                            <form action={undoSaleAction}>
+                              <input type="hidden" name="receiptId" value={s.id} />
+                              <button
+                                type="submit"
+                                title="Undo this sale"
+                                aria-label={`Undo sale ${s.number}`}
+                                className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                              >
+                                <Undo2 className="size-3.5" aria-hidden />
+                              </button>
+                            </form>
+                          )}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </CardContent>
         </Card>

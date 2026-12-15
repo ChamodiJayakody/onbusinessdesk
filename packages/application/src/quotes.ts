@@ -33,6 +33,7 @@ import {
   decimal,
   lineInput,
   myProjectIds,
+  ownItems,
   priceLines,
   scopeOf,
 } from "./invoices";
@@ -127,9 +128,10 @@ async function writeLines(
   quoteId: string,
   lines: ReturnType<typeof priceLines>,
 ) {
+  const clean = await ownItems(tx, orgId, lines);
   await tx
     .insert(quoteLines)
-    .values(lines.map(({ amounts: _a, ...l }) => ({ orgId, quoteId, ...l })));
+    .values(clean.map(({ amounts: _a, ...l }) => ({ orgId, quoteId, ...l })));
 }
 
 // ---------- drafts ----------
@@ -374,6 +376,7 @@ export async function convertQuoteToInvoice(
         invoiceId: inv!.id,
         position: l.position,
         description: l.description,
+        itemId: l.itemId,
         quantityHundredths: l.quantityHundredths,
         unitPriceMinor: l.unitPriceMinor,
         taxRateBp: l.taxRateBp,
@@ -587,6 +590,7 @@ export async function getQuote(
       invoiceNumber: inv ? (inv.number ?? "draft") : null,
       lines: lines.map((l) => ({
         description: l.description,
+        itemId: l.itemId,
         quantity: formatQuantity(l.quantityHundredths),
         unitPrice: decimal(l.unitPriceMinor, c),
         taxRate: formatTaxRate(l.taxRateBp),

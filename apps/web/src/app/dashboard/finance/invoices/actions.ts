@@ -26,6 +26,7 @@ function readInvoiceForm(f: FormData) {
   const quantities = col("lineQuantity");
   const prices = col("lineUnitPrice");
   const rates = col("lineTaxRate");
+  const itemIds = col("lineItemId");
   return {
     contactId: f.get("contactId"),
     projectId: f.get("projectId"),
@@ -39,6 +40,7 @@ function readInvoiceForm(f: FormData) {
         quantity: quantities[i] ?? "",
         unitPrice: prices[i] ?? "",
         taxRate: rates[i] ?? "",
+        itemId: itemIds[i] ?? "",
       }))
       // a completely empty row is ignored
       .filter((l) => l.description.trim() || l.quantity.trim() || l.unitPrice.trim()),

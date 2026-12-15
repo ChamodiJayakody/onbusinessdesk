@@ -640,3 +640,14 @@
 [data-app-shell][data-theme="dark"] [data-modal] {
   border-color: rgb(255 255 255 / 0.08);
 }
+
+/* counter receipts print on a narrow receipt roll (80 mm); invoices keep the normal page */
+@media print {
+  [data-receipt] {
+    page: receipt;
+  }
+}
+@page receipt {
+  size: 80mm auto;
+  margin: 3mm;
+}

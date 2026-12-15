@@ -2,6 +2,7 @@ import {
   auditEvents,
   contacts,
   financeEntries,
+  invoiceLines,
   items,
   stockMoves,
   users,
@@ -10,7 +11,7 @@ import {
   type Tx,
 } from "@obd/db";
 import { Money } from "@obd/domain";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { ensureCategory } from "./counter";
@@ -21,8 +22,8 @@ import type { Actor } from "./organizations";
 
 /**
  * Inventory (Logistics): how many of each product the business has. Stock on hand is the sum of
- * its stock moves: received (in), sold at the counter (sale), a sale undone (undo), or corrected
- * by hand (adjust). Counting starts for a product when stock is first received or counted.
+ * its stock moves: received (in), sold at the counter (sale), sold on an issued invoice (invoice),
+ * a sale undone or an invoice voided (undo), or corrected by hand (adjust). Counting starts for a product when stock is first received or counted.
  */
 
 export type StockState = "untracked" | "ok" | "low" | "out";
@@ -43,7 +44,7 @@ export type StockMove = {
   id: string;
   itemId: string;
   itemName: string;
-  kind: "in" | "sale" | "undo" | "adjust";
+  kind: "in" | "sale" | "undo" | "adjust" | "invoice";
   quantity: number;
   movedOn: string;
   note: string | null;
@@ -369,4 +370,100 @@ export async function setStockSettings(
       data: { name: item.name, trackStock: data.trackStock, lowStockAt: data.lowStockAt },
     });
   });
+}
+
+/**
+ * Issuing an invoice sells the counted products on it: they come out of stock, as at the counter.
+ * Lines picked from the price list carry their product; typed lines don't touch stock. Products
+ * whose stock isn't counted are left alone. Refuses when there isn't enough, so an invoice can't
+ * sell what isn't there.
+ */
+export async function takeStockForInvoice(
+  tx: Tx,
+  orgId: string,
+  userId: string,
+  invoiceId: string,
+  number: string,
+  day: string,
+): Promise<void> {
+  const lines = await tx
+    .select({ itemId: invoiceLines.itemId, quantityHundredths: invoiceLines.quantityHundredths })
+    .from(invoiceLines)
+    .where(and(eq(invoiceLines.invoiceId, invoiceId), isNotNull(invoiceLines.itemId)));
+  const wanted = new Map<string, bigint>();
+  for (const l of lines)
+    wanted.set(l.itemId!, (wanted.get(l.itemId!) ?? 0n) + l.quantityHundredths);
+  if (!wanted.size) return;
+  const products = await tx
+    .select()
+    .from(items)
+    .where(
+      and(
+        eq(items.orgId, orgId),
+        inArray(items.id, [...wanted.keys()].sort()),
+        eq(items.kind, "product"),
+        eq(items.trackStock, true),
+      ),
+    )
+    .orderBy(asc(items.id))
+    .for("update");
+  for (const p of products) {
+    const hundredths = wanted.get(p.id)!;
+    if (hundredths % 100n !== 0n)
+      throw new AppError(
+        "VALIDATION",
+        `${p.name} is counted in whole items. Use a whole number on the invoice.`,
+      );
+    const qty = Number(hundredths / 100n);
+    const left = await onHand(tx, p.id);
+    if (left < qty)
+      throw new AppError(
+        "CONFLICT",
+        left <= 0
+          ? `${p.name} is out of stock. Receive stock in Inventory before issuing this invoice.`
+          : `Only ${left} ${p.name} left in stock. Receive stock or change the invoice before issuing it.`,
+      );
+    await tx.insert(stockMoves).values({
+      orgId,
+      itemId: p.id,
+      kind: "invoice",
+      quantity: -qty,
+      movedOn: day,
+      invoiceId,
+      note: number,
+      createdBy: userId,
+    });
+  }
+}
+
+/** Voiding an invoice puts back the stock its issue took out. */
+export async function returnStockForInvoice(
+  tx: Tx,
+  orgId: string,
+  userId: string,
+  invoiceId: string,
+  number: string | null,
+  day: string,
+): Promise<void> {
+  const taken = await tx
+    .select({ itemId: stockMoves.itemId, quantity: stockMoves.quantity })
+    .from(stockMoves)
+    .where(
+      and(
+        eq(stockMoves.orgId, orgId),
+        eq(stockMoves.invoiceId, invoiceId),
+        eq(stockMoves.kind, "invoice"),
+      ),
+    );
+  for (const t of taken)
+    await tx.insert(stockMoves).values({
+      orgId,
+      itemId: t.itemId,
+      kind: "undo",
+      quantity: -t.quantity,
+      movedOn: day,
+      invoiceId,
+      note: number ? `${number} voided` : "Invoice voided",
+      createdBy: userId,
+    });
 }

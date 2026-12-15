@@ -30,7 +30,7 @@ const MONTHS = [
 ];
 import { switchOrganization } from "../actions";
 import { signOut } from "../../login/actions";
-import { updateBirthdayAction, updateProfileAction } from "./actions";
+import { changeEmailAction, updateBirthdayAction, updateProfileAction } from "./actions";
 
 const longDate = (d: Date) =>
   d.toLocaleDateString("en-GB", {
@@ -47,12 +47,19 @@ export function ProfileView({
   currentOrgId,
   error,
   saved,
+  emailState,
+  emailTo,
+  emailError,
 }: {
   me: MyProfile;
   avatar: string | null;
   currentOrgId: string;
   error?: string;
   saved?: boolean;
+  /** Where an email change stands: link sent, one of two links opened, or done. */
+  emailState?: "sent" | "half" | "changed";
+  emailTo?: string;
+  emailError?: string;
 }) {
   return (
     <div className="grid w-full max-w-4xl gap-4">
@@ -108,13 +115,13 @@ export function ProfileView({
             </p>
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="email">Email</Label>
+            <Label htmlFor="current-email">Email</Label>
             <div className="flex h-10 items-center gap-2 rounded-xl border border-input bg-muted px-3 text-sm text-muted-foreground">
               <Mail className="size-4" aria-hidden />
-              <span id="email">{me.email}</span>
+              <span id="current-email">{me.email}</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              You sign in with this email. Changing it comes later.
+              You sign in with this email. Change it under Sign-in email below.
             </p>
           </div>
           <Button type="submit" className="w-fit">
@@ -122,6 +129,53 @@ export function ProfileView({
           </Button>
         </form>
       </TintCard>
+
+      <section id="email" className="scroll-mt-6">
+        <TintCard tint="blue" icon={Mail} title="Sign-in email">
+          <form action={changeEmailAction} className="grid gap-4">
+            <FormError message={emailError} />
+            {emailState === "sent" && (
+              <p role="status" className="rounded-md bg-[#e2f5ea] px-3 py-2 text-sm text-[#13703f]">
+                <strong>Check your inbox.</strong> We sent a confirmation link to{" "}
+                {emailTo ?? "your new email"}. Your email changes when you open it. If a link also
+                arrives at {me.email}, open that one too.
+              </p>
+            )}
+            {emailState === "half" && (
+              <p role="status" className="rounded-md bg-[#fff1d6] px-3 py-2 text-sm text-[#8a5300]">
+                One link confirmed. Open the link sent to your other email address to finish the
+                change.
+              </p>
+            )}
+            {emailState === "changed" && (
+              <p
+                role="status"
+                className="rounded-md bg-[#e2f5ea] px-3 py-2 text-sm font-semibold text-[#13703f]"
+              >
+                Done. You now sign in with {me.email}.
+              </p>
+            )}
+            <div className="grid gap-1.5">
+              <Label htmlFor="new-email">New email</Label>
+              <Input
+                id="new-email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="name@company.lk"
+              />
+              <p className="text-xs text-muted-foreground">
+                You keep signing in with {me.email} until you confirm the new address from the link
+                we email you. Your password stays the same.
+              </p>
+            </div>
+            <Button type="submit" variant="outline" className="w-fit">
+              Send confirmation link
+            </Button>
+          </form>
+        </TintCard>
+      </section>
 
       <TintCard tint="amber" icon={Cake} title="Birthday">
         <form action={updateBirthdayAction} className="grid gap-4">
