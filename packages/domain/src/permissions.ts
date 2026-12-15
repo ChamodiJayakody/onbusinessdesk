@@ -528,8 +528,9 @@ export const PERMISSIONS = {
   },
   "integrations.webhook.manage": {
     module: "Integrations",
+    // no screen: ViuLabs sets webhooks up on request (packages/application/scripts/webhooks.ts)
     description: "Send events to other systems (webhooks): add, change and test them",
-    phase: "pilot",
+    phase: "phase2",
     stepUp: false,
   },
 } as const;

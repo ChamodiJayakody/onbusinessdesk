@@ -52,7 +52,7 @@ export async function listCustomRoles(db: Db, actor: Actor, orgId: string): Prom
         name: customRoles.name,
         description: customRoles.description,
         permissions: customRoles.permissions,
-        people: sql<number>`(select count(*)::int from ${memberships} m where m.custom_role_id = ${customRoles.id})`,
+        people: sql<number>`(select count(*)::int from ${memberships} m where m.custom_role_id = "custom_roles"."id")`,
       })
       .from(customRoles)
       .where(eq(customRoles.orgId, orgId))

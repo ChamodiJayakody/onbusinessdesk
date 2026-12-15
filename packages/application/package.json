@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "seed:demo": "tsx scripts/seed-demo.ts",
-    "demo:clean": "tsx scripts/clean-demo.ts"
+    "demo:clean": "tsx scripts/clean-demo.ts",
+    "webhooks": "tsx scripts/webhooks.ts"
   },
   "dependencies": {
     "@obd/db": "workspace:*",

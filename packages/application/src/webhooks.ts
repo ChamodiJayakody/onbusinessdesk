@@ -18,10 +18,8 @@ import {
 } from "@obd/domain";
 import { and, arrayContains, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
-import { authorize } from "./authorization";
 import { AppError } from "./errors";
 import { isUuid, parseInput } from "./input";
-import type { Actor } from "./organizations";
 
 /**
  * Webhooks out.
@@ -138,7 +136,8 @@ async function queue(
     );
 }
 
-/* ---------- managing endpoints ---------- */
+/* ---------- managing endpoints ----------
+ * No screen in the app: ViuLabs runs these through scripts/webhooks.ts for a business that asks. */
 
 const endpointInput = z.object({
   url: z.string("Enter the address").trim().min(1, "Enter the address"),
@@ -161,18 +160,10 @@ function parseEndpoint(input: unknown) {
   return { url: url.url, description: q.description, events };
 }
 
-async function audit(
-  tx: Tx,
-  actor: Actor,
-  orgId: string,
-  action: string,
-  id: string,
-  data: object,
-) {
+async function audit(tx: Tx, orgId: string, action: string, id: string, data: object) {
   await tx.insert(auditEvents).values({
     orgId,
-    actorType: "user",
-    actorUserId: actor.userId,
+    actorType: "system",
     action,
     entityType: "webhook_endpoint",
     entityId: id,
@@ -180,13 +171,8 @@ async function audit(
   });
 }
 
-export async function listWebhooks(
-  db: Db,
-  actor: Actor,
-  orgId: string,
-): Promise<WebhookEndpointRow[]> {
-  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+export async function listWebhooks(db: Db, orgId: string): Promise<WebhookEndpointRow[]> {
+  return withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const endpoints = await tx
       .select({
         id: webhookEndpoints.id,
@@ -233,13 +219,11 @@ export async function listWebhooks(
 /** Adds an endpoint. Returns its secret, which is shown this once. */
 export async function createWebhook(
   db: Db,
-  actor: Actor,
   orgId: string,
   input: unknown,
 ): Promise<{ id: string; secret: string }> {
   const e = parseEndpoint(input);
-  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+  return withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const [n] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(webhookEndpoints)
@@ -252,45 +236,41 @@ export async function createWebhook(
     const secret = newSecret();
     const [row] = await tx
       .insert(webhookEndpoints)
-      .values({ orgId, ...e, secret, createdBy: actor.userId })
+      .values({ orgId, ...e, secret })
       .returning({ id: webhookEndpoints.id });
-    await audit(tx, actor, orgId, "webhook.created", row!.id, { url: e.url, events: e.events });
+    await audit(tx, orgId, "webhook.created", row!.id, { url: e.url, events: e.events });
     return { id: row!.id, secret };
   });
 }
 
 export async function updateWebhook(
   db: Db,
-  actor: Actor,
   orgId: string,
   id: string,
   input: unknown,
 ): Promise<void> {
   if (!isUuid(id)) throw NOT_FOUND();
   const e = parseEndpoint(input);
-  await withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+  await withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const done = await tx
       .update(webhookEndpoints)
       .set({ ...e, updatedAt: new Date() })
       .where(and(eq(webhookEndpoints.orgId, orgId), eq(webhookEndpoints.id, id)))
       .returning({ id: webhookEndpoints.id });
     if (!done.length) throw NOT_FOUND();
-    await audit(tx, actor, orgId, "webhook.updated", id, { url: e.url, events: e.events });
+    await audit(tx, orgId, "webhook.updated", id, { url: e.url, events: e.events });
   });
 }
 
 /** Turns an endpoint off or on. While off, nothing new is queued for it and waiting tries stop. */
 export async function setWebhookEnabled(
   db: Db,
-  actor: Actor,
   orgId: string,
   id: string,
   enabled: boolean,
 ): Promise<void> {
   if (!isUuid(id)) throw NOT_FOUND();
-  await withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+  await withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const done = await tx
       .update(webhookEndpoints)
       .set({ enabled, updatedAt: new Date() })
@@ -302,33 +282,26 @@ export async function setWebhookEnabled(
         .update(webhookDeliveries)
         .set({ status: "failed", lastError: "The webhook was turned off" })
         .where(and(eq(webhookDeliveries.endpointId, id), eq(webhookDeliveries.status, "pending")));
-    await audit(tx, actor, orgId, enabled ? "webhook.enabled" : "webhook.disabled", id, {});
+    await audit(tx, orgId, enabled ? "webhook.enabled" : "webhook.disabled", id, {});
   });
 }
 
-export async function deleteWebhook(db: Db, actor: Actor, orgId: string, id: string) {
+export async function deleteWebhook(db: Db, orgId: string, id: string) {
   if (!isUuid(id)) throw NOT_FOUND();
-  await withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+  await withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const gone = await tx
       .delete(webhookEndpoints)
       .where(and(eq(webhookEndpoints.orgId, orgId), eq(webhookEndpoints.id, id)))
       .returning({ url: webhookEndpoints.url });
     if (!gone.length) throw NOT_FOUND();
-    await audit(tx, actor, orgId, "webhook.deleted", id, { url: gone[0]!.url });
+    await audit(tx, orgId, "webhook.deleted", id, { url: gone[0]!.url });
   });
 }
 
 /** Makes a new secret (the old one stops working at once). Returns it, shown this once. */
-export async function rollWebhookSecret(
-  db: Db,
-  actor: Actor,
-  orgId: string,
-  id: string,
-): Promise<string> {
+export async function rollWebhookSecret(db: Db, orgId: string, id: string): Promise<string> {
   if (!isUuid(id)) throw NOT_FOUND();
-  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+  return withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const secret = newSecret();
     const done = await tx
       .update(webhookEndpoints)
@@ -336,16 +309,15 @@ export async function rollWebhookSecret(
       .where(and(eq(webhookEndpoints.orgId, orgId), eq(webhookEndpoints.id, id)))
       .returning({ id: webhookEndpoints.id });
     if (!done.length) throw NOT_FOUND();
-    await audit(tx, actor, orgId, "webhook.secret_rolled", id, {});
+    await audit(tx, orgId, "webhook.secret_rolled", id, {});
     return secret;
   });
 }
 
 /** Queues a "ping" to one endpoint, sent like any other event. */
-export async function sendTestWebhook(db: Db, actor: Actor, orgId: string, id: string) {
+export async function sendTestWebhook(db: Db, orgId: string, id: string) {
   if (!isUuid(id)) throw NOT_FOUND();
-  await withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+  await withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const [e] = await tx
       .select({ enabled: webhookEndpoints.enabled })
       .from(webhookEndpoints)
@@ -359,13 +331,11 @@ export async function sendTestWebhook(db: Db, actor: Actor, orgId: string, id: s
 /** Tries a failed delivery again, now. */
 export async function retryWebhookDelivery(
   db: Db,
-  actor: Actor,
   orgId: string,
   deliveryId: string,
 ): Promise<void> {
   if (!isUuid(deliveryId)) throw NOT_FOUND();
-  await withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    await authorize(tx, actor, orgId, "integrations.webhook.manage");
+  await withTenant(db, { orgId, userId: SYSTEM_USER }, async (tx) => {
     const done = await tx
       .update(webhookDeliveries)
       .set({ status: "pending", attempts: 0, nextAttemptAt: new Date() })
