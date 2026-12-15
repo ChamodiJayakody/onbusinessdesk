@@ -37,8 +37,9 @@ const STATE: Record<StockRow["state"], { label: string; className: string }> = {
 
 const MOVE: Record<StockMove["kind"], string> = {
   in: "Stock in",
-  sale: "Sold",
-  undo: "Sale undone",
+  sale: "Sold at the counter",
+  invoice: "Sold on an invoice",
+  undo: "Put back",
   adjust: "Recount",
 };
 
@@ -248,7 +249,7 @@ export default async function InventoryPage({
         (shownMoves.length === 0 ? (
           <EmptyState
             title="No stock changes yet"
-            text="Stock coming in, counter sales and recounts appear here."
+            text="Stock coming in, sales, invoices and recounts appear here."
           />
         ) : (
           <div className="overflow-x-auto rounded-lg border bg-card">

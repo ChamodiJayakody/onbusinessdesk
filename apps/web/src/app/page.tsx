@@ -21,6 +21,7 @@ import { ProductTour } from "@/components/site/product-tour";
 import { CalendarScene, HomeScene, InvoiceScene } from "@/components/site/tour-scenes";
 import { CARD_GRID } from "@/components/site/grid-lines";
 import { cn } from "@/lib/cn";
+import { createClient } from "@/lib/supabase/server";
 
 /** The smaller features, each with its own glow colour. */
 const FEATURES = [
@@ -207,8 +208,33 @@ function FloatingChip({ className, children }: { className: string; children: Re
   );
 }
 
-/** The public front page. Signed-in people never see it (proxy.ts sends them to /choose). */
-export default function LandingPage() {
+/** Is someone signed in? The front page then offers "Go to my desk" instead of sign in / sign up. */
+async function isSignedIn() {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getClaims();
+    return Boolean(data?.claims?.sub);
+  } catch {
+    return false;
+  }
+}
+
+/** The main button for a signed-in visitor: back into their business. */
+function DeskButton({ big = false }: { big?: boolean }) {
+  return (
+    <CinderLatchLink
+      href="/dashboard"
+      className={big ? "group px-7" : "group rounded-full px-4 py-2 text-sm whitespace-nowrap"}
+    >
+      Go to my desk
+      <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+    </CinderLatchLink>
+  );
+}
+
+/** The public front page. Signed-in people see it too, with "Go to my desk" in place of sign in / sign up. */
+export default async function LandingPage() {
+  const signedIn = await isSignedIn();
   return (
     <SitePage>
       <SiteHeader>
@@ -223,18 +249,24 @@ export default function LandingPage() {
             How it works
           </a>
         </nav>
-        <Link
-          href="/login"
-          className="rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-[#3c3f47] transition hover:bg-black/5"
-        >
-          Sign in
-        </Link>
-        <CinderLatchLink
-          href="/signup"
-          className="rounded-full px-4 py-2 text-sm whitespace-nowrap"
-        >
-          Sign up
-        </CinderLatchLink>
+        {signedIn ? (
+          <DeskButton />
+        ) : (
+          <>
+            <Link
+              href="/login"
+              className="rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap text-[#3c3f47] transition hover:bg-black/5"
+            >
+              Sign in
+            </Link>
+            <CinderLatchLink
+              href="/signup"
+              className="rounded-full px-4 py-2 text-sm whitespace-nowrap"
+            >
+              Sign up
+            </CinderLatchLink>
+          </>
+        )}
       </SiteHeader>
 
       <main className="mx-auto grid w-full max-w-[1100px] gap-24 pt-10 sm:pt-14">
@@ -264,19 +296,25 @@ export default function LandingPage() {
               for every person on your team.
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-1">
-              <CinderLatchLink href="/signup" className="group px-7">
-                Sign up free
-                <ArrowRight
-                  className="size-4 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden
-                />
-              </CinderLatchLink>
-              <Link
-                href="/login"
-                className="inline-flex items-center rounded-[18px] border border-[#dcd7cf] bg-white px-7 py-3.5 text-[1.05rem] font-medium text-[#17181c] shadow-sm transition hover:bg-black/5"
-              >
-                Sign in
-              </Link>
+              {signedIn ? (
+                <DeskButton big />
+              ) : (
+                <>
+                  <CinderLatchLink href="/signup" className="group px-7">
+                    Sign up free
+                    <ArrowRight
+                      className="size-4 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </CinderLatchLink>
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center rounded-[18px] border border-[#dcd7cf] bg-white px-7 py-3.5 text-[1.05rem] font-medium text-[#17181c] shadow-sm transition hover:bg-black/5"
+                  >
+                    Sign in
+                  </Link>
+                </>
+              )}
             </div>
           </section>
         </GridCard>
@@ -472,13 +510,17 @@ export default function LandingPage() {
               Start free, invite your team when you are ready.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
-              <CinderLatchLink href="/signup" className="group px-7">
-                Sign up free
-                <ArrowRight
-                  className="size-4 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden
-                />
-              </CinderLatchLink>
+              {signedIn ? (
+                <DeskButton big />
+              ) : (
+                <CinderLatchLink href="/signup" className="group px-7">
+                  Sign up free
+                  <ArrowRight
+                    className="size-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </CinderLatchLink>
+              )}
               <Link
                 href="/join"
                 className="inline-flex items-center rounded-[18px] border border-[#dcd7cf] bg-white px-7 py-3.5 text-[1.05rem] font-medium text-[#17181c] shadow-sm transition hover:bg-black/5"

@@ -11,6 +11,7 @@ import {
   withTenant,
   type Db,
   type Tx,
+  items,
 } from "@obd/db";
 import {
   formatQuantity,
@@ -40,6 +41,7 @@ import { defaultTemplateKey, resolveTemplate } from "./invoice-templates";
 import { isUuid, optionalDate, optionalText, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
 import { paymentsOfInvoice, type PaymentRow } from "./payments";
+import { returnStockForInvoice, takeStockForInvoice } from "./inventory";
 
 /**
  * Invoices (Blueprint FIN-01/02).
@@ -66,6 +68,8 @@ export const lineInput = z.object({
   quantity: z.string().trim().min(1, "Every line needs a quantity"),
   unitPrice: z.string().trim().min(1, "Every line needs a unit price"),
   taxRate: z.string().trim().default(""),
+  /** The price-list item the line was picked from (empty for a typed line). */
+  itemId: optionalUuid.optional(),
 });
 
 export const invoiceInput = z.object({
@@ -95,6 +99,7 @@ export function priceLines(lines: z.infer<typeof lineInput>[]) {
       return {
         position: i + 1,
         description: l.description,
+        itemId: l.itemId ?? null,
         quantityHundredths,
         unitPriceMinor,
         taxRateBp,
@@ -254,9 +259,26 @@ export async function insertLines(
   invoiceId: string,
   lines: ReturnType<typeof priceLines>,
 ) {
+  const clean = await ownItems(tx, orgId, lines);
   await tx
     .insert(invoiceLines)
-    .values(lines.map(({ amounts: _a, ...l }) => ({ orgId, invoiceId, ...l })));
+    .values(clean.map(({ amounts: _a, ...l }) => ({ orgId, invoiceId, ...l })));
+}
+
+/** Keeps a line's link to a price-list item only when the item belongs to this business. */
+export async function ownItems<L extends { itemId: string | null }>(
+  tx: Tx,
+  orgId: string,
+  lines: L[],
+): Promise<L[]> {
+  const ids = [...new Set(lines.map((l) => l.itemId).filter((x): x is string => Boolean(x)))];
+  if (!ids.length) return lines;
+  const found = await tx
+    .select({ id: items.id })
+    .from(items)
+    .where(and(eq(items.orgId, orgId), inArray(items.id, ids)));
+  const ok = new Set(found.map((f) => f.id));
+  return lines.map((l) => (l.itemId && !ok.has(l.itemId) ? { ...l, itemId: null } : l));
 }
 
 /** Drafts are edited by whoever may create invoices for that project. */
@@ -445,6 +467,8 @@ export async function issueInvoice(
         updatedAt: new Date(),
       })
       .where(eq(invoices.id, invoiceId));
+    // counted products on the invoice come out of stock
+    await takeStockForInvoice(tx, orgId, actor.userId, invoiceId, number, issueDate);
     await audit(tx, actor, orgId, "finance.invoice_issued", invoiceId, {
       number,
       taxInvoice,
@@ -500,6 +524,15 @@ export async function voidInvoice(
         updatedAt: new Date(),
       })
       .where(eq(invoices.id, invoiceId));
+    // stock it took out goes back
+    await returnStockForInvoice(
+      tx,
+      orgId,
+      actor.userId,
+      invoiceId,
+      invoice.number,
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date()),
+    );
     // time billed on this invoice can be billed again
     await tx
       .update(timeEntries)
@@ -781,6 +814,7 @@ export async function getInvoice(
       voidReason: invoice.voidReason,
       lines: lines.map((l) => ({
         description: l.description,
+        itemId: l.itemId,
         quantity: formatQuantity(l.quantityHundredths),
         unitPrice: decimal(l.unitPriceMinor, c),
         taxRate: formatTaxRate(l.taxRateBp),

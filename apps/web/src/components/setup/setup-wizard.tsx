@@ -319,7 +319,7 @@ export function SetupWizard({
               })}
             </ul>
             <p className="text-xs text-muted-foreground">
-              More departments (Sales, Marketing, HR and others) are coming.
+              You can switch departments on or off later in Settings.
             </p>
           </section>
 

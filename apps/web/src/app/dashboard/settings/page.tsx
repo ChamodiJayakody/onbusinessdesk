@@ -293,8 +293,8 @@ export default async function SettingsPage({
               ))}
             </ul>
             <p className="text-xs text-muted-foreground">
-              Switching a department off only hides its pages; nothing is deleted. More departments
-              (Sales &amp; CRM, People &amp; HR and others) appear here as they are added.
+              Switching a department off only hides its pages; nothing is deleted. IT &amp;
+              Administration is always on.
             </p>
             {!canEdit && readOnly}
           </CardContent>

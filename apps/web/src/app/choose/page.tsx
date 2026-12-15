@@ -77,7 +77,7 @@ export default async function ChoosePage() {
               </span>
               <span className="text-lg font-bold">I&apos;m setting up a business</span>
               <span className="text-sm text-muted-foreground">
-                You&apos;ll be the Admin (Owner). Name it, add your team and start working.
+                You&apos;ll be its Owner. Name it, add your team and start working.
               </span>
               <span className="flex items-center gap-1 text-sm font-semibold text-primary">
                 Create a business{" "}

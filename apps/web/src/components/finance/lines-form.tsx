@@ -25,11 +25,19 @@ export type LinesFormRecord = {
   projectId: string | null;
   date: string;
   notes: string | null;
-  lines: { description: string; quantity: string; unitPrice: string; taxRate: string }[];
+  lines: {
+    description: string;
+    quantity: string;
+    unitPrice: string;
+    taxRate: string;
+    itemId?: string | null;
+  }[];
 };
 
 type Row = {
   key: number;
+  /** The product or service it was picked from (products come out of stock when invoiced). */
+  itemId: string;
   description: string;
   quantity: string;
   unitPrice: string;
@@ -39,6 +47,7 @@ type Row = {
 let nextKey = 1;
 const emptyRow = (): Row => ({
   key: nextKey++,
+  itemId: "",
   description: "",
   quantity: "1",
   unitPrice: "",
@@ -106,6 +115,7 @@ export function LinesForm({
     invoice?.lines.length
       ? invoice.lines.map((l) => ({
           key: nextKey++,
+          itemId: l.itemId ?? "",
           description: l.description,
           quantity: l.quantity,
           unitPrice: l.unitPrice,
@@ -187,6 +197,7 @@ export function LinesForm({
             key={r.key}
             className="grid grid-cols-[1fr_1fr] gap-2 border-b pb-2 sm:grid-cols-[1fr_5rem_8rem_5rem_8rem_2rem] sm:border-0 sm:pb-0"
           >
+            <input type="hidden" name="lineItemId" value={r.itemId} />
             <Input
               name="lineDescription"
               aria-label={`Line ${i + 1} description`}
@@ -259,6 +270,7 @@ export function LinesForm({
                 if (!item) return;
                 const row: Row = {
                   key: nextKey++,
+                  itemId: item.id,
                   description: item.unit ? `${item.name} (per ${item.unit})` : item.name,
                   quantity: "1",
                   unitPrice: item.unitPrice,

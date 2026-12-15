@@ -40,7 +40,8 @@ export async function updateSession(request: NextRequest) {
     url.searchParams.set("next", path + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
-  if (loggedIn && (path === "/login" || path === "/signup" || path === "/")) {
+  // signed-in people can still read the front page ("/"); it offers them a way back in
+  if (loggedIn && (path === "/login" || path === "/signup")) {
     const url = request.nextUrl.clone();
     url.pathname = "/choose";
     url.search = "";
