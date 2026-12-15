@@ -1595,3 +1595,28 @@ export const webhookDeliveries = pgTable(
     check("webhook_deliveries_status_chk", sql`${t.status} in ('pending','delivered','failed')`),
   ],
 );
+
+/**
+ * A person's private calendar link (Calendar → Add to Google Calendar): Google, Apple or Outlook
+ * fetch their events and task due dates from it. Only a hash of the link's secret is kept.
+ */
+export const calendarFeeds = pgTable(
+  "calendar_feeds",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: createdAt(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [
+    // one link per person per business: a new one replaces the old
+    uniqueIndex("calendar_feeds_owner_uq").on(t.orgId, t.userId),
+    uniqueIndex("calendar_feeds_token_uq").on(t.tokenHash),
+  ],
+);

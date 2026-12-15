@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseKey, supabaseUrl } from "@/lib/env";
 
-const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/join", "/api/health"];
+const PUBLIC_PATHS = ["/login", "/signup", "/auth", "/join", "/api/health", "/api/calendar-feed"];
 // "/" is the public landing page: exact match only (a prefix match would make every path public)
 const isLanding = (path: string) => path === "/";
 

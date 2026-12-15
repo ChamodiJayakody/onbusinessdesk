@@ -1,6 +1,6 @@
 import { CALENDAR_KINDS, eventFormOptions, getCalendar, type CalendarKind } from "@obd/application";
 import { addDays, addMonths, isIsoDate, isMonth, monthGrid } from "@obd/domain";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Link from "next/link";
 import {
   AgendaRow,
@@ -12,6 +12,7 @@ import { EventForm } from "@/components/calendar/event-form";
 import { FormError } from "@/components/form-error";
 import { Modal } from "@/components/modal";
 import { PageHeader } from "@/components/page-header";
+import { CalendarLinkPanel } from "./calendar-link";
 import { Notice } from "@/components/time/time-bits";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,7 @@ export default async function CalendarPage({
     error?: string;
     message?: string;
     new?: string;
+    link?: string;
   }>;
 }) {
   const { actor, org } = await requireActiveOrg();
@@ -113,19 +115,32 @@ export default async function CalendarPage({
     <div className="grid w-full max-w-7xl gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader eyebrow="Operations" title="Calendar" />
-        {feed.canCreate && (
-          <Button asChild size="sm">
-            <Link
-              href={link({
-                new: view === "month" && !grid.includes(feed.today) ? `${month}-01` : feed.today,
-              })}
-              scroll={false}
-            >
-              <Plus className="size-4" aria-hidden /> New event
+        <div className="flex flex-wrap gap-2">
+          <Button asChild size="sm" variant="outline">
+            <Link href={link({ link: "1" })} scroll={false}>
+              <CalendarPlus className="size-4" aria-hidden /> Add to Google Calendar
             </Link>
           </Button>
-        )}
+          {feed.canCreate && (
+            <Button asChild size="sm">
+              <Link
+                href={link({
+                  new: view === "month" && !grid.includes(feed.today) ? `${month}-01` : feed.today,
+                })}
+                scroll={false}
+              >
+                <Plus className="size-4" aria-hidden /> New event
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
+      {sp.link === "1" && (
+        <Modal title="Add your calendar to Google Calendar" closeHref={link({})}>
+          <FormError message={sp.error} />
+          <CalendarLinkPanel />
+        </Modal>
+      )}
       {newDay && eventOptions ? (
         <Modal title="New event" closeHref={link({})} wide>
           <FormError message={sp.error} />

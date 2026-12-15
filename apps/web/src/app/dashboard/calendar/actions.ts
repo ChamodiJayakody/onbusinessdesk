@@ -1,8 +1,17 @@
 "use server";
 
-import { AppError, createEvent, deleteEvent, updateEvent } from "@obd/application";
+import {
+  AppError,
+  createEvent,
+  deleteEvent,
+  makeMyCalendarLink,
+  removeMyCalendarLink,
+  updateEvent,
+} from "@obd/application";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
@@ -64,4 +73,37 @@ export async function deleteEventAction(formData: FormData) {
   }
   revalidatePath("/dashboard", "layout");
   redirect("/dashboard/calendar?message=Event deleted");
+}
+
+// ---------- my calendar link (Add to Google Calendar) ----------
+
+const LINK_PAGE = "/dashboard/calendar?link=1";
+
+/** Makes (or replaces) my link; shown once on the next page, kept a minute in a cookie. */
+export async function makeCalendarLinkAction() {
+  const { actor, org } = await requireActiveOrg();
+  await submit(
+    async () => {
+      const token = await makeMyCalendarLink(getDb(), actor, org.id);
+      (await cookies()).set("obd_callink", token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/dashboard/calendar",
+        maxAge: 60,
+      });
+    },
+    { ok: LINK_PAGE, error: LINK_PAGE },
+  );
+}
+
+export async function removeCalendarLinkAction() {
+  const { actor, org } = await requireActiveOrg();
+  await submit(
+    async () => {
+      await removeMyCalendarLink(getDb(), actor, org.id);
+      (await cookies()).delete({ name: "obd_callink", path: "/dashboard/calendar" });
+    },
+    { ok: LINK_PAGE, error: LINK_PAGE },
+  );
 }
