@@ -658,7 +658,7 @@ export function HomeView({
   const newItems = actionsAllowed.map((a) => NEW_ITEMS[a]);
 
   return (
-    <div className="sx grid max-w-[1180px] gap-5 text-(--sx-ink)">
+    <div className="sx grid gap-4 text-(--sx-ink)">
       {/* the hero: a slate-to-mint wash with the greeting, the one thing that matters now and the
           four numbers to scan, on glass */}
       <section

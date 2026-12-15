@@ -70,21 +70,21 @@ export function ProfileMenu({
     "flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium hover:bg-muted";
 
   return (
-    <div ref={ref} className="fixed top-3 right-4 z-30 md:top-4 md:right-6 print:hidden">
+    <div ref={ref} className="relative print:hidden">
       <button
         type="button"
         aria-label="Your account"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="rounded-full shadow-[0_4px_14px_rgb(17_24_39/0.25)] ring-2 ring-white transition hover:ring-4 focus-visible:ring-4 focus-visible:outline-none"
+        className="flex rounded-full ring-2 ring-white transition hover:ring-4 focus-visible:ring-4 focus-visible:outline-none"
       >
-        <Avatar name={name} src={avatar} />
+        <Avatar name={name} src={avatar} className="size-9" />
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-64 rounded-lg border bg-card p-1.5 text-card-foreground shadow-[0_12px_32px_rgb(17_24_39/0.18)]"
+          className="absolute right-0 z-20 mt-2 w-64 rounded-lg border bg-card p-1.5 text-card-foreground shadow-[0_12px_32px_rgb(17_24_39/0.18)]"
         >
           <div className="flex items-center gap-3 px-3 py-2.5">
             <Avatar name={name} src={avatar} className="size-9" />

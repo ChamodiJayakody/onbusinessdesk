@@ -20,7 +20,7 @@ export default async function NewDealPage({
   if (!p.canCreate) notFound();
   const contacts = await listContacts(db, actor, org.id);
   return (
-    <div className="grid w-full max-w-3xl gap-4">
+    <div className="grid w-full max-w-4xl gap-4">
       <BackLink href="/dashboard/sales" current="New deal">
         Deals pipeline
       </BackLink>

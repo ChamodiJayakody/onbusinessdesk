@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { cn } from "@/lib/utils";
 
 export type SectionTab = {
@@ -56,10 +57,7 @@ export function SectionTabs({ tabs, active }: { tabs: SectionTab[]; active: stri
       </nav>
       {/* the button that opens the form; hidden while that form is open, so it isn't offered twice */}
       {create && create.key !== active && (
-        <Link
-          href={create.href}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-        >
+        <Link href={create.href} className={buttonVariants()}>
           <Plus className="size-4" aria-hidden />
           {create.label}
         </Link>

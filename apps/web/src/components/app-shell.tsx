@@ -1,6 +1,5 @@
 "use client";
 
-import { SIDEBAR_COOKIE } from "@/lib/shell-cookies";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -12,8 +11,6 @@ import {
   ListChecks,
   NotebookPen,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings,
   Briefcase,
   Landmark,
@@ -45,7 +42,6 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { roleLabel } from "@/lib/roles";
 import type { NavIcon, NavSection } from "@/lib/navigation";
 import { arrangeSections, EMPTY_NAV, type NavPrefs } from "@/lib/nav-prefs";
 import { cn } from "@/lib/utils";
@@ -54,9 +50,9 @@ import { ProfileMenu } from "@/components/profile/profile-menu";
 import { AccountMenu, type Business } from "./account-menu";
 import { Logo } from "./logo";
 import { RunningTimerPill } from "./time/running-timer";
+import { TopBar } from "./top-bar";
 import type { RunningTimer } from "@obd/application";
 
-/** Remembers whether the sidebar is collapsed. Read by app/dashboard/layout.tsx. */
 /** Dark or light sidebar, chosen in the profile menu. */
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -118,36 +114,28 @@ function ActiveTab() {
 }
 
 /**
- * A department in the collapsed rail (e.g. Finance & Accounting). Clicking it opens the flyout
- * with that department's pages. It shows the active tab when the current page belongs to it.
+ * A department in the narrow rail (e.g. Finance & Accounting). Pointing at the rail opens the full
+ * sidebar; on a touch screen, tapping a department does. It shows the active tab when the current
+ * page belongs to it.
  */
 function DepartmentButton({
   section,
   active,
-  open,
-  onToggle,
-  tipProps,
+  onOpen,
 }: {
   section: NavSection;
   active: boolean;
-  open: boolean;
-  onToggle: (el: HTMLElement) => void;
-  tipProps: React.HTMLAttributes<HTMLButtonElement>;
+  onOpen: () => void;
 }) {
   const Icon = ICONS[section.icon ?? "settings"];
   return (
     <button
       type="button"
-      data-department
       aria-label={section.title ?? undefined}
-      aria-haspopup="menu"
-      aria-expanded={open}
-      onClick={(e) => onToggle(e.currentTarget)}
-      {...tipProps}
+      onClick={onOpen}
       className={cn(
         "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
         !active && "text-frame-foreground hover:bg-frame-hover hover:text-frame-strong",
-        open && !active && "bg-frame-hover-strong text-frame-strong",
       )}
     >
       {active && <ActiveTab />}
@@ -205,7 +193,6 @@ export function AppShell({
   current,
   businesses,
   canOpenSettings,
-  initialCollapsed,
   runningTimer,
   unreadChat = 0,
   sidebarStyle = "light",
@@ -223,7 +210,6 @@ export function AppShell({
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
-  initialCollapsed: boolean;
   runningTimer: RunningTimer | null;
   /** Unread chat messages: a badge on the Chat link. */
   unreadChat?: number;
@@ -240,70 +226,40 @@ export function AppShell({
   const badgeFor = (href: string) => (href === "/dashboard/chat" ? unreadChat : 0);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const [collapsed, setCollapsed] = useState(initialCollapsed);
   /**
-   * The rail's tooltip: one bubble, placed next to whichever icon is hovered or focused.
-   * It is drawn with `position: fixed` so the scrolling link list can't clip it.
+   * The sidebar stays a narrow rail of icons and opens over the page while the pointer is on it
+   * (or keyboard focus is inside it). It never pushes the page, so the page keeps the same width
+   * and the same space on the right. A short delay stops it flickering as the pointer passes by.
    */
-  const [tip, setTip] = useState<{ label: string; top: number; left: number } | null>(null);
-  /** The department whose pages are open in the flyout next to the rail (collapsed sidebar only). */
-  const [flyout, setFlyout] = useState<{ title: string; top: number; left: number } | null>(null);
-  const flyoutRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!flyout) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent) {
-        if (e.key === "Escape") setFlyout(null);
-        return;
-      }
-      const t = e.target as HTMLElement;
-      // clicks inside the panel, or on a department button (which toggles itself), don't close it here
-      if (!flyoutRef.current?.contains(t) && !t.closest("[data-department]")) setFlyout(null);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [flyout]);
-  const toggleFlyout = (title: string, el: HTMLElement) => {
-    setTip(null);
-    if (flyout?.title === title) return setFlyout(null);
-    const r = el.getBoundingClientRect();
-    setFlyout({ title, top: r.top, left: r.right + 12 });
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openSoon = (ms = 120) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(true), ms);
   };
-  const tipProps = (label: string, on: boolean) =>
-    on
-      ? {
-          onMouseEnter: (e: React.MouseEvent<HTMLElement>) => showTip(label, e.currentTarget),
-          onFocus: (e: React.FocusEvent<HTMLElement>) => showTip(label, e.currentTarget),
-          onMouseLeave: () => setTip(null),
-          onBlur: () => setTip(null),
-        }
-      : {};
-  const showTip = (label: string, el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    setTip({ label, top: r.top + r.height / 2, left: r.right + 12 });
+  const closeSoon = (ms = 220) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(false), ms);
   };
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    setTip(null);
-    setFlyout(null);
-    // a cookie, so the server draws the right width on the next page load (no jump)
-    document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
-  };
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
-  /** The sidebar. `compact` = the icon-only rail (desktop, collapsed). The phone drawer is never compact. */
-  const sidebar = (compact: boolean) => (
+  /**
+   * The sidebar. `compact` = the icon-only rail. `withAccount`: the business switcher at the
+   * bottom (phones only; on computers it is in the top bar).
+   */
+  const sidebar = (compact: boolean, withAccount = false) => (
     <nav
       aria-label="Main"
       // on a phone, following a link closes the menu
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) {
           setMenuOpen(false);
-          setFlyout(null);
+          setOpen(false);
         }
       }}
       className={cn("flex h-full flex-col pt-4 pb-3", compact ? "px-0" : "px-3.5")}
@@ -322,20 +278,6 @@ export function AppShell({
         </Link>
         <button
           type="button"
-          aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
-          {...tipProps(compact ? "Expand sidebar" : "Collapse sidebar", compact)}
-          aria-expanded={!compact}
-          onClick={toggleCollapsed}
-          className="hidden size-8 items-center justify-center rounded-md text-frame-foreground hover:bg-frame-hover-strong hover:text-frame-strong md:flex"
-        >
-          {compact ? (
-            <PanelLeftOpen className="size-[18px]" />
-          ) : (
-            <PanelLeftClose className="size-[18px]" />
-          )}
-        </button>
-        <button
-          type="button"
           aria-label="Close menu"
           onClick={() => setMenuOpen(false)}
           className="flex size-10 items-center justify-center rounded-md border border-frame-line text-frame-foreground md:hidden"
@@ -345,7 +287,6 @@ export function AppShell({
       </div>
       {/* the links scroll on a short screen; the business button below always stays in view */}
       <div
-        onScroll={() => setTip(null)}
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto",
           // rail: icons sit 18px from the left so the active tab can run to the rail's right edge
@@ -360,9 +301,7 @@ export function AppShell({
               key={section.title}
               section={section}
               active={section.links.some((l) => l.href === active)}
-              open={flyout?.title === section.title}
-              onToggle={(el) => toggleFlyout(section.title!, el)}
-              tipProps={tipProps(section.title, !flyout)}
+              onOpen={() => openSoon(0)}
             />
           ) : (
             <div key={section.title ?? "personal"} className="grid gap-1">
@@ -380,9 +319,8 @@ export function AppShell({
                       key={link.href}
                       href={link.href}
                       aria-current={isActive ? "page" : undefined}
-                      // the label is hidden in the rail, so it becomes the link's name and tooltip
+                      // the label is hidden in the rail, so it becomes the link's name
                       aria-label={link.label}
-                      {...tipProps(link.label, true)}
                       className={cn(
                         "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
                         !isActive &&
@@ -452,20 +390,17 @@ export function AppShell({
           ),
         )}
       </div>
-      <div className={cn("pt-3", compact ? "flex justify-center" : "w-full")}>
-        <AccountMenu
-          email={email}
-          myName={myName}
-          current={current}
-          businesses={businesses}
-          canOpenSettings={canOpenSettings}
-          compact={compact}
-          tipProps={tipProps(
-            `${current.name} · ${roleLabel(current.roleKey, current.roleName)}`,
-            compact,
-          )}
-        />
-      </div>
+      {withAccount && (
+        <div className="w-full pt-3">
+          <AccountMenu
+            email={email}
+            myName={myName}
+            current={current}
+            businesses={businesses}
+            canOpenSettings={canOpenSettings}
+          />
+        </div>
+      )}
     </nav>
   );
 
@@ -476,79 +411,28 @@ export function AppShell({
       data-theme={theme}
       className={cn("min-h-screen bg-frame md:flex", theme === "dark" && "dark")}
     >
-      {/* desktop sidebar */}
+      {/* computers: a narrow rail that opens over the page while you use it */}
       <aside
-        className={cn(
-          // z-30: the sidebar's own layer must sit above the frosted content sheet, or pop-ups
-          // that open from it (the business switcher) are drawn behind the sheet
-          "sticky top-0 z-30 hidden h-screen shrink-0 transition-[width] duration-200 md:block print:hidden",
-          collapsed ? "w-[84px]" : "w-[240px]",
-        )}
+        className="sticky top-0 z-30 hidden h-screen w-[84px] shrink-0 md:block print:hidden"
+        onMouseEnter={() => openSoon()}
+        onMouseLeave={() => closeSoon()}
+        onFocus={() => openSoon(0)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closeSoon(0);
+        }}
       >
-        {sidebar(collapsed)}
+        {sidebar(true)}
+        <div
+          aria-hidden={!open}
+          inert={!open}
+          className={cn(
+            "absolute inset-y-0 left-0 w-[248px] bg-frame shadow-[12px_0_40px_rgb(17_24_39/0.18)] transition-[opacity,translate] duration-200 in-data-[sidebar=light]:bg-frame/95 in-data-[sidebar=light]:backdrop-blur-xl md:rounded-r-2xl",
+            open ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-3 opacity-0",
+          )}
+        >
+          {sidebar(false)}
+        </div>
       </aside>
-      {collapsed && flyout && (
-        <div
-          ref={flyoutRef}
-          role="menu"
-          aria-label={flyout.title}
-          className="fixed z-40 hidden w-60 overflow-y-auto rounded-lg bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)] md:block"
-          style={{
-            top: flyout.top,
-            left: flyout.left,
-            maxHeight: `calc(100vh - ${flyout.top}px - 12px)`,
-          }}
-          onClick={(e) => {
-            if ((e.target as HTMLElement).closest("a")) setFlyout(null);
-          }}
-        >
-          <p className="px-2.5 pt-1.5 pb-2 text-[10.5px] font-bold tracking-[0.09em] text-muted-foreground uppercase">
-            {flyout.title}
-          </p>
-          {sections
-            .find((sec) => sec.title === flyout.title)
-            ?.links.map((link) => {
-              const Icon = ICONS[link.icon];
-              const isActive = link.href === active;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  role="menuitem"
-                  aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 text-sm",
-                    isActive ? "bg-secondary font-bold text-primary" : "hover:bg-muted",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-8 items-center justify-center rounded-md",
-                      isActive ? "bg-card" : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  {link.label}
-                  <UnreadPill count={badgeFor(link.href)} />
-                </Link>
-              );
-            })}
-        </div>
-      )}
-      {collapsed && tip && (
-        <div
-          role="tooltip"
-          className="pointer-events-none fixed z-50 hidden -translate-y-1/2 items-center md:flex"
-          style={{ top: tip.top, left: tip.left }}
-        >
-          {/* the little arrow pointing at the icon */}
-          <span aria-hidden className="-mr-1 size-2.5 rotate-45 rounded-[2px] bg-white" />
-          <span className="rounded-md bg-white px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap text-foreground shadow-[0_8px_24px_rgb(0_0_0/0.3)]">
-            {tip.label}
-          </span>
-        </div>
-      )}
       {/* phone menu */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 md:hidden">
@@ -559,20 +443,36 @@ export function AppShell({
             onClick={() => setMenuOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 w-[284px] bg-frame shadow-2xl in-data-[sidebar=light]:bg-frame/95 in-data-[sidebar=light]:backdrop-blur-xl">
-            {sidebar(false)}
+            {sidebar(false, true)}
           </aside>
         </div>
       )}
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <ProfileMenu
-          name={myName}
-          email={email}
-          avatar={avatar}
-          showBilling={showBilling}
-          sidebarStyle={sidebarStyle}
-          theme={theme}
-          onArrange={() => setArranging(true)}
+        <TopBar
+          account={
+            <AccountMenu
+              email={email}
+              myName={myName}
+              current={current}
+              businesses={businesses}
+              canOpenSettings={canOpenSettings}
+              placement="below"
+            />
+          }
+          profile={
+            <ProfileMenu
+              name={myName}
+              email={email}
+              avatar={avatar}
+              showBilling={showBilling}
+              sidebarStyle={sidebarStyle}
+              theme={theme}
+              onArrange={() => setArranging(true)}
+            />
+          }
+          timer={runningTimer ? <RunningTimerPill timer={runningTimer} inBar /> : null}
+          timerRunning={Boolean(runningTimer)}
         />
         {arranging && (
           <SidebarEditor
@@ -582,8 +482,8 @@ export function AppShell({
           />
         )}
         {runningTimer && <RunningTimerPill timer={runningTimer} />}
-        {/* phones only: the menu button and the business (on wider screens the sidebar shows it) */}
-        <header className="flex items-center gap-3 px-4 py-2.5 pr-16 md:hidden print:hidden">
+        {/* phones only: the menu button, the business and the profile photo */}
+        <header className="flex items-center gap-3 px-3 py-2 md:hidden print:hidden">
           <button
             type="button"
             aria-label="Open menu"
@@ -593,8 +493,19 @@ export function AppShell({
             <Menu className="size-5" />
           </button>
           <Logo business={{ name: current.name, logoUrl: current.logoUrl ?? null }} />
+          <div className="ml-auto">
+            <ProfileMenu
+              name={myName}
+              email={email}
+              avatar={avatar}
+              showBilling={showBilling}
+              sidebarStyle={sidebarStyle}
+              theme={theme}
+              onArrange={() => setArranging(true)}
+            />
+          </div>
         </header>
-        <main className="min-w-0 flex-1 bg-background p-4 text-foreground md:my-2 md:mr-2 md:rounded-xl md:ring-1 md:ring-frame-line md:p-6 md:pr-20 in-data-[sidebar=light]:bg-white/45 in-data-[sidebar=light]:backdrop-blur-xl md:in-data-[sidebar=light]:rounded-[26px] print:m-0 print:rounded-none print:bg-white print:p-0">
+        <main className="min-w-0 flex-1 bg-background p-3 text-foreground md:my-1.5 md:mr-1.5 md:rounded-xl md:ring-1 md:ring-frame-line md:px-5 md:pt-5 md:pb-4 in-data-[sidebar=light]:bg-white/45 in-data-[sidebar=light]:backdrop-blur-xl md:in-data-[sidebar=light]:rounded-[26px] print:m-0 print:rounded-none print:bg-white print:p-0">
           {children}
         </main>
       </div>

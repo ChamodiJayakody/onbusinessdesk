@@ -26,7 +26,7 @@ export function BillingView({
 }) {
   const current = billing.plan;
   return (
-    <div className="grid w-full max-w-5xl gap-4">
+    <div className="grid w-full gap-4">
       {!embedded && (
         <PageHeader
           eyebrow="IT & Administration"

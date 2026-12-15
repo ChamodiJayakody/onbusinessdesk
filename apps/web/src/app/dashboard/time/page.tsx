@@ -54,7 +54,7 @@ export default async function TimesheetPage({
     sheet.userId === null ? "all" : sheet.userId === actor.userId ? "" : sheet.userId;
 
   return (
-    <div className="grid w-full max-w-6xl gap-4">
+    <div className="grid w-full gap-4">
       <PageHeader eyebrow="Operations" title="Timesheets" />
       <SectionTabs
         active={logging ? "log" : "week"}

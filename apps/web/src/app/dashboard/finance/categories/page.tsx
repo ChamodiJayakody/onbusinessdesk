@@ -28,7 +28,7 @@ export default async function CategoriesPage({
   );
 
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-4">
+    <div className="grid w-full max-w-4xl gap-4">
       <BackLink href="/dashboard/settings?tab=categories">Settings</BackLink>
       <PageHeader
         eyebrow="Finance & Accounting"
@@ -55,7 +55,7 @@ export default async function CategoriesPage({
                         {c.name}
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-sm font-medium text-muted-foreground group-open:hidden hover:bg-muted hover:text-foreground">
+                        <span className="inline-flex h-8 items-center gap-1 rounded-full px-3 text-sm font-medium text-muted-foreground group-open:hidden hover:bg-muted hover:text-foreground">
                           <Pencil className="size-3.5" aria-hidden /> Rename
                         </span>
                       </span>
@@ -94,7 +94,7 @@ export default async function CategoriesPage({
               ))}
             </ul>
             <details className="border-t pt-4">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 [&::-webkit-details-marker]:hidden">
+              <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full bg-primary px-3.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 [&::-webkit-details-marker]:hidden">
                 <Plus className="size-4" aria-hidden /> Add category
               </summary>
               <form action={createCategoryAction} className="mt-3 flex flex-wrap gap-2">

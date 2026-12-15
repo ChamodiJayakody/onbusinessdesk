@@ -20,7 +20,7 @@ export default async function NewTemplatePage({
   if (!list.canManage) notFound();
   const base = list.templates.find((t) => t.key === from) ?? list.templates[0]!;
   return (
-    <div className="grid w-full max-w-5xl gap-4">
+    <div className="grid w-full gap-4">
       <BackLink href="/dashboard/settings?tab=templates" current="New template">
         Invoice templates
       </BackLink>

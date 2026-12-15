@@ -74,7 +74,7 @@ export default async function MySpacePage({
   ];
 
   return (
-    <div className="grid w-full max-w-[1100px] gap-4">
+    <div className="grid w-full gap-4">
       <PageHeader
         eyebrow="Just for you"
         title="My space"
@@ -427,7 +427,7 @@ async function NotesTab({
                   </Button>
                 </form>
                 <details className="group relative">
-                  <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-card px-3 text-sm font-medium text-destructive hover:bg-muted [&::-webkit-details-marker]:hidden">
+                  <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-background px-3 shadow-xs text-sm font-medium text-destructive hover:bg-muted [&::-webkit-details-marker]:hidden">
                     <Trash2 className="size-3.5" aria-hidden /> Delete
                   </summary>
                   <form

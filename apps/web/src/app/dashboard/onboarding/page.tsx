@@ -195,7 +195,7 @@ export default async function OnboardingPage({
   const template = o.canManage ? await getOnboardingTemplate(getDb(), actor, org.id) : null;
 
   return (
-    <div className="grid w-full max-w-[1200px] gap-5">
+    <div className="grid w-full gap-4">
       <PageHeader eyebrow="People & HR" title="Onboarding" />
       {o.canManage && (
         <SectionTabs
@@ -317,7 +317,7 @@ function TemplateEditor({ t, editing }: { t: OnboardingTemplate; editing?: strin
           </div>
           {t.custom && (
             <details className="relative">
-              <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted [&::-webkit-details-marker]:hidden">
+              <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-background px-3 shadow-xs text-sm font-medium hover:bg-muted [&::-webkit-details-marker]:hidden">
                 <RotateCcw className="size-3.5" aria-hidden /> Use the usual steps
               </summary>
               <form

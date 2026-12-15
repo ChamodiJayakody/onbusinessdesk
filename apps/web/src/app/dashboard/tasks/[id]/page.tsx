@@ -92,7 +92,7 @@ export default async function TaskPage({
     wanted === "time" || (wanted === "subtasks" && !task.parentTaskId) ? wanted : "details";
 
   return (
-    <div className="grid w-full max-w-5xl gap-4">
+    <div className="grid w-full gap-4">
       {task.parentTaskId ? (
         <BackLink href={`/dashboard/tasks/${task.parentTaskId}?tab=subtasks`} current={task.title}>
           {task.parentNumber ? taskKey(task.parentNumber) : "Parent task"}

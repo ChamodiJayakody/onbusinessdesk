@@ -27,7 +27,7 @@ export default async function EditItemPage({
   const item = list.items.find((i) => i.id === id);
   if (!item || !list.canManage) notFound();
   return (
-    <div className="grid w-full max-w-3xl gap-4">
+    <div className="grid w-full max-w-4xl gap-4">
       <BackLink href="/dashboard/finance/items" current={item.name}>
         Products & services
       </BackLink>

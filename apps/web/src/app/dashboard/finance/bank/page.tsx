@@ -38,7 +38,7 @@ export default async function BankPage({
   const importing = canImport && sp.tab === "import";
 
   return (
-    <div className="grid w-full max-w-5xl gap-4">
+    <div className="grid w-full gap-4">
       <PageHeader eyebrow="Finance & Accounting" title="Bank statements" />
       {canImport && (
         <SectionTabs

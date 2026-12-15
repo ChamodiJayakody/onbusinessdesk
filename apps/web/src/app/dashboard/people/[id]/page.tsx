@@ -100,7 +100,7 @@ export default async function StaffPage({
   const first = s.isMe ? "you" : s.person.name.split(" ")[0];
 
   return (
-    <div className="grid w-full max-w-[1100px] gap-5">
+    <div className="grid w-full gap-4">
       <BackLink href="/dashboard/people" current={s.person.name}>
         Staff directory
       </BackLink>

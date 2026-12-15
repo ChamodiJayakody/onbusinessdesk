@@ -172,7 +172,7 @@ export default async function ContactPage({
   const back = isClient ? "/dashboard/clients" : "/dashboard/suppliers";
 
   return (
-    <div className="grid w-full max-w-5xl gap-4">
+    <div className="grid w-full gap-4">
       <BackLink href={back} current={contact.name}>
         {isClient ? "Clients" : "Suppliers"}
       </BackLink>

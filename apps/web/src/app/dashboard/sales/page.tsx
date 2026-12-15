@@ -69,7 +69,7 @@ export default async function SalesPage({
   const s = p.summary;
 
   return (
-    <div className="grid w-full max-w-[1700px] gap-4">
+    <div className="grid w-full gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader eyebrow="CRM" title="Deals pipeline" />
         {p.canCreate && (

@@ -53,7 +53,7 @@ export default async function StatementPage({
   const canAct = Boolean(access.permissions["finance.payment.post"]);
 
   return (
-    <div className="grid w-full max-w-6xl gap-4">
+    <div className="grid w-full gap-4">
       <BackLink href="/dashboard/finance/bank" current={statement.accountName}>
         Bank statements
       </BackLink>

@@ -1,6 +1,7 @@
 import { INVOICE_VIEWS, type InvoiceList, type InvoiceView } from "@obd/application";
 import { ArrowDownLeft, CircleAlert, Plus, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
+import { SectionTabs } from "@/components/section/section-tabs";
 import { ColorStrip } from "@/components/projects/color-strip";
 import { FormError } from "@/components/form-error";
 import { PageHeader } from "@/components/page-header";
@@ -78,7 +79,7 @@ export function InvoiceListView({
   const payments = receivedThisMonth === null ? null : { total: receivedThisMonth };
 
   return (
-    <div className="mx-auto grid max-w-[1180px] gap-4">
+    <div className="grid w-full gap-4">
       <PageHeader
         eyebrow="Finance & Accounting"
         title="Invoices"
@@ -123,32 +124,17 @@ export function InvoiceListView({
       </section>
 
       <section className="overflow-hidden rounded-lg border bg-card">
-        <nav aria-label="Filter invoices" className="flex flex-wrap gap-1.5 p-4">
-          {INVOICE_VIEWS.map((v) => {
-            const isCurrent = v === view;
-            const n = list.counts[v];
-            return (
-              <Link
-                key={v}
-                href={v === "all" ? "?" : `?view=${v}`}
-                aria-current={isCurrent ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
-                  isCurrent
-                    ? "bg-foreground text-white"
-                    : v === "overdue" && n > 0
-                      ? "bg-[#fff0f0] text-destructive hover:bg-[#ffe4e5]"
-                      : "bg-background text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {VIEW_LABELS[v]}
-                {v !== "all" && n > 0 && (
-                  <span className={isCurrent ? "opacity-70" : "opacity-80"}>{n}</span>
-                )}
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="p-3">
+          <SectionTabs
+            active={view}
+            tabs={INVOICE_VIEWS.map((v) => ({
+              key: v,
+              label: VIEW_LABELS[v],
+              href: v === "all" ? "?" : `?view=${v}`,
+              count: v === "all" ? undefined : list.counts[v],
+            }))}
+          />
+        </div>
         {list.invoices.length === 0 ? (
           <p className="px-4 pt-6 pb-10 text-center text-sm text-muted-foreground">
             {view === "all"
