@@ -114,8 +114,8 @@ function ActiveTab() {
 }
 
 /**
- * A department in the narrow rail (e.g. Finance & Accounting). Pointing at the rail opens the full
- * sidebar; on a touch screen, tapping a department does. It shows the active tab when the current
+ * A department in the narrow rail (e.g. Finance & Accounting). Resting the pointer on the rail opens
+ * the full sidebar; clicking a department opens it at once. It shows the active tab when the current
  * page belongs to it.
  */
 function DepartmentButton({
@@ -227,18 +227,24 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
 
   /**
-   * The sidebar stays a narrow rail of icons and opens over the page while the pointer is on it
-   * (or keyboard focus is inside it). It never pushes the page, so the page keeps the same width
-   * and the same space on the right. A short delay stops it flickering as the pointer passes by.
+   * The sidebar stays a narrow rail of icons. When the pointer rests on it for a moment (or keyboard
+   * focus goes into it) it widens and pushes the page aside, so nothing is ever covered. Clicking an
+   * icon goes straight to that page; a quick pass or click never opens it.
    */
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const openSoon = (ms = 120) => {
+  /** After a click on a link, the rail stays narrow until the pointer leaves it. */
+  const justClicked = useRef(false);
+  const stopTimer = () => {
     if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  const openSoon = (ms = 450) => {
+    stopTimer();
     timer.current = setTimeout(() => setOpen(true), ms);
   };
-  const closeSoon = (ms = 220) => {
-    if (timer.current) clearTimeout(timer.current);
+  const closeSoon = (ms = 250) => {
+    stopTimer();
     timer.current = setTimeout(() => setOpen(false), ms);
   };
   useEffect(
@@ -258,6 +264,8 @@ export function AppShell({
       // on a phone, following a link closes the menu
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a")) {
+          stopTimer();
+          justClicked.current = true;
           setMenuOpen(false);
           setOpen(false);
         }
@@ -301,7 +309,10 @@ export function AppShell({
               key={section.title}
               section={section}
               active={section.links.some((l) => l.href === active)}
-              onOpen={() => openSoon(0)}
+              onOpen={() => {
+                stopTimer();
+                setOpen(true);
+              }}
             />
           ) : (
             <div key={section.title ?? "personal"} className="grid gap-1">
@@ -411,27 +422,33 @@ export function AppShell({
       data-theme={theme}
       className={cn("min-h-screen bg-frame md:flex", theme === "dark" && "dark")}
     >
-      {/* computers: a narrow rail that opens over the page while you use it */}
+      {/* computers: a narrow rail that widens (pushing the page) while you use it */}
       <aside
-        className="sticky top-0 z-30 hidden h-screen w-[84px] shrink-0 md:block print:hidden"
-        onMouseEnter={() => openSoon()}
-        onMouseLeave={() => closeSoon()}
-        onFocus={() => openSoon(0)}
+        className={cn(
+          "sticky top-0 z-30 hidden h-screen shrink-0 overflow-hidden transition-[width] duration-200 ease-out md:block print:hidden",
+          open ? "w-[248px]" : "w-[84px]",
+        )}
+        onMouseEnter={() => {
+          justClicked.current = false;
+          openSoon();
+        }}
+        onMouseMove={() => {
+          // it opens once the pointer rests here; each move restarts the short wait
+          if (!open && !justClicked.current) openSoon();
+        }}
+        onMouseLeave={() => {
+          justClicked.current = false;
+          closeSoon();
+        }}
+        onFocus={(e) => {
+          // keyboard focus opens it; a mouse click on an icon does not
+          if (e.target.matches(":focus-visible")) openSoon(0);
+        }}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closeSoon(0);
         }}
       >
-        {sidebar(true)}
-        <div
-          aria-hidden={!open}
-          inert={!open}
-          className={cn(
-            "absolute inset-y-0 left-0 w-[248px] bg-frame shadow-[12px_0_40px_rgb(17_24_39/0.18)] transition-[opacity,translate] duration-200 in-data-[sidebar=light]:bg-frame/95 in-data-[sidebar=light]:backdrop-blur-xl md:rounded-r-2xl",
-            open ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-3 opacity-0",
-          )}
-        >
-          {sidebar(false)}
-        </div>
+        <div className={cn("h-full", open ? "w-[248px]" : "w-[84px]")}>{sidebar(!open)}</div>
       </aside>
       {/* phone menu */}
       {menuOpen && (
