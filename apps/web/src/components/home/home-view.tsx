@@ -235,8 +235,8 @@ function MoneyGauge({ owed, overdue, label }: { owed: number; overdue: number; l
 }
 
 /** The hero's wash, in the business's colours: deep main colour at the top, fading to a soft tint. */
-const HERO_BG =
-  "radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.28), transparent 70%), linear-gradient(180deg, var(--sx-deep) 0%, color-mix(in oklab, var(--sx-deep) 50%, var(--sx-mid)) 30%, var(--sx-mid) 56%, color-mix(in oklab, var(--sx-mid) 30%, white) 80%, var(--sx-soft) 100%)";
+/* The hero's slate-to-mint wash lives in globals.css ([data-hero]), with a plain fallback for
+   browsers that can't mix colours, so it never disappears. */
 
 function TaskRow({ task, today }: { task: HomeTask; today: string }) {
   const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
@@ -664,7 +664,6 @@ export function HomeView({
       <section
         data-hero
         className="relative overflow-hidden rounded-[30px] px-4 pt-6 pb-4 shadow-[0_20px_50px_rgb(22_51_68/0.12)] sm:px-7 sm:pt-8 sm:pb-6"
-        style={{ background: HERO_BG }}
       >
         <div className="flex flex-wrap items-start justify-between gap-4 px-1">
           <div className="grid gap-1.5">

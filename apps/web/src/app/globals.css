@@ -565,6 +565,32 @@
     inset 0 1px 0 rgb(255 255 255 / 0.05),
     0 12px 32px rgb(0 0 0 / 0.28);
 }
+/*
+ * Home's hero: a wash from the business colour (deep) through a lighter tint to the soft end.
+ * Browsers that can't mix colours get the plain business colour, so the white text always reads.
+ */
+[data-hero] {
+  background-color: var(--sx-deep, #1e3a5f);
+  background-image: linear-gradient(
+    180deg,
+    var(--sx-deep, #1e3a5f) 0%,
+    var(--sx-mid, #1e3a5f) 100%
+  );
+}
+@supports (color: color-mix(in lab, red, red)) {
+  [data-hero] {
+    background-image:
+      radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.28), transparent 70%),
+      linear-gradient(
+        180deg,
+        var(--sx-deep) 0%,
+        color-mix(in oklab, var(--sx-deep) 50%, var(--sx-mid)) 30%,
+        var(--sx-mid) 56%,
+        color-mix(in oklab, var(--sx-mid) 30%, white) 80%,
+        var(--sx-soft) 100%
+      );
+  }
+}
 [data-app-shell][data-theme="dark"] [data-hero] {
   background:
     radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.08), transparent 70%),
