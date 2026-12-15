@@ -41,7 +41,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { NavIcon, NavSection } from "@/lib/navigation";
 import { arrangeSections, EMPTY_NAV, type NavPrefs } from "@/lib/nav-prefs";
 import { cn } from "@/lib/utils";
@@ -103,7 +103,9 @@ function ActiveTab() {
     <svg
       aria-hidden
       viewBox="0 0 72 96"
-      className="absolute -top-6 -left-1.5 h-24 w-[72px] text-background"
+      preserveAspectRatio="none"
+      // width in px so it always ends at the rail's edge (18px inset + tile + 6px); height follows the tile
+      className="absolute top-[-1.5rem] left-[-6px] h-[6rem] w-[72px] text-background in-data-[sidebar=light]:text-white/45"
     >
       <path
         fill="currentColor"
@@ -125,14 +127,15 @@ function DepartmentButton({
 }: {
   section: NavSection;
   active: boolean;
-  onOpen: () => void;
+  /** Gets where the button is on screen, so the wide sidebar can open with its pages right there. */
+  onOpen: (top: number) => void;
 }) {
   const Icon = ICONS[section.icon ?? "settings"];
   return (
     <button
       type="button"
       aria-label={section.title ?? undefined}
-      onClick={onOpen}
+      onClick={(e) => onOpen(e.currentTarget.getBoundingClientRect().top)}
       className={cn(
         "group flex w-12 shrink-0 flex-col items-center gap-1 pb-1.5",
         active ? "text-frame-strong" : "text-frame-foreground hover:text-frame-strong",
@@ -289,6 +292,19 @@ export function AppShell({
     stopTimer();
     timer.current = setTimeout(() => setOpen(false), ms);
   };
+  /** The department just clicked, and where its icon was, so its pages open beside it. */
+  const [focus, setFocus] = useState<{ title: string; top: number } | null>(null);
+  const asideRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!open || !focus) return;
+    const aside = asideRef.current;
+    const list = aside?.querySelector<HTMLElement>("[data-scroller]");
+    const target = aside?.querySelector<HTMLElement>(`[data-section="${CSS.escape(focus.title)}"]`);
+    if (!list || !target) return;
+    // scroll so the department's heading sits level with the icon that was clicked
+    const offset = target.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop += offset - (focus.top - list.getBoundingClientRect().top) - 8;
+  }, [open, focus]);
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -336,6 +352,7 @@ export function AppShell({
       </div>
       {/* the links scroll on a short screen; the business button below always stays in view */}
       <div
+        data-scroller
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto",
           // rail: icons sit 18px from the left so the active tab can run to the rail's right edge
@@ -350,13 +367,21 @@ export function AppShell({
               key={section.title}
               section={section}
               active={section.links.some((l) => l.href === active)}
-              onOpen={() => {
+              onOpen={(top) => {
                 stopTimer();
+                setFocus({ title: section.title!, top });
                 setOpen(true);
               }}
             />
           ) : (
-            <div key={section.title ?? "personal"} className="grid gap-1">
+            <div
+              key={section.title ?? "personal"}
+              data-section={section.title ?? undefined}
+              className={cn(
+                "grid gap-1 rounded-xl transition-colors duration-500",
+                !compact && focus?.title === section.title && open && "bg-frame-hover/60",
+              )}
+            >
               {section.title && (
                 <p className="px-3 pt-3 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-frame-muted uppercase in-data-[sidebar=light]:text-[11.5px] in-data-[sidebar=light]:font-medium in-data-[sidebar=light]:tracking-normal in-data-[sidebar=light]:normal-case">
                   {section.title}
@@ -443,6 +468,7 @@ export function AppShell({
     >
       {/* computers: a narrow rail that widens (pushing the page) when a department is clicked */}
       <aside
+        ref={asideRef}
         className={cn(
           "sticky top-0 z-30 hidden h-screen shrink-0 overflow-hidden transition-[width] duration-200 ease-out md:block print:hidden",
           open ? "w-[248px]" : "w-[84px]",
@@ -500,6 +526,9 @@ export function AppShell({
             />
           }
           timer={runningTimer ? <RunningTimerPill timer={runningTimer} inBar /> : null}
+          business={{ name: current.name, logoUrl: current.logoUrl ?? null }}
+          avatar={avatar}
+          myName={myName ?? email}
           timerRunning={Boolean(runningTimer)}
         />
         {arranging && (
