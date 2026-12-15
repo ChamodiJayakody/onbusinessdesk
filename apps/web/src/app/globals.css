@@ -381,10 +381,10 @@
     .absolute,
     .fixed
   ) {
-  border-radius: 20px;
+  border-radius: 16px;
 }
 [data-app-shell] main .rounded-lg.border.bg-card:not(.absolute, .fixed) {
-  border-radius: 14px;
+  border-radius: 16px;
 }
 /* a card inside a card: a touch whiter, no shadow of its own */
 [data-app-shell]
@@ -404,13 +404,25 @@
 [data-app-shell] main .text-xl.font-bold.tabular-nums {
   font-size: 1.65rem;
 }
-/* tables: a light header row and hairline dividers */
+/*
+ * Tables: the same on every page. A plain header row (small, grey, medium weight), hairline
+ * dividers, and the same comfortable row height, whatever spacing the page asked for.
+ */
 [data-app-shell] main table thead tr {
   background: transparent;
 }
 [data-app-shell] main table th {
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--muted-foreground);
+  white-space: nowrap;
+}
+[data-app-shell] main table :is(th, td):not([colspan]) {
+  padding-top: 0.6rem;
+  padding-bottom: 0.6rem;
+}
+[data-app-shell] main table tbody tr + tr {
+  border-top: 1px solid var(--border);
 }
 /* cooler neutrals that sit with the wash, in the light (Synthex) sidebar */
 [data-app-shell][data-sidebar="light"] main {

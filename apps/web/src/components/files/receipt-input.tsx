@@ -29,7 +29,7 @@ export function ReceiptInput({ label = "Receipt (optional)" }: { label?: string 
     <div className="grid gap-2">
       <span className="text-sm font-medium">{label}</span>
       <div className="flex flex-wrap items-center gap-3">
-        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-dashed border-[#b7bfcc] bg-secondary/50 px-3.5 text-sm font-semibold text-primary hover:bg-secondary">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border border-dashed border-[#b7bfcc] bg-secondary/50 px-3.5 text-sm font-semibold text-primary hover:bg-secondary">
           <Camera className="size-4" aria-hidden />
           {busy ? "Preparing…" : name ? "Change" : "Add a photo or PDF"}
           <input

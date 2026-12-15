@@ -55,7 +55,7 @@ export function ProfileView({
   saved?: boolean;
 }) {
   return (
-    <div className="mx-auto grid w-full max-w-3xl gap-4">
+    <div className="grid w-full max-w-4xl gap-4">
       <PageHeader eyebrow="Your account" title="Profile" />
 
       {/* identity banner */}
@@ -109,7 +109,7 @@ export function ProfileView({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="email">Email</Label>
-            <div className="flex h-10 items-center gap-2 rounded-md border border-input bg-muted px-3 text-sm text-muted-foreground">
+            <div className="flex h-10 items-center gap-2 rounded-xl border border-input bg-muted px-3 text-sm text-muted-foreground">
               <Mail className="size-4" aria-hidden />
               <span id="email">{me.email}</span>
             </div>

@@ -23,7 +23,7 @@ export default async function EditTemplatePage({
   const template = list.templates.find((t) => t.key === id && !t.builtIn);
   if (!list.canManage || !template) notFound();
   return (
-    <div className="grid w-full max-w-5xl gap-4">
+    <div className="grid w-full gap-4">
       <BackLink href="/dashboard/settings?tab=templates" current={template.name}>
         Invoice templates
       </BackLink>

@@ -83,7 +83,7 @@ export function NotesEditor({
         maxLength={maxLength}
         defaultValue={defaultValue}
         className={cn(
-          "w-full rounded-md border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "w-full rounded-xl border border-input bg-card px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
           className,
         )}
       />

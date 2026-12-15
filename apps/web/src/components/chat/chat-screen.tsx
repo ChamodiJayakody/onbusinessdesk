@@ -127,9 +127,9 @@ export async function ChatScreen({
     );
 
   return (
-    <div className="grid w-full max-w-7xl gap-2">
+    <div className="grid w-full gap-2">
       {crumbs}
-      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[420px] w-full max-w-7xl overflow-hidden rounded-lg border bg-card md:h-[calc(100dvh-6rem)]">
+      <div className="flex h-[calc(100dvh-8.5rem)] min-h-[420px] w-full overflow-hidden rounded-lg border bg-card md:h-[calc(100dvh-6rem)]">
         <nav
           aria-label="Conversations"
           className={cn(

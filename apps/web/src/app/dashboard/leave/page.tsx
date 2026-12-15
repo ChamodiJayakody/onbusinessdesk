@@ -100,7 +100,7 @@ export default async function LeavePage({
   const yearQ = sp.year ? `year=${sp.year}` : "";
 
   return (
-    <div className="grid w-full max-w-[1200px] gap-5">
+    <div className="grid w-full gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader eyebrow="People & HR" title="Leave" />
         <nav

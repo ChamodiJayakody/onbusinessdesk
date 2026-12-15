@@ -112,7 +112,7 @@ export default async function CalendarPage({
       : `${dayTitle(from).split(" ").slice(1).join(" ")} – ${dayTitle(to).split(" ").slice(1).join(" ")}`;
 
   return (
-    <div className="grid w-full max-w-7xl gap-4">
+    <div className="grid w-full gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader eyebrow="Operations" title="Calendar" />
         <div className="flex flex-wrap gap-2">

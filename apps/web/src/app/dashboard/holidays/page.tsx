@@ -120,7 +120,7 @@ export default async function HolidaysPage({
     h.canManage && h.presetYears.includes(h.year) && !h.holidays.some((x) => x.kind !== "company");
 
   return (
-    <div className="grid w-full max-w-[1200px] gap-5">
+    <div className="grid w-full gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader eyebrow="People & HR" title="Holidays" />
         <nav

@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { DepartmentNamesProvider } from "@/components/department-names";
 import { AppShell } from "@/components/app-shell";
 import { TeamPhotosProvider } from "@/components/profile/avatar";
-import { SIDEBAR_COOKIE, SIDEBAR_STYLE_COOKIE, THEME_COOKIE } from "@/lib/shell-cookies";
+import { SIDEBAR_STYLE_COOKIE, THEME_COOKIE } from "@/lib/shell-cookies";
 import { NAV_COOKIE, parseNavPrefs } from "@/lib/nav-prefs";
 import { sidebarSections } from "@/lib/navigation";
 import { avatarUrl } from "@/lib/avatar-url";
@@ -29,7 +29,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const myPhoto =
     avatarUrl(myAvatarVersion) ??
     (photos[actor.userId] ? `/api/avatar/${actor.userId}?v=${photos[actor.userId]}` : null);
-  const collapsed = cookieStore.get(SIDEBAR_COOKIE)?.value === "collapsed";
   const sidebarStyle = cookieStore.get(SIDEBAR_STYLE_COOKIE)?.value === "dark" ? "dark" : "light";
   const theme = cookieStore.get(THEME_COOKIE)?.value === "dark" ? "dark" : "light";
   const navPrefs = parseNavPrefs(cookieStore.get(NAV_COOKIE)?.value);
@@ -52,7 +51,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
         current={toBusiness(org)}
         businesses={orgs.map(toBusiness)}
         canOpenSettings={Boolean(access.permissions["org.settings.read"])}
-        initialCollapsed={collapsed}
         runningTimer={runningTimer}
         unreadChat={unreadChat}
         sidebarStyle={sidebarStyle}

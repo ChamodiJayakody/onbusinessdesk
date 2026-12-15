@@ -30,7 +30,7 @@ export default async function FollowUpsPage({
   const back = qs(f.view);
 
   return (
-    <div className="grid w-full max-w-[1200px] gap-5">
+    <div className="grid w-full gap-4">
       <PageHeader eyebrow="CRM" title="Follow-ups" />
       {!adding && <FormError message={sp.error} />}
       <Notice message={sp.message} />

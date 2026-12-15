@@ -76,6 +76,7 @@ export function AccountMenu({
   canOpenSettings,
   compact = false,
   tipProps = {},
+  placement = "above",
 }: {
   email: string;
   myName?: string | null;
@@ -84,6 +85,8 @@ export function AccountMenu({
   canOpenSettings: boolean;
   compact?: boolean; // collapsed sidebar: just the business tile
   tipProps?: React.HTMLAttributes<HTMLButtonElement>; // the rail's tooltip handlers
+  /** "below": the menu opens under the button (the top bar); "above": over it (phone drawer). */
+  placement?: "above" | "below";
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -113,7 +116,10 @@ export function AccountMenu({
         <div
           role="menu"
           aria-label="Your businesses"
-          className="absolute bottom-full left-0 z-20 mb-2 grid w-[300px] gap-0.5 rounded-lg bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)]"
+          className={cn(
+            "absolute left-0 z-20 grid w-[300px] gap-0.5 rounded-lg bg-card p-2.5 text-foreground shadow-[0_24px_60px_rgb(0_0_0/0.45)]",
+            placement === "below" ? "top-full mt-2" : "bottom-full mb-2",
+          )}
         >
           <Link
             href="/dashboard/profile"
@@ -216,25 +222,44 @@ export function AccountMenu({
         }}
         {...(open ? {} : tipProps)}
         className={cn(
-          "flex items-center rounded-lg border text-left text-frame-strong transition-colors",
-          compact ? "size-[54px] justify-center" : "min-h-[54px] w-full gap-2.5 px-2.5 py-2",
+          "flex items-center rounded-lg border text-left transition-colors",
+          placement === "below"
+            ? "min-h-10 w-full gap-2 border-transparent px-1.5 py-1 text-foreground"
+            : "text-frame-strong",
+          placement !== "below" &&
+            (compact ? "size-[54px] justify-center" : "min-h-[54px] w-full gap-2.5 px-2.5 py-2"),
           open
             ? "border-[#6d7bff] bg-primary/15 ring-[3px] ring-primary/25"
-            : "border-frame-line bg-frame-hover hover:bg-frame-hover-strong",
+            : placement === "below"
+              ? "hover:bg-muted"
+              : "border-frame-line bg-frame-hover hover:bg-frame-hover-strong",
         )}
       >
         <BusinessTile
           name={current.name}
           logoUrl={current.logoUrl}
-          className="size-[34px] rounded-md"
+          className={cn("rounded-md", placement === "below" ? "size-8" : "size-[34px]")}
         />
         <span className={cn("grid min-w-0 flex-1", compact && "sr-only")}>
           <span className="truncate text-[13px] font-bold">{current.name}</span>
-          <span className="truncate text-xs text-frame-foreground">
+          <span
+            className={cn(
+              "truncate text-xs",
+              placement === "below" ? "text-muted-foreground" : "text-frame-foreground",
+            )}
+          >
             {roleLabel(current.roleKey, current.roleName)}
           </span>
         </span>
-        {!compact && <ChevronsUpDown className="size-4 text-frame-foreground" aria-hidden />}
+        {!compact && (
+          <ChevronsUpDown
+            className={cn(
+              "size-4",
+              placement === "below" ? "text-muted-foreground" : "text-frame-foreground",
+            )}
+            aria-hidden
+          />
+        )}
       </button>
     </div>
   );

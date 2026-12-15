@@ -82,7 +82,7 @@ export default async function RolesPage({
     : (picked?.permissions ?? {});
 
   return (
-    <div className="grid w-full max-w-[1200px] gap-4">
+    <div className="grid w-full gap-4">
       <PageHeader eyebrow="Settings" title="Team & access" />
       <SectionTabs
         active="roles"

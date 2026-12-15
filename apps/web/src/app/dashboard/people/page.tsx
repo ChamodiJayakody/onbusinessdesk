@@ -88,7 +88,7 @@ export default async function PeoplePage({
   ].filter((g) => g.staff.length > 0);
 
   return (
-    <div className="grid w-full max-w-[1200px] gap-5">
+    <div className="grid w-full gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <PageHeader eyebrow="People & HR" title="Staff directory" />
         <Link

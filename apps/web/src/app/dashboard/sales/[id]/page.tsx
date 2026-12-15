@@ -51,7 +51,7 @@ export default async function DealPage({
   const currency = d.currency;
 
   return (
-    <div className="grid w-full max-w-5xl gap-4">
+    <div className="grid w-full gap-4">
       <BackLink href="/dashboard/sales" current={d.title}>
         Deals pipeline
       </BackLink>

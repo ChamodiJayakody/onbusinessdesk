@@ -50,7 +50,7 @@ export default async function EventPage({
   const isLink = event.location && /^https?:\/\//i.test(event.location);
 
   return (
-    <div className="grid w-full max-w-3xl gap-4">
+    <div className="grid w-full max-w-4xl gap-4">
       <BackLink
         href={`/dashboard/calendar?month=${event.startDate.slice(0, 7)}`}
         current={event.title}

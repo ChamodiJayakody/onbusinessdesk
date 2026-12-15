@@ -277,7 +277,7 @@ export default async function ManualPage() {
   const { access } = await requireActiveOrg();
 
   return (
-    <div className="grid w-full max-w-[1100px] gap-6">
+    <div className="grid w-full gap-4">
       <PageHeader eyebrow="Help" title="User manual" />
 
       <div className="grid items-start gap-8 lg:grid-cols-[180px_minmax(0,1fr)]">

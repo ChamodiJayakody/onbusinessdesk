@@ -120,7 +120,7 @@ export default async function ProjectPage({
   const today = todayIn();
 
   return (
-    <div className="grid w-full max-w-6xl gap-4">
+    <div className="grid w-full gap-4">
       <BackLink href="/dashboard/projects" current={project.name}>
         Projects
       </BackLink>
