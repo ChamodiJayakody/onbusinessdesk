@@ -700,7 +700,8 @@ export async function matchBankLine(
     try {
       await setLine(tx, actor, lineId, "matched", { type, id: target.id });
     } catch (e) {
-      if (String((e as { code?: string }).code) === "23505")
+      const err = e as { code?: string; cause?: { code?: string } };
+      if (err.code === "23505" || err.cause?.code === "23505")
         throw new AppError("CONFLICT", "That record is already matched to another bank line.");
       throw e;
     }

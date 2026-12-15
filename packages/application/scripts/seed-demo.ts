@@ -129,8 +129,9 @@ async function main() {
       primaryColor: "#1e3a5f",
       secondaryColor: "#111827",
     });
-    // the demo needs more than the Starter plan's 3 seats
-    await admin`update organizations set plan_key = 'growth', seat_limit = 15 where id = ${org.id}`;
+    // the demo needs more than the Starter plan's 3 seats; checklists are started by hand below
+    // (not one for every teammate who joins), then the usual setting is put back at the end
+    await admin`update organizations set plan_key = 'growth', seat_limit = 15, onboarding_auto = false where id = ${org.id}`;
     const o = org.id;
     // this demo business charges clients by the hour (rates, billable time)
     await updateTimeBilling(db, owner, o, { timeBilling: "hourly" });
@@ -1579,6 +1580,7 @@ async function main() {
       roleKey: "viewer",
     });
 
+    await admin`update organizations set onboarding_auto = true where id = ${o}`;
     console.log(`Done. Sign in as ${owner.email} and pick "Lanka Traders (demo)".`);
   } finally {
     await close();

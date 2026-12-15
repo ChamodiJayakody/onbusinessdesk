@@ -1,5 +1,5 @@
 import { displayName } from "@obd/domain";
-import { teamPhotoVersions, type WorkspaceOrg } from "@obd/application";
+import type { WorkspaceOrg } from "@obd/application";
 import { cookies } from "next/headers";
 import { DepartmentNamesProvider } from "@/components/department-names";
 import { AppShell } from "@/components/app-shell";
@@ -10,16 +10,21 @@ import { sidebarSections } from "@/lib/navigation";
 import { avatarUrl } from "@/lib/avatar-url";
 import { logoUrl } from "@/lib/logo-url";
 import { themeStyle } from "@/lib/theme";
-import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } =
-    await requireActiveOrg();
-  const [cookieStore, photos] = await Promise.all([
-    cookies(),
-    teamPhotoVersions(getDb(), actor, org.id),
-  ]);
+  const {
+    actor,
+    org,
+    orgs,
+    access,
+    myName,
+    myAvatarVersion,
+    runningTimer,
+    unreadChat,
+    teamPhotos: photos,
+  } = await requireActiveOrg();
+  const cookieStore = await cookies();
   // my own photo, or else the one this business added for me
   const myPhoto =
     avatarUrl(myAvatarVersion) ??

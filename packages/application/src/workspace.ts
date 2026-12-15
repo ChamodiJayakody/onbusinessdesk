@@ -1,9 +1,13 @@
 import {
   customRoles,
+  departments,
   memberPermissionGrants,
   memberships,
   organizations,
+  projects,
   setTenantOrg,
+  tasks,
+  timeEntries,
   users,
   withTenant,
   type Db,
@@ -22,10 +26,10 @@ import { AUTHZ_OPTIONS, type Access } from "./authorization";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import type { Actor } from "./organizations";
-import { unreadChatCount } from "./chat";
-import { activeDepartmentKeys, departmentNames } from "./departments";
-import { isOffering, type Offering } from "@obd/domain";
-import { loadRunningTimer, type RunningTimer } from "./time";
+import { unreadChatParts } from "./chat";
+import { activeDepartmentKeys } from "./departments";
+import { isDepartmentKey, isOffering, type Offering } from "@obd/domain";
+import type { RunningTimer } from "./time";
 
 /** A business as the app frame needs it: no logo bytes, only a version for the logo's URL. */
 export type WorkspaceOrg = {
@@ -59,6 +63,8 @@ export type Workspace = {
   runningTimer: RunningTimer | null;
   /** Unread chat messages, for the sidebar badge. */
   unreadChat: number;
+  /** userId → photo version for teammates with a photo (empty outside a business). */
+  teamPhotos: Record<string, string>;
 };
 
 /**
@@ -133,10 +139,14 @@ export async function loadWorkspace(
         access: null,
         runningTimer: null,
         unreadChat: 0,
+        teamPhotos: {},
       };
     if (org.id !== wanted) await setTenantOrg(tx, org.id);
 
-    // my role and extra permissions in that business, in one query
+    // my role and extra permissions in that business, and everything else the app frame shows
+    // (running timer, unread chat, department names, team photos), in ONE query: each separate
+    // query would cost another round trip to the database on every page
+    const unread = unreadChatParts(actor.userId, org.id);
     const [m] = await tx
       .select({
         roleKey: memberships.roleKey,
@@ -146,6 +156,25 @@ export async function loadWorkspace(
         grants: sql<
           string[]
         >`coalesce((select array_agg(g.permission_key) from ${memberPermissionGrants} g where g.org_id = ${org.id} and g.user_id = ${actor.userId}), '{}')`,
+        timer: sql<{
+          id: string;
+          startedAt: string;
+          taskId: string | null;
+          taskNumber: number | null;
+          taskTitle: string | null;
+          projectName: string;
+        } | null>`(select json_build_object('id', te.id, 'startedAt', te.started_at, 'taskId', te.task_id, 'taskNumber', tk.number, 'taskTitle', tk.title, 'projectName', p.name) from ${timeEntries} te join ${projects} p on p.id = te.project_id left join ${tasks} tk on tk.id = te.task_id where te.org_id = ${org.id} and te.user_id = ${actor.userId} and te.started_at is not null and te.ended_at is null limit 1)`,
+        names: sql<Record<
+          string,
+          string
+        > | null>`(select json_object_agg(d.key, d.name) from ${departments} d where d.org_id = ${org.id})`,
+        photos: sql<Record<
+          string,
+          string
+        > | null>`(select json_object_agg(m2.user_id, left(md5(coalesce(u2.avatar_png, m2.photo_png)), 10)) from ${memberships} m2 join ${users} u2 on u2.id = m2.user_id where m2.org_id = ${org.id} and (u2.avatar_png is not null or m2.photo_png is not null))`,
+        unreadBase: unread.base,
+        unreadAllProjects: unread.allProjects,
+        unreadMyProjects: unread.myProjects,
       })
       .from(memberships)
       .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
@@ -166,6 +195,7 @@ export async function loadWorkspace(
         access: null,
         runningTimer: null,
         unreadChat: 0,
+        teamPhotos: {},
       };
     const grants = new Set(m.grants.filter(isPermissionKey));
     const access: Access = {
@@ -179,13 +209,16 @@ export async function loadWorkspace(
         AUTHZ_OPTIONS,
       ),
     };
-    const [runningTimer, unreadChat, names] = await Promise.all([
-      loadRunningTimer(tx, org.id, actor.userId),
-      access.permissions["project.task.read"]
-        ? unreadChatCount(tx, actor.userId, org.id, access.permissions["project.project.read"])
-        : 0,
-      departmentNames(tx, org.id),
-    ]);
+    const runningTimer = m.timer ? { ...m.timer, startedAt: new Date(m.timer.startedAt) } : null;
+    const projectScope = access.permissions["project.project.read"];
+    const unreadChat = access.permissions["project.task.read"]
+      ? m.unreadBase +
+        (projectScope === "ALL" ? m.unreadAllProjects : projectScope ? m.unreadMyProjects : 0)
+      : 0;
+    const names = Object.fromEntries(
+      Object.entries(m.names ?? {}).filter(([k]) => isDepartmentKey(k)),
+    ) as Partial<Record<DepartmentKey, string>>;
+    const teamPhotos = m.photos ?? {};
     return {
       myName,
       myAvatarVersion,
@@ -194,6 +227,7 @@ export async function loadWorkspace(
       access,
       runningTimer,
       unreadChat,
+      teamPhotos,
     };
   });
 }

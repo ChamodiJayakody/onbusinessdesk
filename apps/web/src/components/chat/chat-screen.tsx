@@ -87,13 +87,29 @@ export async function ChatScreen({
 }) {
   const { actor, org } = await requireActiveOrg();
   const db = getDb();
+  // the conversation list loads at the same time as this conversation (no waiting in turn)
+  const overviewP = chatOverview(db, actor, org.id);
+  overviewP.catch(() => undefined);
   const room = await openChat(db, actor, org.id, chatKey).catch((e) => {
     if (e instanceof AppError) notFound();
     throw e;
   });
-  // read the messages first, so the list below already counts them as read
-  const initial = await getChatMessages(db, actor, org.id, room.id);
-  const overview = await chatOverview(db, actor, org.id);
+  const [initial, loaded] = await Promise.all([
+    getChatMessages(db, actor, org.id, room.id),
+    overviewP,
+  ]);
+  // reading the messages marked this conversation read: show it so in the list too
+  const seen = (c: ChatSummary): ChatSummary => (c.key === room.key ? { ...c, unread: 0 } : c);
+  const opened = [loaded.general, ...loaded.projects, ...loaded.directs].find(
+    (c) => c.key === room.key,
+  );
+  const overview = {
+    ...loaded,
+    general: seen(loaded.general),
+    projects: loaded.projects.map(seen),
+    directs: loaded.directs.map(seen),
+    unreadTotal: Math.max(0, loaded.unreadTotal - (opened?.unread ?? 0)),
+  };
   const startable = overview.people.filter(
     (p) => !overview.directs.some((d) => d.key === `dm-${p.userId}`),
   );

@@ -71,35 +71,41 @@ export default async function ContactPage({
   const canEdit = Boolean(p["crm.contact.update"]);
   const db = getDb();
   const today = todayIn();
-  const contact = await getContact(db, actor, org.id, id).catch((e) => {
-    if (e instanceof AppError) notFound();
-    throw e;
-  });
-  const isClient = contact.kind === "client";
-  const base = `/dashboard/clients/${contact.id}`;
-
-  const [projects, deals, quotes, invoices, payments, openTasks] = await Promise.all([
-    isClient && p["project.project.read"]
+  // the client and everything listed with it load at the same time (no waiting in turn); for a
+  // supplier the lists are simply not shown
+  const contactP = getContact(db, actor, org.id, id);
+  contactP.catch(() => undefined);
+  const listsP = Promise.all([
+    p["project.project.read"]
       ? allowed(listProjects(db, actor, org.id, { includeArchived: true }), [] as ProjectSummary[])
       : ([] as ProjectSummary[]),
-    isClient ? dealsForContact(db, actor, org.id, contact.id) : [],
-    isClient && p["finance.invoice.read"]
+    dealsForContact(db, actor, org.id, id),
+    p["finance.invoice.read"]
       ? allowed(
           listQuotes(db, actor, org.id, "all", today).then((r) => r.quotes),
           [],
         )
       : [],
-    isClient && p["finance.invoice.read"]
-      ? allowed(listInvoices(db, actor, org.id, "all", today), null)
-      : null,
-    isClient && p["finance.payment.read"]
+    p["finance.invoice.read"] ? allowed(listInvoices(db, actor, org.id, "all", today), null) : null,
+    p["finance.payment.read"]
       ? allowed(
           listPayments(db, actor, org.id).then((r) => r.payments),
           [],
         )
       : [],
-    isClient && p["project.task.read"] ? allowed(listTasks(db, actor, org.id, "open"), []) : [],
+    p["project.task.read"] ? allowed(listTasks(db, actor, org.id, "open"), []) : [],
   ]);
+  listsP.catch(() => undefined);
+  const contact = await contactP.catch((e) => {
+    if (e instanceof AppError) notFound();
+    throw e;
+  });
+  const isClient = contact.kind === "client";
+  const base = `/dashboard/clients/${contact.id}`;
+  const lists = await listsP;
+  const [projects, deals, quotes, invoices, payments, openTasks] = isClient
+    ? lists
+    : ([[], [], [], null, [], []] as unknown as typeof lists);
   const mine = {
     projects: projects.filter((x) => x.clientId === contact.id),
     quotes: quotes.filter((q) => q.contactId === contact.id),
