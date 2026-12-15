@@ -134,11 +134,37 @@ function DepartmentButton({
       aria-label={section.title ?? undefined}
       onClick={onOpen}
       className={cn(
+        "group flex w-12 shrink-0 flex-col items-center gap-1 pb-1.5",
+        active ? "text-frame-strong" : "text-frame-foreground hover:text-frame-strong",
+      )}
+    >
+      <RailIcon Icon={Icon} active={active} />
+      <RailLabel text={section.title ?? ""} active={active} />
+    </button>
+  );
+}
+
+/** A rail item's icon tile; the active one gets the white tile and the tab joining it to the page. */
+function RailIcon({
+  Icon,
+  active,
+  dot,
+}: {
+  Icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  active: boolean;
+  dot?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
         "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
-        !active && "text-frame-foreground hover:bg-frame-hover hover:text-frame-strong",
+        !active && "group-hover:bg-frame-hover",
       )}
     >
       {active && <ActiveTab />}
+      {dot && (
+        <span className="absolute top-1.5 right-1.5 z-10 size-2.5 rounded-full bg-[#ef4444] ring-2 ring-frame" />
+      )}
       <span
         className={cn(
           "relative flex items-center justify-center",
@@ -154,7 +180,28 @@ function DepartmentButton({
           <Icon className="size-[18px]" aria-hidden />
         </span>
       </span>
-    </button>
+    </span>
+  );
+}
+
+/** Shorter names for the narrow rail, where the full ones don't fit (renamed departments keep theirs). */
+const RAIL_NAMES: Record<string, string> = {
+  "IT & Administration": "Admin",
+  "Finance & Accounting": "Finance",
+};
+
+/** The name under a rail icon: small, centred, at most two lines. */
+function RailLabel({ text, active }: { text: string; active: boolean }) {
+  text = RAIL_NAMES[text] ?? text;
+  return (
+    <span
+      className={cn(
+        "line-clamp-2 w-[72px] text-center text-[10.5px] leading-[1.2] break-words",
+        active ? "font-semibold" : "font-medium",
+      )}
+    >
+      {text}
+    </span>
   );
 }
 
@@ -330,37 +377,15 @@ export function AppShell({
                       key={link.href}
                       href={link.href}
                       aria-current={isActive ? "page" : undefined}
-                      // the label is hidden in the rail, so it becomes the link's name
-                      aria-label={link.label}
                       className={cn(
-                        "relative isolate flex size-12 shrink-0 items-center justify-center rounded-lg transition-colors",
-                        !isActive &&
-                          "text-frame-foreground hover:bg-frame-hover hover:text-frame-strong",
+                        "group flex w-12 shrink-0 flex-col items-center gap-1 pb-1.5",
+                        isActive
+                          ? "text-frame-strong"
+                          : "text-frame-foreground hover:text-frame-strong",
                       )}
                     >
-                      {isActive && <ActiveTab />}
-                      {badgeFor(link.href) > 0 && (
-                        <span
-                          aria-label={`${badgeFor(link.href)} unread`}
-                          className="absolute top-1.5 right-1.5 z-10 size-2.5 rounded-full bg-[#ef4444] ring-2 ring-frame"
-                        />
-                      )}
-                      <span
-                        className={cn(
-                          "relative flex items-center justify-center",
-                          isActive &&
-                            "size-12 rounded-lg bg-frame-active shadow-[0_4px_14px_rgb(18_23_51/0.12)]",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "flex size-8 items-center justify-center rounded-md",
-                            isActive && "bg-frame-active-icon text-frame-active-icon-fg",
-                          )}
-                        >
-                          <Icon className="size-[18px]" aria-hidden />
-                        </span>
-                      </span>
+                      <RailIcon Icon={Icon} active={isActive} dot={badgeFor(link.href) > 0} />
+                      <RailLabel text={link.label} active={isActive} />
                     </Link>
                   );
                 }
