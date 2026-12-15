@@ -84,7 +84,7 @@ export function eventDays(
 }
 
 const icsText = (v: string) =>
-  v.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const icsStamp = (d: Date) =>
   d
     .toISOString()
@@ -139,4 +139,55 @@ export function eventIcs(e: {
     .map(fold)
     .join("\r\n")
     .concat("\r\n");
+}
+
+/** One entry in a calendar feed: all-day (dates, end inclusive) or timed (instants). */
+export type FeedEntry = {
+  uid: string;
+  title: string;
+  description?: string | null;
+  location?: string | null;
+  url?: string | null;
+} & (
+  | { allDay: true; firstDay: string; lastDay: string }
+  | { allDay: false; startsAt: Date; endsAt: Date }
+);
+
+/**
+ * A whole calendar as one .ics file: what Google, Apple and Outlook read from a subscription link
+ * ("From URL"). They fetch it again by themselves every few hours.
+ */
+export function feedIcs(name: string, entries: FeedEntry[], stamp: Date): string {
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//onbusinessdesk//Calendar//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${icsText(name)}`,
+    // a hint for how often to fetch it again (Google decides for itself)
+    "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
+    "X-PUBLISHED-TTL:PT1H",
+  ];
+  for (const e of entries) {
+    lines.push(
+      "BEGIN:VEVENT",
+      `UID:${e.uid}`,
+      `DTSTAMP:${icsStamp(stamp)}`,
+      ...(e.allDay
+        ? [
+            `DTSTART;VALUE=DATE:${icsDate(e.firstDay)}`,
+            `DTEND;VALUE=DATE:${icsDate(addDays(e.lastDay, 1))}`,
+            "TRANSP:TRANSPARENT",
+          ]
+        : [`DTSTART:${icsStamp(e.startsAt)}`, `DTEND:${icsStamp(e.endsAt)}`]),
+      `SUMMARY:${icsText(e.title)}`,
+      ...(e.location ? [`LOCATION:${icsText(e.location)}`] : []),
+      ...(e.description ? [`DESCRIPTION:${icsText(e.description)}`] : []),
+      ...(e.url ? [`URL:${e.url}`] : []),
+      "END:VEVENT",
+    );
+  }
+  lines.push("END:VCALENDAR");
+  return lines.map(fold).join("\r\n").concat("\r\n");
 }

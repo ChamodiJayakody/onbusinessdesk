@@ -57,7 +57,7 @@ describe("calendar rules", () => {
       updatedAt: new Date("2026-12-01T00:00:00Z"),
     });
     expect(ics).toContain("DTSTART:20261207T043000Z");
-    expect(ics).toContain("SUMMARY:Client call\\, Acme\; phase 2");
+    expect(ics).toContain("SUMMARY:Client call\\, Acme\\; phase 2");
     expect(ics).toContain("DESCRIPTION:Agenda:\\nscope");
     const allDay = eventIcs({
       id: "x",
