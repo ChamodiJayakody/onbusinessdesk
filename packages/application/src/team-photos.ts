@@ -1,4 +1,4 @@
-import { memberships, users, withTenant, type Db } from "@obd/db";
+import { memberships, users, withTenant, type Db, type Tx } from "@obd/db";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { checkLogoDataUrl } from "@obd/domain";
 import { authorize } from "./authorization";
@@ -22,22 +22,25 @@ export async function teamPhotoVersions(
   actor: Actor,
   orgId: string,
 ): Promise<Record<string, string>> {
-  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    const rows = await tx
-      .select({
-        userId: memberships.userId,
-        version: sql<string>`left(md5(${shownPhoto}), 10)`,
-      })
-      .from(memberships)
-      .innerJoin(users, eq(users.id, memberships.userId))
-      .where(
-        and(
-          eq(memberships.orgId, orgId),
-          or(isNotNull(users.avatarPng), isNotNull(memberships.photoPng)),
-        ),
-      );
-    return Object.fromEntries(rows.map((r) => [r.userId, r.version]));
-  });
+  return withTenant(db, { orgId, userId: actor.userId }, (tx) => photoVersionsIn(tx, orgId));
+}
+
+/** The same, inside a transaction already set to the business (used by the page loader). */
+export async function photoVersionsIn(tx: Tx, orgId: string): Promise<Record<string, string>> {
+  const rows = await tx
+    .select({
+      userId: memberships.userId,
+      version: sql<string>`left(md5(${shownPhoto}), 10)`,
+    })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(
+      and(
+        eq(memberships.orgId, orgId),
+        or(isNotNull(users.avatarPng), isNotNull(memberships.photoPng)),
+      ),
+    );
+  return Object.fromEntries(rows.map((r) => [r.userId, r.version]));
 }
 
 /** The photo shown for one teammate (a PNG data URL), or null. */

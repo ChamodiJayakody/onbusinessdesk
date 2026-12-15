@@ -11,7 +11,7 @@ import {
   type RoleKey,
   type Scope,
 } from "@obd/domain";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { AppError } from "./errors";
 import type { Actor } from "./organizations";
 
@@ -29,12 +29,16 @@ export type Member = {
 
 /** Loads the actor's active membership and grants. Must run inside withTenant for this org. */
 export async function loadMember(tx: Tx, actor: Actor, orgId: string): Promise<Member | null> {
+  // one round trip: the membership, its custom role, and the person's extra permissions
   const [m] = await tx
     .select({
       roleKey: memberships.roleKey,
       customId: customRoles.id,
       customName: customRoles.name,
       customPermissions: customRoles.permissions,
+      grantKeys: sql<
+        string[]
+      >`coalesce((select array_agg(g.permission_key) from ${memberPermissionGrants} g where g.org_id = ${orgId} and g.user_id = ${actor.userId}), '{}')`,
     })
     .from(memberships)
     .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
@@ -47,13 +51,7 @@ export async function loadMember(tx: Tx, actor: Actor, orgId: string): Promise<M
     )
     .limit(1);
   if (!m || !isRoleKey(m.roleKey)) return null;
-
-  const rows = await tx
-    .select({ key: memberPermissionGrants.permissionKey })
-    .from(memberPermissionGrants)
-    .where(
-      and(eq(memberPermissionGrants.orgId, orgId), eq(memberPermissionGrants.userId, actor.userId)),
-    );
+  const rows = m.grantKeys.map((key) => ({ key }));
   const grants = new Set(rows.map((r) => r.key).filter(isPermissionKey));
   const custom = m.customId ? { id: m.customId, name: m.customName! } : null;
   const table = custom

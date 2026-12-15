@@ -357,6 +357,45 @@ describe.skipIf(!url)("tenant isolation (RLS)", () => {
   it("does not leak context between transactions on the same connection", async () => {
     await withTenant(db, a, (tx) => tx.select().from(organizations));
     const after = await db.execute(sql`select current_setting('app.org_id', true) as org`);
-    expect([null, ""]).toContain((after[0] as { org: string | null }).org);
+    expect([null, ""]).toContain((after.rows[0] as { org: string | null }).org);
+  });
+
+  it("rolls back everything when a transaction fails, and the connection stays usable", async () => {
+    const before = await withTenant(db, a, (tx) => tx.select().from(contacts));
+    await expect(
+      withTenant(db, a, async (tx) => {
+        await tx
+          .insert(contacts)
+          .values({ orgId: a.orgId, name: "Rolled back", createdBy: a.userId });
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    // a database error halfway through rolls back too
+    await expect(
+      withTenant(db, a, async (tx) => {
+        await tx
+          .insert(contacts)
+          .values({ orgId: a.orgId, name: "Also gone", createdBy: a.userId });
+        await tx.execute(sql`select 1/0`);
+      }),
+    ).rejects.toThrow();
+    // with only 2 connections, both have been reused: each still sees only its own tenant
+    for (const ctx of [a, b, a, b]) {
+      const rows = await withTenant(db, ctx, (tx) => tx.select().from(organizations));
+      expect(rows.map((o) => o.id)).toEqual([ctx.orgId]);
+    }
+    const after = await withTenant(db, a, (tx) => tx.select().from(contacts));
+    expect(after.length).toBe(before.length);
+  });
+
+  it("escapes the tenant values it sends with begin", async () => {
+    await expect(
+      withTenant(db, { orgId: "x', true); drop table contacts; --", userId: a.userId }, (tx) =>
+        tx.select().from(organizations),
+      ),
+    ).rejects.toThrow();
+    // still there
+    const rows = await withTenant(db, a, (tx) => tx.select().from(contacts));
+    expect(Array.isArray(rows)).toBe(true);
   });
 });

@@ -12,6 +12,7 @@ import {
 import { createOrganization } from "./organizations";
 import { getMyAvatar, getMyProfile, setMyAvatar } from "./profile";
 import { loadWorkspace } from "./workspace";
+import { updateDepartment } from "./departments";
 
 const url = process.env.DATABASE_URL_APP;
 const person = (name: string, fullName: string | null = null) => ({
@@ -84,6 +85,21 @@ describe.skipIf(!url)("workspace, names, photos and invitation links", () => {
     await setMyAvatar(db, me, null);
     expect(await getMyAvatar(db, me)).toBeNull();
     expect((await loadWorkspace(db, me, null)).myAvatarVersion).toBeNull();
+  });
+
+  it("brings the app frame's extras in the same load: photos and department names", async () => {
+    const me = person("frame");
+    const org = await createOrganization(db, me, { name: "Frame Co" });
+    let w = await loadWorkspace(db, me, org.id);
+    expect(w.teamPhotos).toEqual({});
+    expect(w.runningTimer).toBeNull();
+    expect(w.unreadChat).toBe(0);
+    await setMyAvatar(db, me, png(256));
+    await updateDepartment(db, me, org.id, "sales", { name: "Shop floor", active: "on" });
+    w = await loadWorkspace(db, me, org.id);
+    expect(Object.keys(w.teamPhotos)).toEqual([me.userId]);
+    expect(w.teamPhotos[me.userId]).toBe(w.myAvatarVersion);
+    expect(w.org?.departmentNames?.sales).toBe("Shop floor");
   });
 
   it("lets the admin copy an invitation link again, and make a new one", async () => {

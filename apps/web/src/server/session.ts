@@ -49,12 +49,23 @@ export async function requireActiveOrg(): Promise<{
   myAvatarVersion: string | null;
   runningTimer: RunningTimer | null;
   unreadChat: number;
+  teamPhotos: Record<string, string>;
 }> {
-  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } =
-    await workspace();
+  const w = await workspace();
+  const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } = w;
   if (!org || !access) redirect("/choose");
   sendWebhooksAfterResponse(org.id);
-  return { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat };
+  return {
+    actor,
+    org,
+    orgs,
+    access,
+    myName,
+    myAvatarVersion,
+    runningTimer,
+    unreadChat,
+    teamPhotos: w.teamPhotos,
+  };
 }
 
 /** For pages outside a business (the picker, setup): my name and businesses, without choosing one. */

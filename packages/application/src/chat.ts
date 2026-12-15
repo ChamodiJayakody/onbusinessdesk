@@ -12,7 +12,7 @@ import {
   type Tx,
 } from "@obd/db";
 import { displayName } from "@obd/domain";
-import { and, asc, desc, eq, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
@@ -85,6 +85,25 @@ const unreadSql = (actorId: string) => sql<number>`(
       (select ms.created_at from ${memberships} ms where ms.org_id = "chat_conversations"."org_id" and ms.user_id = ${actorId})
     )
 )`;
+
+/**
+ * The unread counts as three SQL expressions, to fold into the page loader's own query (no extra
+ * round trip): `base` (general + my direct chats), `allProjects`, `myProjects`. The loader adds the
+ * project part the person may see (project.project.read: ALL, or only their projects).
+ */
+export function unreadChatParts(actorId: string, orgId: string) {
+  const sum = (where: SQL) =>
+    sql<number>`(select coalesce(sum(${unreadSql(actorId)}), 0)::int from ${chatConversations} where "chat_conversations"."org_id" = ${orgId} and ${where})`;
+  return {
+    base: sum(
+      sql`("chat_conversations"."kind" = 'general' or ("chat_conversations"."kind" = 'direct' and (${actorId} in ("chat_conversations"."dm_user_a", "chat_conversations"."dm_user_b"))))`,
+    ),
+    allProjects: sum(sql`"chat_conversations"."kind" = 'project'`),
+    myProjects: sum(
+      sql`"chat_conversations"."kind" = 'project' and "chat_conversations"."project_id" in (select pm.project_id from ${projectMembers} pm where pm.user_id = ${actorId})`,
+    ),
+  };
+}
 
 /**
  * The unread count in ONE query, for the app frame on every page. `projectScope` comes from the
@@ -458,7 +477,7 @@ export async function getChatMessages(
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
     const { conv, canModerate } = await roomById(tx, actor, orgId, conversationId);
     const q = parseInput(messagesInput, input);
-    const res = (await tx.execute(sql`select now() as now`)) as unknown as { now: string | Date }[];
+    const res = (await tx.execute<{ now: string | Date }>(sql`select now() as now`)).rows;
     const now = new Date(res[0]!.now);
     const filters = [eq(chatMessages.conversationId, conv.id)];
     if (q.since) {
