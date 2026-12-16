@@ -49,8 +49,8 @@ describe.skipIf(!url)("inventory", () => {
       unitPrice: "1250",
     });
 
-    // not counted yet: the counter sells without a limit
-    expect((await getInventory(db, t.owner, t.orgId)).products[0]?.state).toBe("untracked");
+    // a new product is counted from the start: nothing in stock, so the counter can't sell it
+    expect((await getInventory(db, t.owner, t.orgId)).products[0]?.state).toBe("out");
 
     await receiveStock(
       db,

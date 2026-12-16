@@ -130,6 +130,9 @@ export async function createItem(
         description: data.description,
         unit: data.unit,
         ...priced(data),
+        // every product lives in Inventory from the start (0 on hand until stock comes in), so
+        // nothing can be sold that the stock list doesn't know about
+        trackStock: data.kind === "product",
         createdBy: actor.userId,
       })
       .returning({ id: items.id })

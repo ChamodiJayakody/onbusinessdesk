@@ -154,28 +154,32 @@ export function ProjectTimeTab({
             {time.byPerson.length === 0 ? (
               <p className="text-sm text-muted-foreground">No time logged yet.</p>
             ) : (
-              <table className="w-full text-sm">
-                <thead className="text-left text-xs text-muted-foreground">
-                  <tr>
-                    <th className="pb-2 font-semibold">Person</th>
-                    <th className="pb-2 text-right font-semibold">Logged</th>
-                    {time.hourly && <th className="pb-2 text-right font-semibold">Not billed</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {time.byPerson.map((p) => (
-                    <tr key={p.person.userId}>
-                      <td className="py-2">{p.person.name}</td>
-                      <td className="py-2 text-right tabular-nums">{formatEstimate(p.minutes)}</td>
-                      {time.hourly && (
-                        <td className="py-2 text-right tabular-nums">
-                          {formatEstimate(p.unbilledMinutes)}
-                        </td>
-                      )}
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="text-left text-xs text-muted-foreground">
+                    <tr>
+                      <th className="pb-2 font-semibold">Person</th>
+                      <th className="pb-2 text-right font-semibold">Logged</th>
+                      {time.hourly && <th className="pb-2 text-right font-semibold">Not billed</th>}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y">
+                    {time.byPerson.map((p) => (
+                      <tr key={p.person.userId}>
+                        <td className="py-2">{p.person.name}</td>
+                        <td className="py-2 text-right tabular-nums">
+                          {formatEstimate(p.minutes)}
+                        </td>
+                        {time.hourly && (
+                          <td className="py-2 text-right tabular-nums">
+                            {formatEstimate(p.unbilledMinutes)}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </CardContent>
         </Card>

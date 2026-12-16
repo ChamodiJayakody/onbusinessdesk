@@ -47,6 +47,7 @@ export const NOTIFICATION_KINDS = [
   "invoice_overdue",
   "due_today",
   "low_stock",
+  "chat_group",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 

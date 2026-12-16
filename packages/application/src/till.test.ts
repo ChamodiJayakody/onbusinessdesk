@@ -65,6 +65,7 @@ describe.skipIf(!url)("till and stock", () => {
       taxRate: "18",
     });
     await receiveStock(db, t.owner, t.orgId, { itemId: tea, quantity: "5" }, TODAY);
+    await receiveStock(db, t.owner, t.orgId, { itemId: oil, quantity: "5" }, TODAY);
     const kamal = await createContact(db, t.owner, t.orgId, { name: "Kamal Stores" });
 
     const sale = await recordReceipt(

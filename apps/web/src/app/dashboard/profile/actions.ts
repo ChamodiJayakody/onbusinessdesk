@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import {
   AppError,
   checkNewEmail,
@@ -26,6 +28,8 @@ export async function updateProfileAction(formData: FormData) {
 export async function setAvatarAction(formData: FormData) {
   const { actor } = await requireActiveOrg();
   const value = String(formData.get("avatarPng") ?? "");
+  // a new picture: redraw the app frame too, so it changes everywhere at once
+  revalidatePath("/dashboard", "layout");
   await submit(() => setMyAvatar(getDb(), actor, value || null), {
     ok: "/dashboard/profile?saved=1",
     error: "/dashboard/profile",

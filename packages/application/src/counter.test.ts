@@ -2,6 +2,7 @@ import { createDb, memberPermissionGrants, withTenant, type Db } from "@obd/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getCounter, recordSale, saleTotalMinor, undoSale } from "./counter";
 import { listEntries } from "./finance";
+import { receiveStock } from "./inventory";
 import { createItem } from "./items";
 import { code, makeTeam } from "./test-helpers";
 
@@ -38,6 +39,9 @@ describe.skipIf(!url)("sales counter", () => {
       name: "Gift wrap",
       unitPrice: "100",
     });
+    // a product is sold only from stock that's in Inventory
+    expect(await code(recordSale(db, t.owner, t.orgId, { itemId: book }, TODAY))).toBe("CONFLICT");
+    await receiveStock(db, t.owner, t.orgId, { itemId: book, quantity: "10" }, TODAY);
 
     // a member sells only once the Owner gives them the counter
     expect(await code(recordSale(db, t.member, t.orgId, { itemId: book }, TODAY))).toBe(

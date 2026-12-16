@@ -677,3 +677,17 @@
   size: 80mm auto;
   margin: 3mm;
 }
+
+/* Phones: a wide table or row inside a card scrolls within it instead of widening the whole page.
+   (Grid cells would otherwise grow to their content's width.) In the base layer: any min-w-* wins. */
+@layer base {
+  main .grid > * {
+    min-width: 0;
+  }
+  /* hidden screen-reader labels inside a sideways-scrolling area stay inside it (else they widen
+     the page on phones); a position utility on the element still wins */
+  [class~="overflow-x-auto"],
+  [class~="overflow-auto"] {
+    position: relative;
+  }
+}

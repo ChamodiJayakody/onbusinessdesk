@@ -539,8 +539,12 @@ export const chatConversations = pgTable(
     orgId: uuid("org_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull(), // general | project | direct
+    kind: text("kind").notNull(), // general | project | direct | group
     projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    /** A group's name (groups only). */
+    title: text("title"),
+    /** Who made the group (groups only). */
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     dmUserA: uuid("dm_user_a").references(() => users.id, { onDelete: "cascade" }),
     dmUserB: uuid("dm_user_b").references(() => users.id, { onDelete: "cascade" }),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
@@ -556,12 +560,13 @@ export const chatConversations = pgTable(
     uniqueIndex("chat_conversations_direct_uq")
       .on(t.orgId, t.dmUserA, t.dmUserB)
       .where(sql`${t.kind} = 'direct'`),
-    check("chat_conversations_kind_chk", sql`${t.kind} in ('general','project','direct')`),
+    check("chat_conversations_kind_chk", sql`${t.kind} in ('general','project','direct','group')`),
     check(
       "chat_conversations_shape_chk",
       sql`(${t.kind} = 'general' and ${t.projectId} is null and ${t.dmUserA} is null)
        or (${t.kind} = 'project' and ${t.projectId} is not null and ${t.dmUserA} is null)
-       or (${t.kind} = 'direct' and ${t.projectId} is null and ${t.dmUserA} is not null and ${t.dmUserB} is not null and ${t.dmUserA} < ${t.dmUserB})`,
+       or (${t.kind} = 'direct' and ${t.projectId} is null and ${t.dmUserA} is not null and ${t.dmUserB} is not null and ${t.dmUserA} < ${t.dmUserB})
+       or (${t.kind} = 'group' and ${t.projectId} is null and ${t.dmUserA} is null and ${t.title} is not null)`,
     ),
   ],
 );
@@ -592,6 +597,28 @@ export const chatMessages = pgTable(
 );
 
 /** How far each person has read in each conversation (for unread counts). */
+/** Who is in a chat group (made by an Owner, Admin or manager, with any people they choose). */
+export const chatGroupMembers = pgTable(
+  "chat_group_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => chatConversations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addedAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("chat_group_members_uq").on(t.conversationId, t.userId),
+    index("chat_group_members_user_idx").on(t.orgId, t.userId),
+  ],
+);
+
 export const chatReads = pgTable(
   "chat_reads",
   {

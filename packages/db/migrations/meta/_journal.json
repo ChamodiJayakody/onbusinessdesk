@@ -344,6 +344,13 @@
       "when": 1797403318965,
       "tag": "0048_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797423969257,
+      "tag": "0049_chat_groups",
+      "breakpoints": true
     }
   ]
 }

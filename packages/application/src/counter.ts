@@ -340,7 +340,13 @@ export async function recordReceipt(
       if (item.archivedAt)
         throw new AppError("CONFLICT", `${item.name} is archived. Bring it back to sell it.`);
       const qty = wanted.get(item.id)!;
-      if (item.trackStock) {
+      // only what is in the stock list can be sold: its count keeps the shop's numbers right
+      if (!item.trackStock)
+        throw new AppError(
+          "CONFLICT",
+          `${item.name} isn't in Inventory yet. Turn on stock counting for it and add its stock first.`,
+        );
+      {
         const left = await onHand(tx, item.id);
         if (left < qty)
           throw new AppError(

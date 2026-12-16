@@ -130,7 +130,7 @@ export function ProfileMenu({
                 onArrange();
               }}
             >
-              <ListOrdered className="size-4 text-muted-foreground" aria-hidden /> Arrange sidebar
+              <ListOrdered className="size-4 text-muted-foreground" aria-hidden /> Edit sidebar
             </button>
           )}
           <div className="my-1 border-t" />

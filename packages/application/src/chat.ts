@@ -1,6 +1,7 @@
 import {
   auditEvents,
   chatConversations,
+  chatGroupMembers,
   chatMessages,
   chatReads,
   memberships,
@@ -14,21 +15,25 @@ import {
 import { displayName } from "@obd/domain";
 import { and, asc, desc, eq, gt, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { authorize } from "./authorization";
+import { authorize, loadMember } from "./authorization";
 import { AppError } from "./errors";
 import { isUuid, parseInput } from "./input";
 import { myProjectIds, scopeOf } from "./invoices";
+import { notify } from "./notifications";
 import type { Actor } from "./organizations";
 import { authorizeProject } from "./project-access";
 import type { Person } from "./tasks";
 
 /**
  * Team chat: a "General" room for the whole business, a room for each project (for the people on
- * it), and direct messages between two people.
+ * it), groups, and direct messages between two people.
  *
  * Who may do what:
  *  - read and write in General and in direct messages: every active member
  *  - read a project's room: people who can see the project; write: people who can add tasks to it
+ *  - make a group with any people: Owners, Admins and managers (anyone who sees the whole team)
+ *  - read and write in a group: its members; the Owner sees every group in the business
+ *  - rename a group, add or remove people, delete it: whoever made it, Owners and Admins
  *  - edit a message: its author; delete: its author, or Owners and Admins
  *
  * Messages arrive by polling (the page asks every few seconds for anything new).
@@ -37,30 +42,50 @@ import type { Person } from "./tasks";
 const NOT_FOUND = () => new AppError("NOT_FOUND", "Conversation not found.");
 const FORBIDDEN = () => new AppError("FORBIDDEN", "You don't have permission to do that.");
 
-export type ChatKind = "general" | "project" | "direct";
+export type ChatKind = "general" | "project" | "direct" | "group";
 
-/** Address of a conversation in the app: "general", "p-<projectId>" or "dm-<userId>". */
+/** Address of a conversation in the app: "general", "p-<projectId>", "g-<groupId>" or "dm-<userId>". */
 export type ChatKey = string;
 
 // ---------- shared ----------
 
 async function base(tx: Tx, actor: Actor, orgId: string) {
   await authorize(tx, actor, orgId, "project.task.read");
-  const [projectScope, manage] = await Promise.all([
+  const [projectScope, manage, team, member] = await Promise.all([
     scopeOf(tx, actor, orgId, "project.project.read"),
     scopeOf(tx, actor, orgId, "org.settings.update"),
+    scopeOf(tx, actor, orgId, "iam.member.read"),
+    loadMember(tx, actor, orgId),
   ]);
   const mine = await myProjectIds(tx, orgId, actor.userId);
-  return { projectScope, mine, canModerate: manage === "ALL" };
+  const isOwner = member?.roleKey === "owner";
+  return {
+    projectScope,
+    mine,
+    canModerate: manage === "ALL",
+    isOwner,
+    canMakeGroups: isOwner || team === "ALL",
+  };
 }
 
-/** Conversations I may read: General, my direct messages, rooms of projects I can see. */
+/** Groups I'm in (the Owner: every group). */
+const groupsFor = (actorId: string, isOwner: boolean) =>
+  isOwner
+    ? eq(chatConversations.kind, "group")
+    : and(
+        eq(chatConversations.kind, "group"),
+        sql`exists (select 1 from ${chatGroupMembers} gm where gm.conversation_id = "chat_conversations"."id" and gm.user_id = ${actorId})`,
+      );
+
+/** Conversations I may read: General, my direct messages, my groups, rooms of projects I can see. */
 function visibleConversations(
   actor: Actor,
   projectScope: string | undefined | null,
   mine: string[],
+  isOwner = false,
 ) {
   return or(
+    groupsFor(actor.userId, isOwner),
     eq(chatConversations.kind, "general"),
     and(
       eq(chatConversations.kind, "direct"),
@@ -96,7 +121,7 @@ export function unreadChatParts(actorId: string, orgId: string) {
     sql<number>`(select coalesce(sum(${unreadSql(actorId)}), 0)::int from ${chatConversations} where "chat_conversations"."org_id" = ${orgId} and ${where})`;
   return {
     base: sum(
-      sql`("chat_conversations"."kind" = 'general' or ("chat_conversations"."kind" = 'direct' and (${actorId} in ("chat_conversations"."dm_user_a", "chat_conversations"."dm_user_b"))))`,
+      sql`("chat_conversations"."kind" = 'general' or ("chat_conversations"."kind" = 'direct' and (${actorId} in ("chat_conversations"."dm_user_a", "chat_conversations"."dm_user_b"))) or ("chat_conversations"."kind" = 'group' and exists (select 1 from ${chatGroupMembers} gm where gm.conversation_id = "chat_conversations"."id" and gm.user_id = ${actorId})))`,
     ),
     allProjects: sum(sql`"chat_conversations"."kind" = 'project'`),
     myProjects: sum(
@@ -115,7 +140,9 @@ export async function unreadChatCount(
   orgId: string,
   projectScope: string | null | undefined,
 ): Promise<number> {
+  // groups count only where I'm a member (the Owner can look into the others without a badge)
   const visible = or(
+    groupsFor(actorId, false),
     eq(chatConversations.kind, "general"),
     and(
       eq(chatConversations.kind, "direct"),
@@ -140,6 +167,7 @@ export async function unreadChatCount(
 /** How many unread messages I have across all my conversations (for the sidebar badge). */
 export async function countUnreadChat(tx: Tx, actor: Actor, orgId: string): Promise<number> {
   const { projectScope, mine } = await base(tx, actor, orgId);
+  // only groups I'm in count, as in unreadChatCount
   const [row] = await tx
     .select({ n: sql<number>`coalesce(sum(${unreadSql(actor.userId)}), 0)::int` })
     .from(chatConversations)
@@ -182,7 +210,11 @@ export type ChatSummary = {
 export type ChatOverview = {
   general: ChatSummary;
   projects: ChatSummary[];
+  /** Groups I'm in; for the Owner, every group (`member` false for the ones she isn't in). */
+  groups: (ChatSummary & { member: boolean })[];
   directs: ChatSummary[];
+  /** Owners, Admins and managers may make groups. */
+  canMakeGroups: boolean;
   /** People I can start a direct message with. */
   people: Person[];
   unreadTotal: number;
@@ -191,11 +223,13 @@ export type ChatOverview = {
 /** Everything for the chat sidebar. */
 export async function chatOverview(db: Db, actor: Actor, orgId: string): Promise<ChatOverview> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    const { projectScope, mine } = await base(tx, actor, orgId);
+    const { projectScope, mine, isOwner, canMakeGroups } = await base(tx, actor, orgId);
     const convs = await tx
       .select({
         id: chatConversations.id,
         kind: chatConversations.kind,
+        title: chatConversations.title,
+        member: sql<boolean>`exists (select 1 from ${chatGroupMembers} gm where gm.conversation_id = "chat_conversations"."id" and gm.user_id = ${actor.userId})`,
         projectId: chatConversations.projectId,
         dmUserA: chatConversations.dmUserA,
         dmUserB: chatConversations.dmUserB,
@@ -210,7 +244,10 @@ export async function chatOverview(db: Db, actor: Actor, orgId: string): Promise
       })
       .from(chatConversations)
       .where(
-        and(eq(chatConversations.orgId, orgId), visibleConversations(actor, projectScope, mine)),
+        and(
+          eq(chatConversations.orgId, orgId),
+          visibleConversations(actor, projectScope, mine, isOwner),
+        ),
       );
     const summary = (
       c: (typeof convs)[number] | undefined,
@@ -284,12 +321,26 @@ export async function chatOverview(db: Db, actor: Actor, orgId: string): Promise
         ),
       )
       .sort(byRecent);
+    const groups = convs
+      .filter((c) => c.kind === "group")
+      .map((c) => ({
+        ...summary(c, `g-${c.id}`, "group", c.title ?? "Group"),
+        // the Owner looking into a group she isn't in: no unread badge for it
+        unread: c.member ? c.unread : 0,
+        member: c.member,
+      }))
+      .sort((a, b) => Number(b.member) - Number(a.member) || byRecent(a, b));
     return {
       general,
       projects: projectSummaries,
+      groups,
       directs: directs.sort(byRecent),
+      canMakeGroups,
       people,
-      unreadTotal: [general, ...projectSummaries, ...directs].reduce((s, c) => s + c.unread, 0),
+      unreadTotal: [general, ...projectSummaries, ...groups, ...directs].reduce(
+        (s, c) => s + c.unread,
+        0,
+      ),
     };
   });
 }
@@ -306,11 +357,18 @@ export type ChatRoom = {
   canPost: boolean;
   /** For project rooms: link to the project. */
   projectId: string | null;
+  /** For groups: who is in it, and whether I may rename it, change who is in it or delete it. */
+  group: {
+    members: Person[];
+    createdBy: string | null;
+    canManage: boolean;
+    amMember: boolean;
+  } | null;
 };
 
 /** Finds (or makes) the conversation behind a key, checking I may read it. */
 async function resolveRoom(tx: Tx, actor: Actor, orgId: string, key: ChatKey): Promise<ChatRoom> {
-  await base(tx, actor, orgId);
+  const { isOwner, canModerate } = await base(tx, actor, orgId);
   const upsert = async (
     values: typeof chatConversations.$inferInsert,
     target: "general" | "project" | "direct",
@@ -352,6 +410,27 @@ async function resolveRoom(tx: Tx, actor: Actor, orgId: string, key: ChatKey): P
       sub: "Everyone in the business",
       canPost: true,
       projectId: null,
+      group: null,
+    };
+  }
+  if (key.startsWith("g-") && isUuid(key.slice(2))) {
+    const g = await loadGroup(tx, actor, orgId, key.slice(2), isOwner, canModerate);
+    return {
+      id: g.id,
+      key,
+      kind: "group",
+      title: g.title,
+      sub: `Group · ${g.members.length} ${g.members.length === 1 ? "person" : "people"}${
+        g.amMember ? "" : " · you're not in it"
+      }`,
+      canPost: g.amMember,
+      projectId: null,
+      group: {
+        members: g.members,
+        createdBy: g.createdBy,
+        canManage: g.canManage,
+        amMember: g.amMember,
+      },
     };
   }
   if (key.startsWith("p-") && isUuid(key.slice(2))) {
@@ -370,6 +449,7 @@ async function resolveRoom(tx: Tx, actor: Actor, orgId: string, key: ChatKey): P
       sub: "People on this project",
       canPost: gate.project.status !== "archived" && gate.can("project.task.create"),
       projectId,
+      group: null,
     };
   }
   if (key.startsWith("dm-") && isUuid(key.slice(3))) {
@@ -401,6 +481,7 @@ async function resolveRoom(tx: Tx, actor: Actor, orgId: string, key: ChatKey): P
       sub: other ? other.email : "No longer in this business",
       canPost: Boolean(other),
       projectId: null,
+      group: null,
     };
   }
   throw NOT_FOUND();
@@ -420,7 +501,7 @@ export async function openChat(
 
 /** The conversation behind an id, if I may read it. */
 async function roomById(tx: Tx, actor: Actor, orgId: string, conversationId: string) {
-  const { projectScope, mine, canModerate } = await base(tx, actor, orgId);
+  const { projectScope, mine, canModerate, isOwner } = await base(tx, actor, orgId);
   const [conv] = isUuid(conversationId)
     ? await tx
         .select()
@@ -429,7 +510,7 @@ async function roomById(tx: Tx, actor: Actor, orgId: string, conversationId: str
           and(
             eq(chatConversations.id, conversationId),
             eq(chatConversations.orgId, orgId),
-            visibleConversations(actor, projectScope, mine),
+            visibleConversations(actor, projectScope, mine, isOwner),
           ),
         )
     : [];
@@ -439,7 +520,9 @@ async function roomById(tx: Tx, actor: Actor, orgId: string, conversationId: str
       ? "general"
       : conv.kind === "project"
         ? `p-${conv.projectId}`
-        : `dm-${conv.dmUserA === actor.userId ? conv.dmUserB : conv.dmUserA}`;
+        : conv.kind === "group"
+          ? `g-${conv.id}`
+          : `dm-${conv.dmUserA === actor.userId ? conv.dmUserB : conv.dmUserA}`;
   return { conv, key, canModerate };
 }
 
@@ -635,5 +718,222 @@ export async function deleteChatMessage(
         entityId: id,
         data: { conversationId: msg.conversationId, authorId: msg.authorId },
       });
+  });
+}
+
+// ---------- groups ----------
+
+async function loadGroup(
+  tx: Tx,
+  actor: Actor,
+  orgId: string,
+  id: string,
+  isOwner: boolean,
+  canModerate: boolean,
+) {
+  const [conv] = await tx
+    .select({
+      id: chatConversations.id,
+      title: chatConversations.title,
+      createdBy: chatConversations.createdBy,
+    })
+    .from(chatConversations)
+    .where(
+      and(
+        eq(chatConversations.id, id),
+        eq(chatConversations.orgId, orgId),
+        eq(chatConversations.kind, "group"),
+      ),
+    );
+  if (!conv) throw NOT_FOUND();
+  const rows = await tx
+    .select({
+      userId: chatGroupMembers.userId,
+      fullName: users.fullName,
+      email: users.email,
+      status: memberships.status,
+    })
+    .from(chatGroupMembers)
+    .innerJoin(users, eq(users.id, chatGroupMembers.userId))
+    .leftJoin(
+      memberships,
+      and(eq(memberships.orgId, orgId), eq(memberships.userId, chatGroupMembers.userId)),
+    )
+    .where(eq(chatGroupMembers.conversationId, id));
+  const amMember = rows.some((r) => r.userId === actor.userId);
+  // a group is private to its members; the Owner sees every group
+  if (!amMember && !isOwner) throw NOT_FOUND();
+  const members = rows
+    .filter((r) => r.status === "active")
+    .map((r) => ({ userId: r.userId, name: displayName(r.fullName, r.email) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return {
+    id: conv.id,
+    title: conv.title ?? "Group",
+    createdBy: conv.createdBy,
+    members,
+    amMember,
+    canManage: conv.createdBy === actor.userId || isOwner || canModerate,
+  };
+}
+
+const groupTitle = z
+  .string("Give the group a name")
+  .trim()
+  .min(1, "Give the group a name")
+  .max(60, "Keep the name under 60 characters");
+
+const newGroupInput = z.object({
+  title: groupTitle,
+  memberIds: z.array(z.uuid()).max(200).default([]),
+});
+
+/** Only active members of this business can be put in a group. */
+async function activeIds(tx: Tx, orgId: string, ids: string[]) {
+  if (!ids.length) return [];
+  const rows = await tx
+    .select({ userId: memberships.userId })
+    .from(memberships)
+    .where(
+      and(
+        eq(memberships.orgId, orgId),
+        inArray(memberships.userId, ids),
+        eq(memberships.status, "active"),
+      ),
+    );
+  return rows.map((r) => r.userId);
+}
+
+/** Makes a group with the people chosen (and me). Owners, Admins and managers only. */
+export async function createChatGroup(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  input: unknown,
+): Promise<{ key: ChatKey }> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { canMakeGroups } = await base(tx, actor, orgId);
+    if (!canMakeGroups)
+      throw new AppError("FORBIDDEN", "Only Owners, Admins and managers can make groups.");
+    const data = parseInput(newGroupInput, input);
+    const others = await activeIds(
+      tx,
+      orgId,
+      [...new Set(data.memberIds)].filter((u) => u !== actor.userId),
+    );
+    if (!others.length)
+      throw new AppError("VALIDATION", "Choose at least one person for the group.");
+    const [conv] = await tx
+      .insert(chatConversations)
+      .values({ orgId, kind: "group", title: data.title, createdBy: actor.userId })
+      .returning({ id: chatConversations.id });
+    await tx
+      .insert(chatGroupMembers)
+      .values(
+        [actor.userId, ...others].map((userId) => ({ orgId, conversationId: conv!.id, userId })),
+      );
+    await notify(tx, orgId, actor.userId, others, {
+      kind: "chat_group",
+      title: `You were added to the group "${data.title}"`,
+      href: `/dashboard/chat/g-${conv!.id}`,
+    });
+    return { key: `g-${conv!.id}` };
+  });
+}
+
+const changeGroupInput = z.object({
+  title: groupTitle.optional(),
+  add: z.array(z.uuid()).max(200).default([]),
+  remove: z.array(z.uuid()).max(200).default([]),
+});
+
+/** Renames a group or changes who is in it: whoever made it, Owners and Admins. */
+export async function updateChatGroup(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  groupId: string,
+  input: unknown,
+): Promise<void> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { isOwner, canModerate } = await base(tx, actor, orgId);
+    if (!isUuid(groupId)) throw NOT_FOUND();
+    const g = await loadGroup(tx, actor, orgId, groupId, isOwner, canModerate);
+    if (!g.canManage) throw FORBIDDEN();
+    const data = parseInput(changeGroupInput, input);
+    if (data.title && data.title !== g.title)
+      await tx
+        .update(chatConversations)
+        .set({ title: data.title })
+        .where(eq(chatConversations.id, g.id));
+    const already = new Set(g.members.map((m) => m.userId));
+    const adding = (await activeIds(tx, orgId, data.add)).filter((u) => !already.has(u));
+    if (adding.length) {
+      await tx
+        .insert(chatGroupMembers)
+        .values(adding.map((userId) => ({ orgId, conversationId: g.id, userId })))
+        .onConflictDoNothing();
+      await notify(tx, orgId, actor.userId, adding, {
+        kind: "chat_group",
+        title: `You were added to the group "${data.title ?? g.title}"`,
+        href: `/dashboard/chat/g-${g.id}`,
+      });
+    }
+    if (data.remove.length)
+      await tx
+        .delete(chatGroupMembers)
+        .where(
+          and(
+            eq(chatGroupMembers.conversationId, g.id),
+            inArray(chatGroupMembers.userId, data.remove),
+          ),
+        );
+  });
+}
+
+/** Leaves a group I'm in. */
+export async function leaveChatGroup(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  groupId: string,
+): Promise<void> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    await base(tx, actor, orgId);
+    if (!isUuid(groupId)) throw NOT_FOUND();
+    await tx
+      .delete(chatGroupMembers)
+      .where(
+        and(
+          eq(chatGroupMembers.orgId, orgId),
+          eq(chatGroupMembers.conversationId, groupId),
+          eq(chatGroupMembers.userId, actor.userId),
+        ),
+      );
+  });
+}
+
+/** Deletes a group and its messages: whoever made it, Owners and Admins. */
+export async function deleteChatGroup(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  groupId: string,
+): Promise<void> {
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const { isOwner, canModerate } = await base(tx, actor, orgId);
+    if (!isUuid(groupId)) throw NOT_FOUND();
+    const g = await loadGroup(tx, actor, orgId, groupId, isOwner, canModerate);
+    if (!g.canManage) throw FORBIDDEN();
+    await tx.delete(chatConversations).where(eq(chatConversations.id, g.id));
+    await tx.insert(auditEvents).values({
+      orgId,
+      actorType: "user",
+      actorUserId: actor.userId,
+      action: "chat.group_deleted",
+      entityType: "chat_conversation",
+      entityId: g.id,
+      data: { title: g.title },
+    });
   });
 }

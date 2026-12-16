@@ -367,7 +367,9 @@ export function ChatRoomView({ room, initial }: { room: ChatRoom; initial: Loade
           <p className="text-center text-sm text-muted-foreground">
             {room.kind === "direct"
               ? "This person is no longer in the business."
-              : "You can read this conversation but not write in it."}
+              : room.kind === "group"
+                ? "You can read this group because you're the Owner. Add yourself to write in it."
+                : "You can read this conversation but not write in it."}
           </p>
         )}
         {room.canPost && (
