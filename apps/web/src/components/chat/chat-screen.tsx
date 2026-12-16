@@ -5,7 +5,7 @@ import {
   openChat,
   type ChatSummary,
 } from "@obd/application";
-import { ChevronLeft, FolderKanban, Hash, MessageSquarePlus } from "lucide-react";
+import { ChevronLeft, FolderKanban, Hash, MessageSquarePlus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Avatar } from "@/components/profile/avatar";
@@ -14,6 +14,7 @@ import { BackLink } from "@/components/page-header";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
 import { ChatRoomView } from "./chat-room";
+import { GroupSettingsButton, NewGroupButton } from "./group-dialogs";
 
 const when = (d: Date | null) => {
   if (!d) return "";
@@ -23,7 +24,7 @@ const when = (d: Date | null) => {
     : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 };
 
-function Row({ c, active }: { c: ChatSummary; active: boolean }) {
+function Row({ c, active, note }: { c: ChatSummary; active: boolean; note?: string }) {
   return (
     <li>
       <Link
@@ -44,6 +45,8 @@ function Row({ c, active }: { c: ChatSummary; active: boolean }) {
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
             {c.kind === "general" ? (
               <Hash className="size-4" aria-hidden />
+            ) : c.kind === "group" ? (
+              <UsersRound className="size-4" aria-hidden />
             ) : (
               <FolderKanban className="size-4" aria-hidden />
             )}
@@ -54,6 +57,11 @@ function Row({ c, active }: { c: ChatSummary; active: boolean }) {
             <span className={cn("truncate", c.unread ? "font-bold" : "font-medium")}>
               {c.title}
             </span>
+            {note && (
+              <span className="shrink-0 rounded-full bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground">
+                {note}
+              </span>
+            )}
             <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">
               {when(c.lastMessageAt)}
             </span>
@@ -100,13 +108,14 @@ export async function ChatScreen({
   ]);
   // reading the messages marked this conversation read: show it so in the list too
   const seen = (c: ChatSummary): ChatSummary => (c.key === room.key ? { ...c, unread: 0 } : c);
-  const opened = [loaded.general, ...loaded.projects, ...loaded.directs].find(
+  const opened = [loaded.general, ...loaded.projects, ...loaded.groups, ...loaded.directs].find(
     (c) => c.key === room.key,
   );
   const overview = {
     ...loaded,
     general: seen(loaded.general),
     projects: loaded.projects.map(seen),
+    groups: loaded.groups.map((g) => ({ ...g, ...seen(g) })),
     directs: loaded.directs.map(seen),
     unreadTotal: Math.max(0, loaded.unreadTotal - (opened?.unread ?? 0)),
   };
@@ -151,6 +160,28 @@ export async function ChatScreen({
                   <Row key={c.key} c={c} active={room.key === c.key} />
                 ))}
               </ul>
+            </>
+          )}
+          {(overview.groups.length > 0 || overview.canMakeGroups) && (
+            <>
+              <p className="px-2.5 pt-4 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-muted-foreground uppercase">
+                Groups
+              </p>
+              <ul>
+                {overview.groups.map((c) => (
+                  <Row
+                    key={c.key}
+                    c={c}
+                    active={room.key === c.key}
+                    note={c.member ? undefined : "Not in it"}
+                  />
+                ))}
+              </ul>
+              {overview.canMakeGroups && (
+                <div className="px-1">
+                  <NewGroupButton people={overview.people} />
+                </div>
+              )}
             </>
           )}
           <div className="flex items-center justify-between px-2.5 pt-4 pb-1">
@@ -203,6 +234,18 @@ export async function ChatScreen({
               </h2>
               <p className="truncate text-xs text-muted-foreground">{room.sub}</p>
             </div>
+            {room.group && (
+              <GroupSettingsButton
+                key={`${room.id}-${room.title}-${room.group.members.length}`}
+                groupId={room.id}
+                title={room.title}
+                members={room.group.members}
+                people={overview.people}
+                canManage={room.group.canManage}
+                amMember={room.group.amMember}
+                me={actor.userId}
+              />
+            )}
             {room.projectId && (
               <Link
                 href={`/dashboard/projects/${room.projectId}`}

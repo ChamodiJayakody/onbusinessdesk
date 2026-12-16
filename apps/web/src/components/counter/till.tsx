@@ -85,7 +85,7 @@ export function Till({
   const q = query.trim().toLowerCase();
   const shown = q ? products.filter((p) => p.name.toLowerCase().includes(q)) : products;
   const inBasket = (id: string) => basket.find((b) => b.id === id)?.qty ?? 0;
-  const maxFor = (p: CounterProduct) => (p.stockLeft === null ? 10000 : Math.max(0, p.stockLeft));
+  const maxFor = (p: CounterProduct) => (p.stockLeft === null ? 0 : Math.max(0, p.stockLeft));
 
   const add = (p: CounterProduct, by = 1) =>
     setBasket((b) => {
@@ -158,7 +158,9 @@ export function Till({
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
             {shown.map((p) => {
-              const out = p.stockLeft !== null && p.stockLeft <= 0;
+              // not in Inventory: can't be sold until its stock is counted there
+              const notListed = p.stockLeft === null;
+              const out = notListed || p.stockLeft! <= 0;
               const n = inBasket(p.id);
               const full = n >= maxFor(p);
               const img = images[p.id];
@@ -200,7 +202,14 @@ export function Till({
                       <span className="font-semibold tabular-nums">
                         {fmt(lineMinor(BigInt(p.unitMinor), 1, p.taxBp))}
                       </span>
-                      {p.stockLeft !== null && (
+                      {notListed ? (
+                        <span
+                          title="Turn on stock counting for it in Inventory"
+                          className="rounded-full bg-muted px-1.5 py-0.5 font-semibold text-muted-foreground"
+                        >
+                          Not in Inventory
+                        </span>
+                      ) : (
                         <span
                           className={cn(
                             "rounded-full px-1.5 py-0.5 font-semibold",

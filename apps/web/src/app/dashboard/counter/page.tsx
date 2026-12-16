@@ -133,69 +133,71 @@ export default async function CounterPage({
             {c.today.length === 0 ? (
               <p className="text-sm text-muted-foreground">No sales yet today.</p>
             ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left">
-                    <th>Time</th>
-                    <th>Receipt</th>
-                    <th>Items</th>
-                    <th>Paid by</th>
-                    <th className="text-right">Total</th>
-                    <th>
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.today.map((s) => (
-                    <tr key={s.id} className={cn(s.undone && "opacity-50")}>
-                      <td className="text-muted-foreground tabular-nums">{time(s.createdAt)}</td>
-                      <td className="font-medium whitespace-nowrap">
-                        {s.number}
-                        {s.undone && (
-                          <span className="ml-1.5 text-xs text-destructive">undone</span>
-                        )}
-                      </td>
-                      <td className={cn("max-w-[28rem]", s.undone && "line-through")}>
-                        <span className="line-clamp-1">{s.summary}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {[s.customer, s.soldBy].filter(Boolean).join(" · ")}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap">{METHOD[s.method] ?? s.method}</td>
-                      <td className="text-right font-semibold whitespace-nowrap tabular-nums">
-                        {formatMoney(s.total, c.currency)}
-                      </td>
-                      <td>
-                        <span className="flex justify-end gap-1">
-                          <Link
-                            href={`/dashboard/counter/receipts/${s.id}?print=1`}
-                            target="_blank"
-                            title="Print receipt"
-                            aria-label={`Print receipt ${s.number}`}
-                            className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                          >
-                            <Printer className="size-3.5" aria-hidden />
-                          </Link>
-                          {s.canUndo && (
-                            <form action={undoSaleAction}>
-                              <input type="hidden" name="receiptId" value={s.id} />
-                              <button
-                                type="submit"
-                                title="Undo this sale"
-                                aria-label={`Undo sale ${s.number}`}
-                                className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-                              >
-                                <Undo2 className="size-3.5" aria-hidden />
-                              </button>
-                            </form>
-                          )}
-                        </span>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-left">
+                      <th>Time</th>
+                      <th>Receipt</th>
+                      <th>Items</th>
+                      <th>Paid by</th>
+                      <th className="text-right">Total</th>
+                      <th>
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {c.today.map((s) => (
+                      <tr key={s.id} className={cn(s.undone && "opacity-50")}>
+                        <td className="text-muted-foreground tabular-nums">{time(s.createdAt)}</td>
+                        <td className="font-medium whitespace-nowrap">
+                          {s.number}
+                          {s.undone && (
+                            <span className="ml-1.5 text-xs text-destructive">undone</span>
+                          )}
+                        </td>
+                        <td className={cn("max-w-[28rem]", s.undone && "line-through")}>
+                          <span className="line-clamp-1">{s.summary}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {[s.customer, s.soldBy].filter(Boolean).join(" · ")}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap">{METHOD[s.method] ?? s.method}</td>
+                        <td className="text-right font-semibold whitespace-nowrap tabular-nums">
+                          {formatMoney(s.total, c.currency)}
+                        </td>
+                        <td>
+                          <span className="flex justify-end gap-1">
+                            <Link
+                              href={`/dashboard/counter/receipts/${s.id}?print=1`}
+                              target="_blank"
+                              title="Print receipt"
+                              aria-label={`Print receipt ${s.number}`}
+                              className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                            >
+                              <Printer className="size-3.5" aria-hidden />
+                            </Link>
+                            {s.canUndo && (
+                              <form action={undoSaleAction}>
+                                <input type="hidden" name="receiptId" value={s.id} />
+                                <button
+                                  type="submit"
+                                  title="Undo this sale"
+                                  aria-label={`Undo sale ${s.number}`}
+                                  className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                                >
+                                  <Undo2 className="size-3.5" aria-hidden />
+                                </button>
+                              </form>
+                            )}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </CardContent>
         </Card>

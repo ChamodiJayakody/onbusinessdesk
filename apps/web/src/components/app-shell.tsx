@@ -38,6 +38,7 @@ import {
   ShoppingBasket,
   Boxes,
   Warehouse,
+  PencilRuler,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -52,6 +53,7 @@ import { Logo } from "./logo";
 import { RunningTimerPill } from "./time/running-timer";
 import { TopBar } from "./top-bar";
 import { NotificationBell } from "./notification-bell";
+import { ThemeToggle } from "./theme-toggle";
 import type { RunningTimer } from "@obd/application";
 
 /** Dark or light sidebar, chosen in the profile menu. */
@@ -449,11 +451,45 @@ export function AppShell({
           ),
         )}
       </div>
+      {/* edit the sidebar: always at the foot of it, in both the rail and the wide sidebar */}
+      <div className={cn("w-full shrink-0 pt-2", compact ? "pl-[18px]" : "px-3")}>
+        {compact ? (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setArranging(true);
+            }}
+            aria-label="Edit sidebar"
+            className="group flex w-12 flex-col items-center gap-1 pb-1.5 text-frame-foreground hover:text-frame-strong"
+          >
+            <span className="flex size-12 items-center justify-center rounded-lg border border-dashed border-frame-foreground/30 transition-colors group-hover:bg-frame-hover">
+              <PencilRuler className="size-[18px]" aria-hidden />
+            </span>
+            <span className="w-[72px] text-center text-[10.5px] leading-[1.2] font-medium">
+              Edit
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setOpen(false);
+              setArranging(true);
+            }}
+            className="flex w-full items-center gap-2.5 rounded-lg border border-dashed border-frame-foreground/30 px-3 py-2 text-sm font-medium text-frame-foreground transition-colors hover:bg-frame-hover hover:text-frame-strong"
+          >
+            <PencilRuler className="size-4" aria-hidden /> Edit sidebar
+          </button>
+        )}
+      </div>
       {withAccount && (
         <div className="w-full pt-3">
           <AccountMenu
             email={email}
             myName={myName}
+            avatar={avatar}
             current={current}
             businesses={businesses}
             canOpenSettings={canOpenSettings}
@@ -512,6 +548,7 @@ export function AppShell({
             <AccountMenu
               email={email}
               myName={myName}
+              avatar={avatar}
               current={current}
               businesses={businesses}
               canOpenSettings={canOpenSettings}
@@ -546,7 +583,7 @@ export function AppShell({
         )}
         {runningTimer && <RunningTimerPill timer={runningTimer} />}
         {/* phones only: the menu button, the business and the profile photo */}
-        <header className="flex items-center gap-3 px-3 py-2 md:hidden print:hidden">
+        <header className="flex items-center gap-3 py-2 pr-14 pl-3 md:hidden print:hidden">
           <button
             type="button"
             aria-label="Open menu"
@@ -569,10 +606,11 @@ export function AppShell({
             />
           </div>
         </header>
-        <main className="min-w-0 flex-1 bg-background p-3 text-foreground md:my-1.5 md:mr-1.5 md:rounded-xl md:ring-1 md:ring-frame-line md:px-5 md:pt-5 md:pb-4 in-data-[sidebar=light]:bg-white/45 in-data-[sidebar=light]:backdrop-blur-xl md:in-data-[sidebar=light]:rounded-[26px] print:m-0 print:rounded-none print:bg-white print:p-0">
+        <main className="min-w-0 flex-1 bg-background p-3 text-foreground md:my-1.5 md:mr-1.5 md:rounded-xl md:ring-1 md:ring-frame-line md:px-5 md:pt-10 md:pb-4 in-data-[sidebar=light]:bg-white/45 in-data-[sidebar=light]:backdrop-blur-xl md:in-data-[sidebar=light]:rounded-[26px] print:m-0 print:rounded-none print:bg-white print:p-0">
           {children}
         </main>
       </div>
+      <ThemeToggle theme={theme} />
     </div>
   );
 }

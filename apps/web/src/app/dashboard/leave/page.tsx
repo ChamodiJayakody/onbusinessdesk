@@ -257,34 +257,50 @@ export default async function LeavePage({
       {tab === "overview" && (
         <>
           {/* my allowances */}
-          <section aria-label="Your leave this year" className="grid gap-3 sm:grid-cols-3">
-            {p.balances.map((b) => {
-              const usedShare = b.allowance ? Math.min(1, b.used / b.allowance) : 0;
-              const pendingShare = b.allowance
-                ? Math.min(1 - usedShare, b.pending / b.allowance)
-                : 0;
-              return (
-                <div key={b.type} className="grid gap-2 rounded-xl border bg-card p-4">
-                  <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-                    {LEAVE_TYPE_LABELS[b.type]}
-                  </p>
-                  <p className="text-2xl font-bold tabular-nums">
-                    {formatLeaveDays(b.left)}{" "}
-                    <span className="text-sm font-medium text-muted-foreground">
-                      left of {b.allowance}
-                    </span>
-                  </p>
-                  <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-                    <div className="bg-brand" style={{ width: `${usedShare * 100}%` }} />
-                    <div className="bg-brand/35" style={{ width: `${pendingShare * 100}%` }} />
+          <section aria-labelledby="my-leave" className="grid gap-2">
+            <div>
+              <h2 id="my-leave" className="font-semibold">
+                Your own leave in {p.year}
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                How many days you can still take this year, out of what you get each year. These are
+                your days, not the team&apos;s.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {p.balances.map((b) => {
+                const usedShare = b.allowance ? Math.min(1, b.used / b.allowance) : 0;
+                const pendingShare = b.allowance
+                  ? Math.min(1 - usedShare, b.pending / b.allowance)
+                  : 0;
+                return (
+                  <div key={b.type} className="grid gap-2 rounded-xl border bg-card p-4">
+                    <p className="text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+                      {LEAVE_TYPE_LABELS[b.type]}
+                    </p>
+                    <p className="text-2xl font-bold tabular-nums">
+                      {formatLeaveDays(b.left)}{" "}
+                      <span className="text-sm font-medium text-muted-foreground">
+                        left for you
+                      </span>
+                    </p>
+                    <p className="-mt-1 text-xs text-muted-foreground">
+                      You get {formatLeaveDays(b.allowance)} a year
+                    </p>
+                    <div className="flex h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <div className="bg-brand" style={{ width: `${usedShare * 100}%` }} />
+                      <div className="bg-brand/35" style={{ width: `${pendingShare * 100}%` }} />
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      You&apos;ve taken {formatLeaveDays(b.used)}
+                      {b.pending
+                        ? ` · ${formatLeaveDays(b.pending)} asked for, waiting for an answer`
+                        : ""}
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {formatLeaveDays(b.used)} taken
-                    {b.pending ? ` · ${formatLeaveDays(b.pending)} waiting` : ""}
-                  </p>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </section>
 
           <div className="grid items-start gap-4">

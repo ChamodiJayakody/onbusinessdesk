@@ -34,7 +34,7 @@ const CHAPTERS: Chapter[] = [
       {
         name: "Chat",
         href: "/dashboard/chat",
-        text: "A room for the whole business, a room per project, and direct messages. New messages appear within a few seconds; the red count beside Chat shows unread ones.",
+        text: "A room for the whole business, a room per project, groups, and direct messages. Owners, Admins and managers can make a group with any people (New group) and rename it, add or remove people, or delete it; the Owner can see every group. New messages appear within a few seconds; the red count beside Chat shows unread ones.",
       },
       {
         name: "Calendar",
@@ -75,7 +75,7 @@ const CHAPTERS: Chapter[] = [
       {
         name: "Sales counter",
         href: "/dashboard/counter",
-        text: "A till. Tap products into the sale, change quantities, take off a discount (an amount or a %), pick the customer if you like, and choose how they paid. For cash, type what they handed over to see the change. Charge records the income, takes the stock and gives a numbered receipt to print. Undo a sale from today's list.",
+        text: "A till. Tap products into the sale, change quantities, take off a discount (an amount or a %), pick the customer if you like, and choose how they paid. For cash, type what they handed over to see the change. Charge records the income, takes the stock and gives a numbered receipt to print. Only products with stock in Inventory can be sold: add stock first. Undo a sale from today's list.",
       },
       {
         name: "Quotes",
@@ -90,7 +90,7 @@ const CHAPTERS: Chapter[] = [
       {
         name: "Inventory",
         href: "/dashboard/inventory",
-        text: "How many of each product you have. Turn on counting per product and set a warning level. Stock in (with what you paid, added to expenses) and Recount by hand; counter sales and issued invoices take stock out on their own. History shows every change.",
+        text: "How many of each product you have. Every new product is counted from the start; set a warning level for each. Stock in (with what you paid, added to expenses) and Recount by hand; counter sales and issued invoices take stock out on their own. History shows every change.",
       },
     ],
   },
@@ -411,7 +411,7 @@ export default async function ManualPage() {
                 ],
                 [
                   "Profile photo",
-                  "In the top bar: your profile, this manual, Arrange sidebar, light or dark theme and sidebar, sign out.",
+                  "In the top bar: your profile, this manual, Edit sidebar, light or dark theme and sidebar, sign out. Edit sidebar is also at the foot of the sidebar: move departments and pages, remove pages you don't use and add them back any time. The round button in the top right corner switches light and dark.",
                 ],
                 [
                   "Running timer",

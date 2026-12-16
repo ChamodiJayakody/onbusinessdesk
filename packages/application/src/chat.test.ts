@@ -2,7 +2,11 @@ import { createDb, type Db } from "@obd/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   chatOverview,
+  createChatGroup,
+  deleteChatGroup,
   deleteChatMessage,
+  leaveChatGroup,
+  updateChatGroup,
   editChatMessage,
   getChatMessages,
   openChat,
@@ -123,5 +127,59 @@ describe.skipIf(!url)("chat", () => {
     expect(owner.directs[0]).toMatchObject({ unread: 1, key: `dm-${t.member.userId}` });
     expect(owner.unreadTotal).toBe(1);
     expect(owner.people.map((p) => p.userId)).not.toContain(t.owner.userId);
+  });
+
+  it("lets managers make groups; members talk in them; the Owner sees every group", async () => {
+    const t = await setup();
+    // a plain member can't make groups
+    expect(
+      await code(
+        createChatGroup(db, t.member, t.orgId, { title: "Mine", memberIds: [t.viewer.userId] }),
+      ),
+    ).toBe("FORBIDDEN");
+
+    // an Admin makes a group with the member (the Owner isn't in it)
+    const { key } = await createChatGroup(db, t.admin, t.orgId, {
+      title: "Shop floor",
+      memberIds: [t.member.userId],
+    });
+    const room = await openChat(db, t.member, t.orgId, key);
+    expect(room).toMatchObject({ kind: "group", title: "Shop floor", canPost: true });
+    expect(room.group?.members.map((m) => m.userId).sort()).toEqual(
+      [t.admin.userId, t.member.userId].sort(),
+    );
+    await postChatMessage(db, t.member, t.orgId, room.id, "Delivery at 3");
+    expect((await loadWorkspace(db, t.admin, t.orgId)).unreadChat).toBe(1);
+
+    // the viewer isn't in it: can't see it or read it
+    expect((await chatOverview(db, t.viewer, t.orgId)).groups).toEqual([]);
+    expect(await code(openChat(db, t.viewer, t.orgId, key))).toBe("NOT_FOUND");
+    expect(await code(getChatMessages(db, t.viewer, t.orgId, room.id))).toBe("NOT_FOUND");
+
+    // the Owner sees it (and reads it) without being in it, with no unread badge
+    const ov = await chatOverview(db, t.owner, t.orgId);
+    expect(ov.groups).toMatchObject([{ key, member: false, unread: 0 }]);
+    expect((await loadWorkspace(db, t.owner, t.orgId)).unreadChat).toBe(0);
+    const ownerRoom = await openChat(db, t.owner, t.orgId, key);
+    expect(ownerRoom.canPost).toBe(false);
+    const read = await getChatMessages(db, t.owner, t.orgId, room.id);
+    expect(read.messages.map((m) => m.body)).toEqual(["Delivery at 3"]);
+
+    // only the maker (and Owners/Admins) may change it
+    expect(
+      await code(updateChatGroup(db, t.member, t.orgId, room.id, { add: [t.viewer.userId] })),
+    ).toBe("FORBIDDEN");
+    await updateChatGroup(db, t.admin, t.orgId, room.id, {
+      title: "Shop team",
+      add: [t.viewer.userId],
+    });
+    expect((await openChat(db, t.viewer, t.orgId, key)).title).toBe("Shop team");
+
+    // leaving takes it away; deleting removes it for everyone
+    await leaveChatGroup(db, t.viewer, t.orgId, room.id);
+    expect(await code(openChat(db, t.viewer, t.orgId, key))).toBe("NOT_FOUND");
+    expect(await code(deleteChatGroup(db, t.member, t.orgId, room.id))).toBe("FORBIDDEN");
+    await deleteChatGroup(db, t.owner, t.orgId, room.id);
+    expect(await code(openChat(db, t.member, t.orgId, key))).toBe("NOT_FOUND");
   });
 });

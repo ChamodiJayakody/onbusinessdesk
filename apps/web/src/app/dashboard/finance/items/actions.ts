@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import { createItem, setItemArchived, setItemImage, updateItem } from "@obd/application";
 import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
@@ -46,6 +48,8 @@ export async function archiveItemAction(formData: FormData) {
 export async function setItemImageAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
   const id = String(formData.get("id") ?? "");
+  // a new picture: redraw the app frame too, so it changes everywhere at once
+  revalidatePath("/dashboard", "layout");
   const page = `/dashboard/finance/items/${encodeURIComponent(id)}`;
   await submit(
     async () => {

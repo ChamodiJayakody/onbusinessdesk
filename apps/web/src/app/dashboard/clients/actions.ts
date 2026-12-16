@@ -1,5 +1,7 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import {
   AppError,
   createContact,
@@ -85,6 +87,8 @@ export async function clientCardAction(id: string): Promise<ClientCard | null> {
 export async function setContactLogoAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
   const id = String(formData.get("id") ?? "");
+  // a new picture: redraw the app frame too, so it changes everywhere at once
+  revalidatePath("/dashboard", "layout");
   const page = `/dashboard/clients/${encodeURIComponent(id)}`;
   await submit(
     async () => {

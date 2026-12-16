@@ -10,6 +10,7 @@ import {
   Handshake,
   MessageSquare,
   PackageMinus,
+  UsersRound,
   Plane,
   Sparkles,
   SquareCheckBig,
@@ -31,6 +32,7 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   due_today: CalendarClock,
   invoice_overdue: FileWarning,
   low_stock: PackageMinus,
+  chat_group: UsersRound,
 };
 
 function ago(d: Date) {
@@ -51,10 +53,13 @@ export function NotificationBell({
   unread: initial,
   placement = "below",
   className,
+  onFrame = true,
 }: {
   unread: number;
   placement?: "below" | "below-right";
   className?: string;
+  /** Sits on the sidebar's colours (the top bar, the phone header). */
+  onFrame?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -135,11 +140,16 @@ export function NotificationBell({
           setOpen(next);
           if (next) load();
         }}
-        className="relative flex size-9 items-center justify-center rounded-full text-foreground/80 transition hover:bg-muted hover:text-foreground"
+        className={cn(
+          "relative flex size-9 items-center justify-center rounded-full transition",
+          onFrame
+            ? "text-frame-foreground hover:bg-frame-hover hover:text-frame-strong"
+            : "text-foreground/80 hover:bg-muted hover:text-foreground",
+        )}
       >
         <Bell className="size-[18px]" aria-hidden />
         {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e5484d] px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-card">
+          <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e5484d] px-1 text-[10px] font-bold text-white tabular-nums ring-2 ring-frame">
             {unread > 99 ? "99+" : unread}
           </span>
         )}

@@ -165,6 +165,8 @@ export async function setGrantAction(formData: FormData) {
 export async function setMemberPhotoAction(formData: FormData) {
   const { actor, org } = await requireActiveOrg();
   const value = String(formData.get("photoPng") ?? "");
+  // a new picture: redraw the app frame too, so it changes everywhere at once
+  revalidatePath("/dashboard", "layout");
   await submit(
     () =>
       setMemberPhoto(getDb(), actor, org.id, String(formData.get("userId") ?? ""), value || null),

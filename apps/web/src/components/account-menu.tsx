@@ -8,6 +8,7 @@ import { switchOrganization } from "@/app/dashboard/actions";
 import { roleLabel } from "@/lib/roles";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
+import { Avatar } from "@/components/profile/avatar";
 
 export type Business = {
   id: string;
@@ -71,6 +72,7 @@ export function BusinessTile({
 export function AccountMenu({
   email,
   myName = null,
+  avatar = null,
   current,
   businesses,
   canOpenSettings,
@@ -80,6 +82,8 @@ export function AccountMenu({
 }: {
   email: string;
   myName?: string | null;
+  /** My profile picture, when I have one (else my initials). */
+  avatar?: string | null;
   current: Business;
   businesses: Business[];
   canOpenSettings: boolean;
@@ -127,9 +131,7 @@ export function AccountMenu({
             onClick={() => setOpen(false)}
             className="mb-1 flex items-center gap-3 rounded-lg bg-gradient-to-r from-[#eef1ff] to-[#f4eeff] p-2.5 hover:brightness-[0.98]"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">
-              {initials(myName ?? email)}
-            </span>
+            <Avatar name={myName ?? email} src={avatar} className="size-10" />
             <span className="grid min-w-0">
               <span className="truncate text-sm font-bold">{myName ?? "Signed in as"}</span>
               <span className="truncate text-xs text-muted-foreground">{email}</span>
@@ -224,14 +226,14 @@ export function AccountMenu({
         className={cn(
           "flex items-center rounded-lg border text-left transition-colors",
           placement === "below"
-            ? "min-h-10 w-full gap-2 border-transparent px-1.5 py-1 text-foreground"
+            ? "min-h-10 w-full gap-2 border-transparent px-1.5 py-1 text-frame-strong"
             : "text-frame-strong",
           placement !== "below" &&
             (compact ? "size-[54px] justify-center" : "min-h-[54px] w-full gap-2.5 px-2.5 py-2"),
           open
             ? "border-[#6d7bff] bg-primary/15 ring-[3px] ring-primary/25"
             : placement === "below"
-              ? "hover:bg-muted"
+              ? "hover:bg-frame-hover"
               : "border-frame-line bg-frame-hover hover:bg-frame-hover-strong",
         )}
       >
@@ -242,23 +244,12 @@ export function AccountMenu({
         />
         <span className={cn("grid min-w-0 flex-1", compact && "sr-only")}>
           <span className="truncate text-[13px] font-bold">{current.name}</span>
-          <span
-            className={cn(
-              "truncate text-xs",
-              placement === "below" ? "text-muted-foreground" : "text-frame-foreground",
-            )}
-          >
+          <span className={cn("truncate text-xs", "text-frame-foreground")}>
             {roleLabel(current.roleKey, current.roleName)}
           </span>
         </span>
         {!compact && (
-          <ChevronsUpDown
-            className={cn(
-              "size-4",
-              placement === "below" ? "text-muted-foreground" : "text-frame-foreground",
-            )}
-            aria-hidden
-          />
+          <ChevronsUpDown className={cn("size-4", "text-frame-foreground")} aria-hidden />
         )}
       </button>
     </div>

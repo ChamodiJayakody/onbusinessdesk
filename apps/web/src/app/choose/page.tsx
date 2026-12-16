@@ -9,6 +9,7 @@ import { HomeView } from "@/components/home/home-view";
 import { SitePage, SiteHeader } from "@/components/site/site-header";
 import { ScaledPreview } from "@/components/site/scaled-preview";
 import { Button } from "@/components/ui/button";
+import { avatarUrl } from "@/lib/avatar-url";
 import { initials } from "@/lib/initials";
 import { logoUrl } from "@/lib/logo-url";
 import { themeStyle } from "@/lib/theme";
@@ -34,17 +35,23 @@ async function previewOf(
 }
 
 export default async function ChoosePage() {
-  const { actor, orgs, myName } = await loadMyWorkspace();
+  const { actor, orgs, myName, myAvatarVersion } = await loadMyWorkspace();
+  const photo = avatarUrl(myAvatarVersion);
 
   const header = (
     <SiteHeader>
       <span className="hidden text-sm text-muted-foreground sm:inline">{actor.email}</span>
-      <span
-        aria-hidden
-        className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#fbbf24] to-[#f43f5e] text-xs font-bold text-[#1b1206]"
-      >
-        {initials(myName ?? actor.email)}
-      </span>
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a small private photo with a versioned URL
+        <img src={photo} alt="" className="size-8 rounded-full bg-white object-cover" />
+      ) : (
+        <span
+          aria-hidden
+          className="flex size-8 items-center justify-center rounded-full bg-gradient-to-br from-[#fbbf24] to-[#f43f5e] text-xs font-bold text-[#1b1206]"
+        >
+          {initials(myName ?? actor.email)}
+        </span>
+      )}
       <form action={signOut}>
         <Button variant="outline" size="sm" className="bg-white">
           Sign out

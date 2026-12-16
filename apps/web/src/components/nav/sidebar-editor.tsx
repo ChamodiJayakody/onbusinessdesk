@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Eye, EyeOff, X } from "lucide-react";
+import { ArrowDown, ArrowUp, MinusCircle, PlusCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -14,7 +14,6 @@ import {
   sectionKey,
   type NavPrefs,
 } from "@/lib/nav-prefs";
-import { cn } from "@/lib/utils";
 
 const move = <T,>(list: T[], i: number, by: -1 | 1): T[] => {
   const j = i + by;
@@ -25,8 +24,9 @@ const move = <T,>(list: T[], i: number, by: -1 | 1): T[] => {
 };
 
 /**
- * "Arrange sidebar": move departments and pages up or down, and hide pages you don't use.
- * Only pages this person may open are listed. Saved in a cookie for this browser.
+ * "Edit sidebar": move departments and pages up or down, remove the pages you don't use, and add
+ * them back from "Removed pages" at any time. Only pages this person may open are listed. Saved
+ * in a cookie for this browser.
  */
 export function SidebarEditor({
   sections,
@@ -47,6 +47,12 @@ export function SidebarEditor({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  const removed = draft.flatMap((sec) =>
+    sec.links
+      .filter((l) => hidden.includes(l.href) && l.href !== ALWAYS_SHOWN)
+      .map((link) => ({ link, section: sec.title ?? "Personal" })),
+  );
 
   const save = () => {
     rememberNavPrefs({
@@ -74,17 +80,18 @@ export function SidebarEditor({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Arrange sidebar"
+        aria-label="Edit sidebar"
         className="w-full max-w-lg rounded-2xl border bg-card p-5 text-card-foreground shadow-2xl sm:p-6"
       >
         <div className="mb-1 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold">Arrange sidebar</h2>
+          <h2 className="text-lg font-semibold">Edit sidebar</h2>
           <button type="button" onClick={onClose} aria-label="Close" className={iconBtn}>
             <X className="size-4" aria-hidden />
           </button>
         </div>
         <p className="mb-4 text-sm text-muted-foreground">
-          Move departments and pages up or down, and hide the pages you don&apos;t use. Only pages
+          Move departments and pages up or down. Remove the pages you don&apos;t use; they wait
+          under <strong>Removed pages</strong> and you can add them back any time. Only pages
           you&apos;re allowed to open are listed.
         </p>
 
@@ -118,38 +125,16 @@ export function SidebarEditor({
               </div>
               <ul className="grid gap-0.5">
                 {s.links.map((l, li) => {
-                  const off = hidden.includes(l.href) && l.href !== ALWAYS_SHOWN;
+                  if (hidden.includes(l.href) && l.href !== ALWAYS_SHOWN) return null;
                   const setLinks = (links: typeof s.links) =>
                     setDraft((d) => d.map((x, i) => (i === si ? { ...x, links } : x)));
                   return (
                     <li
                       key={l.href}
-                      className={cn(
-                        "flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm",
-                        off ? "text-muted-foreground line-through" : "hover:bg-muted/60",
-                      )}
+                      className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm hover:bg-muted/60"
                     >
                       <span className="truncate">{l.label}</span>
                       <span className="flex shrink-0 gap-0.5">
-                        {l.href !== ALWAYS_SHOWN && (
-                          <button
-                            type="button"
-                            className={iconBtn}
-                            onClick={() =>
-                              setHidden((h) =>
-                                off ? h.filter((x) => x !== l.href) : [...h, l.href],
-                              )
-                            }
-                            aria-label={off ? `Show ${l.label}` : `Hide ${l.label}`}
-                            title={off ? "Show" : "Hide"}
-                          >
-                            {off ? (
-                              <EyeOff className="size-3.5" aria-hidden />
-                            ) : (
-                              <Eye className="size-3.5" aria-hidden />
-                            )}
-                          </button>
-                        )}
                         <button
                           type="button"
                           className={iconBtn}
@@ -168,14 +153,58 @@ export function SidebarEditor({
                         >
                           <ArrowDown className="size-3.5" aria-hidden />
                         </button>
+                        {l.href !== ALWAYS_SHOWN && (
+                          <button
+                            type="button"
+                            onClick={() => setHidden((h) => [...h, l.href])}
+                            className="ml-1 inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs font-semibold text-destructive hover:bg-destructive/10"
+                            aria-label={`Remove ${l.label} from the sidebar`}
+                          >
+                            <MinusCircle className="size-3.5" aria-hidden /> Remove
+                          </button>
+                        )}
                       </span>
                     </li>
                   );
                 })}
+                {s.links.every((l) => hidden.includes(l.href) && l.href !== ALWAYS_SHOWN) && (
+                  <li className="px-2 py-1 text-xs text-muted-foreground">
+                    All removed: this department is hidden.
+                  </li>
+                )}
               </ul>
             </li>
           ))}
         </ol>
+
+        {removed.length > 0 && (
+          <div className="mt-4 rounded-xl border border-dashed p-3">
+            <p className="mb-2 text-xs font-semibold text-muted-foreground uppercase">
+              Removed pages
+            </p>
+            <ul className="grid gap-0.5">
+              {removed.map(({ link, section }) => (
+                <li
+                  key={link.href}
+                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm"
+                >
+                  <span className="truncate text-muted-foreground">
+                    {link.label}
+                    <span className="ml-1.5 text-xs">· {section}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHidden((h) => h.filter((x) => x !== link.href))}
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-semibold text-primary hover:bg-primary/10"
+                    aria-label={`Add ${link.label} back to the sidebar`}
+                  >
+                    <PlusCircle className="size-3.5" aria-hidden /> Add back
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
           <Button type="button" onClick={save}>
@@ -189,7 +218,7 @@ export function SidebarEditor({
             onClick={reset}
             className="ml-auto text-sm text-muted-foreground hover:text-foreground hover:underline"
           >
-            Back to the usual order
+            Back to the usual sidebar
           </button>
         </div>
       </div>
