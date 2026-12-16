@@ -39,3 +39,4 @@ export * from "./calendar-feed";
 export * from "./my-space";
 export * from "./counter";
 export * from "./inventory";
+export * from "./notifications";

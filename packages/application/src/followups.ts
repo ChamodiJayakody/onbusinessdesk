@@ -28,6 +28,7 @@ import { optionalText, optionalUuid, parseInput } from "./input";
 import { scopeOf } from "./invoices";
 import type { Actor } from "./organizations";
 import type { Person } from "./tasks";
+import { nameOf, notify } from "./notifications";
 
 /**
  * Follow-ups: calls, meetings, emails and visits someone has to make by a day, linked to a deal
@@ -418,6 +419,12 @@ export async function createFollowUp(
       title: q.title,
       dueDate: q.dueDate,
       assigneeId,
+    });
+    await notify(tx, orgId, actor.userId, [assigneeId], {
+      kind: "follow_up_assigned",
+      title: `${await nameOf(tx, actor.userId)} asked you to follow up: ${q.title}`,
+      body: `By ${q.dueDate}${q.dueTime ? ` at ${q.dueTime}` : ""}`,
+      href: "/dashboard/follow-ups",
     });
     return { id: row!.id };
   });

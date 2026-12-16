@@ -91,6 +91,8 @@ export const users = pgTable(
     birthMonth: smallint("birth_month"),
     birthDay: smallint("birth_day"),
     showBirthday: boolean("show_birthday").notNull().default(false),
+    /** A short email each morning with what needs them (when the business sends email). */
+    dailyEmail: boolean("daily_email").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1685,3 +1687,49 @@ export const calendarFeeds = pgTable(
     uniqueIndex("calendar_feeds_token_uq").on(t.tokenHash),
   ],
 );
+
+/**
+ * The bell: things that need one person's attention in one business ("Kasun gave you a task",
+ * "Dilini asked for leave", "INV-0012 is overdue"). Only the person can see or clear their own;
+ * anyone in the business can create one for a teammate (the app does it when something happens).
+ * `dedupeKey` stops the daily checks from saying the same thing twice.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** task_assigned | task_comment | task_review | leave_request | leave_decided | onboarding | deal_assigned | invoice_overdue | due_today | low_stock */
+    kind: text("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    href: text("href").notNull(),
+    /** Who caused it (null for the app's own daily checks). */
+    actorUserId: uuid("actor_user_id"),
+    dedupeKey: text("dedupe_key"),
+    createdAt: createdAt(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("notifications_inbox_idx").on(t.orgId, t.userId, t.createdAt),
+    uniqueIndex("notifications_dedupe_uq")
+      .on(t.orgId, t.userId, t.dedupeKey)
+      .where(sql`${t.dedupeKey} is not null`),
+    check("notifications_title_chk", sql`length(${t.title}) between 1 and 200`),
+    check("notifications_body_chk", sql`length(${t.body}) <= 300`),
+    check("notifications_href_chk", sql`${t.href} like '/%'`),
+  ],
+);
+
+/** The last day the daily checks (overdue invoices, things due today, low stock) ran for a business. */
+export const orgDailyRuns = pgTable("org_daily_runs", {
+  orgId: uuid("org_id")
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  ranOn: date("ran_on").notNull(),
+});

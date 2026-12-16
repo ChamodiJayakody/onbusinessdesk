@@ -36,6 +36,7 @@ import type { Actor } from "./organizations";
 import { insertProject } from "./projects";
 import { insertQuote } from "./quotes";
 import type { Person } from "./tasks";
+import { nameOf, notify } from "./notifications";
 
 /**
  * The sales pipeline. Until the permission sheet gets its own rows, deals follow the Clients
@@ -549,7 +550,31 @@ export async function createDeal(
       value: data.value,
       stage,
     });
+    await notifyDealOwner(
+      tx,
+      orgId,
+      actor.userId,
+      data.ownerId ?? actor.userId,
+      row!.id,
+      data.title,
+    );
     return { id: row!.id };
+  });
+}
+
+/** Someone handed a deal to a teammate: the new owner hears about it. */
+async function notifyDealOwner(
+  tx: Tx,
+  orgId: string,
+  actorId: string,
+  ownerId: string | null,
+  dealId: string,
+  title: string,
+) {
+  await notify(tx, orgId, actorId, [ownerId], {
+    kind: "deal_assigned",
+    title: `${await nameOf(tx, actorId)} gave you a deal: ${title}`,
+    href: `/dashboard/sales/${dealId}`,
   });
 }
 
@@ -599,6 +624,8 @@ export async function updateDeal(
       stage,
       from: deal.stage !== stage ? deal.stage : undefined,
     });
+    if (data.ownerId && data.ownerId !== deal.ownerId)
+      await notifyDealOwner(tx, orgId, actor.userId, data.ownerId, id, data.title);
   });
 }
 

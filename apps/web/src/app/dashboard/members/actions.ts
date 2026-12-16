@@ -17,11 +17,17 @@ import { inviteLink } from "@/lib/invite-link";
 import { submit } from "@/server/action";
 import { getDb } from "@/server/db";
 import { requireActiveOrg } from "@/server/session";
+import { emailConfigured } from "@/server/email";
+import { emailInvitation } from "@/server/invite-email";
 
 export type InviteState = {
   link?: string;
   email?: string;
   invitationId?: string;
+  /** The link and code went to them by email. */
+  emailed?: boolean;
+  /** Email is set up but this one didn't go: send them by hand. */
+  emailFailed?: boolean;
   error?: string;
 };
 
@@ -38,9 +44,16 @@ export async function inviteMemberAction(
       email,
       roleKey: formData.get("roleKey"),
     });
+    // with email set up, the link and a fresh code go straight to them
+    const emailed = emailConfigured() && (await emailInvitation(actor, org.id, invitationId));
     revalidatePath("/dashboard/members");
-    // Email sending comes later (Resend). For now the inviter copies this link and sends it.
-    return { link: inviteLink(token), email, invitationId };
+    return {
+      link: inviteLink(token),
+      email,
+      invitationId,
+      emailed,
+      emailFailed: emailConfigured() && !emailed,
+    };
   } catch (e) {
     if (e instanceof AppError) return { error: e.message };
     throw e;
@@ -54,6 +67,21 @@ export async function generateCodeAction(invitationId: string): Promise<CodeStat
     const { code } = await generateInvitationCode(getDb(), actor, org.id, String(invitationId));
     revalidatePath("/dashboard/members");
     return { code };
+  } catch (e) {
+    if (e instanceof AppError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** "Email it again": a new link and code, sent to the invited address (the old ones stop working). */
+export async function resendInvitationAction(
+  invitationId: string,
+): Promise<{ ok?: boolean; error?: string }> {
+  const { actor, org } = await requireActiveOrg();
+  try {
+    const ok = await emailInvitation(actor, org.id, String(invitationId), { newLink: true });
+    revalidatePath("/dashboard/members");
+    return ok ? { ok } : { error: "The email couldn't be sent. Copy the link and code instead." };
   } catch (e) {
     if (e instanceof AppError) return { error: e.message };
     throw e;

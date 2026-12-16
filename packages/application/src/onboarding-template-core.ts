@@ -7,6 +7,7 @@ import {
 } from "@obd/db";
 import { DEFAULT_ONBOARDING_STEPS, type OnboardingOwner } from "@obd/domain";
 import { asc, eq } from "drizzle-orm";
+import { notify } from "./notifications";
 
 /**
  * The onboarding template: the steps every new person's checklist starts with.
@@ -72,6 +73,12 @@ export async function createChecklistFromTemplate(
         position: i,
       })),
     );
+  await notify(tx, orgId, createdBy, [userId], {
+    kind: "onboarding",
+    title: "Welcome! Your getting-started checklist is ready",
+    body: "Tick off your steps as you go; HR looks after the rest.",
+    href: "/dashboard",
+  });
   return list.id;
 }
 
