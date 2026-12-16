@@ -3,6 +3,7 @@ import {
   departments,
   memberPermissionGrants,
   memberships,
+  notifications,
   organizations,
   projects,
   setTenantOrg,
@@ -63,6 +64,8 @@ export type Workspace = {
   runningTimer: RunningTimer | null;
   /** Unread chat messages, for the sidebar badge. */
   unreadChat: number;
+  /** Unread notifications, for the bell. */
+  unreadNotifications: number;
   /** userId → photo version for teammates with a photo (empty outside a business). */
   teamPhotos: Record<string, string>;
 };
@@ -139,6 +142,7 @@ export async function loadWorkspace(
         access: null,
         runningTimer: null,
         unreadChat: 0,
+        unreadNotifications: 0,
         teamPhotos: {},
       };
     if (org.id !== wanted) await setTenantOrg(tx, org.id);
@@ -175,6 +179,7 @@ export async function loadWorkspace(
         unreadBase: unread.base,
         unreadAllProjects: unread.allProjects,
         unreadMyProjects: unread.myProjects,
+        unreadNotifications: sql<number>`(select count(*)::int from ${notifications} n where n.org_id = ${org.id} and n.user_id = ${actor.userId} and n.read_at is null)`,
       })
       .from(memberships)
       .leftJoin(customRoles, eq(customRoles.id, memberships.customRoleId))
@@ -195,6 +200,7 @@ export async function loadWorkspace(
         access: null,
         runningTimer: null,
         unreadChat: 0,
+        unreadNotifications: 0,
         teamPhotos: {},
       };
     const grants = new Set(m.grants.filter(isPermissionKey));
@@ -227,6 +233,7 @@ export async function loadWorkspace(
       access,
       runningTimer,
       unreadChat,
+      unreadNotifications: m.unreadNotifications,
       teamPhotos,
     };
   });

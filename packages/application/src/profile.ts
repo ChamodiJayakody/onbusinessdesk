@@ -26,6 +26,8 @@ export type MyProfile = {
   /** "MM-DD" or null. */
   birthday: string | null;
   showBirthday: boolean;
+  /** Gets the morning email (when the business sends email). */
+  dailyEmail: boolean;
   memberSince: Date | null; // null until the first business is created or joined
   businesses: MyBusiness[];
 };
@@ -40,6 +42,7 @@ export async function getMyProfile(db: Db, actor: Actor): Promise<MyProfile> {
         birthMonth: users.birthMonth,
         birthDay: users.birthDay,
         showBirthday: users.showBirthday,
+        dailyEmail: users.dailyEmail,
       })
       .from(users)
       .where(eq(users.id, actor.userId));
@@ -64,6 +67,7 @@ export async function getMyProfile(db: Db, actor: Actor): Promise<MyProfile> {
           ? `${String(me.birthMonth).padStart(2, "0")}-${String(me.birthDay).padStart(2, "0")}`
           : null,
       showBirthday: me?.showBirthday ?? false,
+      dailyEmail: me?.dailyEmail ?? true,
       memberSince: me?.createdAt ?? null,
       businesses,
     };

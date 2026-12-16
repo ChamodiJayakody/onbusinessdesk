@@ -4,13 +4,13 @@
  *   pnpm --filter @obd/application demo:clean you@example.com          keeps the newest one
  *   pnpm --filter @obd/application demo:clean you@example.com --all    removes them all
  *
- * Only businesses called "Lanka Traders (demo)" that you own and that have no real people in
- * them are removed. Uses DATABASE_URL_ADMIN from packages/db/.env.
+ * Only the demo businesses (see DEMO_NAMES) that you own and that have no real people in them are
+ * removed. Uses DATABASE_URL_ADMIN from packages/db/.env. To remove EVERY business, see reset-all.ts.
  */
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import postgres from "postgres";
-import { DEMO_NAME, removeDemoBusinesses } from "./demo-cleanup";
+import { removeDemoBusinesses } from "./demo-cleanup";
 
 config({ path: fileURLToPath(new URL("../../db/.env", import.meta.url)), quiet: true });
 
@@ -39,7 +39,7 @@ try {
   console.log(
     removed === 0
       ? "Nothing to remove."
-      : `Removed ${removed} "${DEMO_NAME}" business${removed === 1 ? "" : "es"}.${all ? "" : " The newest one is kept."}`,
+      : `Removed ${removed} demo business${removed === 1 ? "" : "es"}.${all ? "" : " The newest one is kept."}`,
   );
 } finally {
   await admin.end();

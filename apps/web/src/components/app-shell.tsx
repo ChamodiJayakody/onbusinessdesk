@@ -51,6 +51,7 @@ import { AccountMenu, type Business } from "./account-menu";
 import { Logo } from "./logo";
 import { RunningTimerPill } from "./time/running-timer";
 import { TopBar } from "./top-bar";
+import { NotificationBell } from "./notification-bell";
 import type { RunningTimer } from "@obd/application";
 
 /** Dark or light sidebar, chosen in the profile menu. */
@@ -245,6 +246,7 @@ export function AppShell({
   canOpenSettings,
   runningTimer,
   unreadChat = 0,
+  unreadNotifications = 0,
   sidebarStyle = "light",
   theme = "light",
   children,
@@ -263,6 +265,8 @@ export function AppShell({
   runningTimer: RunningTimer | null;
   /** Unread chat messages: a badge on the Chat link. */
   unreadChat?: number;
+  /** Unread notifications, for the bell. */
+  unreadNotifications?: number;
   /** Light (the default) or dark sidebar: each person's choice (profile menu). */
   sidebarStyle?: "dark" | "light";
   /** Light or dark for the whole app (each person chooses in the profile menu). */
@@ -530,6 +534,8 @@ export function AppShell({
           avatar={avatar}
           myName={myName ?? email}
           timerRunning={Boolean(runningTimer)}
+          bell={<NotificationBell unread={unreadNotifications} />}
+          unread={unreadNotifications}
         />
         {arranging && (
           <SidebarEditor
@@ -550,7 +556,8 @@ export function AppShell({
             <Menu className="size-5" />
           </button>
           <Logo business={{ name: current.name, logoUrl: current.logoUrl ?? null }} />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell unread={unreadNotifications} placement="below-right" />
             <ProfileMenu
               name={myName}
               email={email}

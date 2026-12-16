@@ -664,3 +664,45 @@ export async function verifyJoinCode(db: Db, token: string, code: string): Promi
     };
   });
 }
+
+/**
+ * What an invitation email needs: who it's for, the role, the link, the business and who sent
+ * it. Only for people who may invite. The code is not here: it is made fresh for each email.
+ */
+export async function invitationForEmail(
+  db: Db,
+  actor: Actor,
+  orgId: string,
+  invitationId: string,
+): Promise<{
+  email: string;
+  roleKey: string;
+  roleName: string | null;
+  expiresAt: Date;
+  token: string | null;
+  businessName: string;
+  inviterName: string;
+}> {
+  const { pending } = await listPendingInvitations(db, actor, orgId);
+  const inv = pending.find((p) => p.id === invitationId);
+  if (!inv) throw new AppError("NOT_FOUND", "Invitation not found.");
+  return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
+    const [org] = await tx
+      .select({ name: organizations.name })
+      .from(organizations)
+      .where(eq(organizations.id, orgId));
+    const [me] = await tx
+      .select({ name: users.fullName, email: users.email })
+      .from(users)
+      .where(eq(users.id, actor.userId));
+    return {
+      email: inv.email,
+      roleKey: inv.roleKey,
+      roleName: inv.roleName,
+      expiresAt: inv.expiresAt,
+      token: inv.token,
+      businessName: org?.name ?? "",
+      inviterName: me?.name?.trim() || actor.name || me?.email || actor.email,
+    };
+  });
+}

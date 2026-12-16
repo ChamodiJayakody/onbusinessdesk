@@ -37,7 +37,24 @@ export function InviteForm({ roles }: { roles: { key: string; label: string }[] 
         </Button>
       </form>
       {state.error && <p className="text-sm text-destructive">{state.error}</p>}
-      {state.link && (
+      {state.emailed && (
+        <div
+          role="status"
+          className="grid gap-1 rounded-md bg-[#e2f5ea] p-3 text-sm text-[#13703f]"
+        >
+          <p className="font-semibold">Invitation emailed to {state.email}.</p>
+          <p>
+            The email has their link and access code. If it doesn&apos;t arrive, use{" "}
+            <strong>Email it again</strong> or copy them under Pending invitations.
+          </p>
+        </div>
+      )}
+      {state.emailFailed && (
+        <p className="text-sm text-[#8a5300]">
+          The invitation email couldn&apos;t be sent, so send the link and code yourself:
+        </p>
+      )}
+      {state.link && !state.emailed && (
         <div className="grid gap-2 rounded-md border bg-muted/40 p-3 text-sm">
           <p>
             Invitation created for <strong>{state.email}</strong>. Send them this link (valid for 7

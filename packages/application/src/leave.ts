@@ -29,12 +29,13 @@ import {
 } from "@obd/domain";
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { authorize } from "./authorization";
+import { loadMember } from "./authorization";
 import { AppError } from "./errors";
 import { optionalText, parseInput } from "./input";
 import { scopeOf } from "./invoices";
 import type { Actor } from "./organizations";
 import { closedDaysBetween, holidaysBetween, leaveApproverOf, leaveReportsOf } from "./people";
+import { membersWith, nameOf, notify } from "./notifications";
 import type { Person } from "./tasks";
 
 /**
@@ -52,7 +53,9 @@ const NOT_FOUND = () => new AppError("NOT_FOUND", "Leave request not found.");
 const FORBIDDEN = () => new AppError("FORBIDDEN", "You don't have permission to do that.");
 
 async function rights(tx: Tx, actor: Actor, orgId: string) {
-  await authorize(tx, actor, orgId, "iam.member.read");
+  // anyone in the business may ask for leave and see their own, whatever their role (a custom
+  // role with nothing about the team still gets leave); approving needs HR or being the manager
+  if (!(await loadMember(tx, actor, orgId))) throw FORBIDDEN();
   const manage = await scopeOf(tx, actor, orgId, "hr.leave.manage");
   const reports = await leaveReportsOf(tx, orgId, actor.userId);
   return { canManage: manage === "ALL", reports };
@@ -482,6 +485,15 @@ export async function requestLeave(db: Db, actor: Actor, orgId: string, input: u
       })
       .returning({ id: leaveRequests.id });
     await audit(tx, actor, orgId, "leave.request", row!.id, { type: q.type, days, ...r });
+    // the person's manager decides; with no manager, whoever looks after leave (HR)
+    const approver = await leaveApproverOf(tx, orgId, actor.userId);
+    const to = approver ? [approver.userId] : await membersWith(tx, orgId, "hr.leave.manage");
+    await notify(tx, orgId, actor.userId, to, {
+      kind: "leave_request",
+      title: `${await nameOf(tx, actor.userId)} asked for ${q.type} leave`,
+      body: `${days} day${days === 1 ? "" : "s"}, ${r.startDate === r.endDate ? r.startDate : `${r.startDate} to ${r.endDate}`}${q.reason ? `: ${q.reason}` : ""}`,
+      href: "/dashboard/leave",
+    });
     return { id: row!.id, days };
   });
 }
@@ -560,6 +572,12 @@ export async function decideLeave(db: Db, actor: Actor, orgId: string, id: strin
       })
       .where(eq(leaveRequests.id, row.id));
     await audit(tx, actor, orgId, `leave.${q.decision}`, row.id, { note: q.note });
+    await notify(tx, orgId, actor.userId, [row.userId], {
+      kind: "leave_decided",
+      title: `Your ${row.type} leave was ${q.decision === "approve" ? "approved" : "declined"}`,
+      body: `${row.startDate === row.endDate ? row.startDate : `${row.startDate} to ${row.endDate}`}${q.note ? `. ${await nameOf(tx, actor.userId)}: ${q.note}` : ""}`,
+      href: "/dashboard/leave",
+    });
   });
 }
 

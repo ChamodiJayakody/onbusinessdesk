@@ -1,6 +1,6 @@
 import type { MyProfile } from "@obd/application";
 import { displayName } from "@obd/domain";
-import { Building2, Cake, Camera, LogOut, Mail, Plus, UserRound } from "lucide-react";
+import { Building2, Cake, Camera, LogOut, Mail, Plus, Sunrise, UserRound } from "lucide-react";
 import Link from "next/link";
 import { BusinessTile } from "@/components/account-menu";
 import { FormError } from "@/components/form-error";
@@ -30,7 +30,12 @@ const MONTHS = [
 ];
 import { switchOrganization } from "../actions";
 import { signOut } from "../../login/actions";
-import { changeEmailAction, updateBirthdayAction, updateProfileAction } from "./actions";
+import {
+  changeEmailAction,
+  setDailyEmailAction,
+  updateBirthdayAction,
+  updateProfileAction,
+} from "./actions";
 
 const longDate = (d: Date) =>
   d.toLocaleDateString("en-GB", {
@@ -172,6 +177,22 @@ export function ProfileView({
             </div>
             <Button type="submit" variant="outline" className="w-fit">
               Send confirmation link
+            </Button>
+          </form>
+        </TintCard>
+      </section>
+
+      <section id="morning-email" className="scroll-mt-6">
+        <TintCard tint="green" icon={Sunrise} title="Morning email">
+          <form action={setDailyEmailAction} className="grid gap-3">
+            <input type="hidden" name="on" value={me.dailyEmail ? "0" : "1"} />
+            <p className="text-sm text-muted-foreground">
+              {me.dailyEmail
+                ? "On. Each morning, when something is waiting for you (a task, leave to approve, an overdue invoice…), you get a short email listing it. No email on days with nothing new."
+                : "Off. You won't get the morning email. Everything still shows under the bell."}
+            </p>
+            <Button type="submit" variant="outline" className="w-fit">
+              {me.dailyEmail ? "Turn off" : "Turn on"}
             </Button>
           </form>
         </TintCard>

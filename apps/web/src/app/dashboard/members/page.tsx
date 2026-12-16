@@ -36,6 +36,8 @@ import { MemberPhotoForm } from "./member-photo-form";
 import { Modal } from "@/components/modal";
 import { InviteForm } from "./invite-form";
 import { InviteLink } from "./invite-link";
+import { ResendInvite } from "./resend-invite";
+import { emailConfigured } from "@/server/email";
 import { inviteLink } from "@/lib/invite-link";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/section/empty-state";
@@ -65,6 +67,7 @@ export default async function MembersPage({
   const db = getDb();
   const can = (key: keyof typeof access.permissions) => Boolean(access.permissions[key]);
   const canInvite = can("iam.member.invite");
+  const canEmail = emailConfigured();
   const tab: Tab =
     TABS.includes(sp.tab as Tab) && (sp.tab === "members" || canInvite)
       ? (sp.tab as Tab)
@@ -319,6 +322,7 @@ export default async function MembersPage({
                     </Button>
                   </form>
                 </div>
+                {canEmail && <ResendInvite invitationId={i.id} />}
                 <InviteLink invitationId={i.id} link={i.token ? inviteLink(i.token) : null} />
                 <InviteCode invitationId={i.id} hasCode={i.hasCode} locked={i.codeLocked} />
               </li>

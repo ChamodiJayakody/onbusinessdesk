@@ -21,6 +21,8 @@ export function TopBar({
   business,
   avatar,
   myName,
+  bell,
+  unread,
 }: {
   account: React.ReactNode;
   profile: React.ReactNode;
@@ -29,6 +31,9 @@ export function TopBar({
   business: { name: string; logoUrl: string | null };
   avatar: string | null;
   myName: string;
+  bell: React.ReactNode;
+  /** Unread notifications: a red count on the tucked tab too. */
+  unread: number;
 }) {
   // pointer events, not CSS :hover, so a tap opens it on a tablet too
   const [shown, setShown] = useState(false);
@@ -56,6 +61,7 @@ export function TopBar({
       <div className="flex items-center gap-1.5 rounded-2xl border border-border bg-card/95 p-1.5 shadow-[0_10px_30px_rgb(17_24_39/0.16)] backdrop-blur-xl">
         <div className="min-w-[220px]">{account}</div>
         {timer}
+        {bell}
         {profile}
       </div>
 
@@ -80,6 +86,11 @@ export function TopBar({
           <span className="flex items-center gap-1 rounded-full bg-[#e2f5ea] px-1.5 py-0.5 text-[10.5px] text-[#13703f]">
             <span className="size-1.5 animate-pulse rounded-full bg-[#16a34a]" />
             Timer on
+          </span>
+        )}
+        {unread > 0 && (
+          <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e5484d] px-1 text-[10px] font-bold text-white tabular-nums">
+            {unread > 99 ? "99+" : unread}
           </span>
         )}
         <span className="h-4 w-px bg-border" />

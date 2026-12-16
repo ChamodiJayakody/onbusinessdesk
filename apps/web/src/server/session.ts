@@ -1,5 +1,5 @@
 import "server-only";
-import { sendWebhooksAfterResponse } from "./webhooks";
+import { dailyChecksAfterResponse, sendWebhooksAfterResponse } from "./webhooks";
 import {
   loadWorkspace,
   type Access,
@@ -49,12 +49,14 @@ export async function requireActiveOrg(): Promise<{
   myAvatarVersion: string | null;
   runningTimer: RunningTimer | null;
   unreadChat: number;
+  unreadNotifications: number;
   teamPhotos: Record<string, string>;
 }> {
   const w = await workspace();
   const { actor, org, orgs, access, myName, myAvatarVersion, runningTimer, unreadChat } = w;
   if (!org || !access) redirect("/choose");
   sendWebhooksAfterResponse(org.id);
+  dailyChecksAfterResponse(org.id);
   return {
     actor,
     org,
@@ -64,6 +66,7 @@ export async function requireActiveOrg(): Promise<{
     myAvatarVersion,
     runningTimer,
     unreadChat,
+    unreadNotifications: w.unreadNotifications,
     teamPhotos: w.teamPhotos,
   };
 }

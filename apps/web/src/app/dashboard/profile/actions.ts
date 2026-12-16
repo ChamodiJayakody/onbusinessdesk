@@ -3,6 +3,7 @@
 import {
   AppError,
   checkNewEmail,
+  setMyDailyEmail,
   setMyAvatar,
   updateMyBirthday,
   updateMyProfile,
@@ -77,4 +78,11 @@ export async function changeEmailAction(formData: FormData) {
     redirect(`/dashboard/profile?emailError=${encodeURIComponent(msg)}#email`);
   }
   redirect(`/dashboard/profile?email=sent&to=${encodeURIComponent(email)}#email`);
+}
+
+/** The morning email on or off. */
+export async function setDailyEmailAction(formData: FormData) {
+  const { actor } = await requireActiveOrg();
+  await setMyDailyEmail(getDb(), actor, formData.get("on") === "1");
+  redirect("/dashboard/profile?saved=1#morning-email");
 }

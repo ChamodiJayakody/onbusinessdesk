@@ -201,7 +201,7 @@ const SECTIONS: NavSection[] = [
         href: "/dashboard/leave",
         label: "Leave",
         icon: "leave",
-        permission: "iam.member.read",
+        // everyone in the business can ask for leave, whatever their role
       },
       {
         href: "/dashboard/holidays",

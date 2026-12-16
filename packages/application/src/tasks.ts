@@ -25,6 +25,7 @@ import { z } from "zod";
 import { authorize } from "./authorization";
 import { AppError } from "./errors";
 import { emitEvent } from "./webhooks";
+import { nameOf, notify } from "./notifications";
 import { isUuid, optionalDate, optionalUuid, parseInput } from "./input";
 import type { Actor } from "./organizations";
 import { authorizeProject } from "./project-access";
@@ -318,6 +319,13 @@ export async function createTask(
         ...(opts.parentTaskId ? { parentTaskId: opts.parentTaskId } : {}),
       },
     });
+    if (assigneeIds.length)
+      await notify(tx, orgId, actor.userId, assigneeIds, {
+        kind: "task_assigned",
+        title: `${await nameOf(tx, actor.userId)} gave you a task: ${data.title}`,
+        body: project.name,
+        href: `/dashboard/tasks/${task!.id}`,
+      });
     await emitEvent(tx, orgId, "task.created", {
       id: task!.id,
       number,
@@ -433,12 +441,46 @@ export async function updateTask(
         assignees: { added, removed },
       },
     });
+    if (added.length)
+      await notify(tx, orgId, actor.userId, added, {
+        kind: "task_assigned",
+        title: `${await nameOf(tx, actor.userId)} gave you a task: ${fields.title}`,
+        body: project.name,
+        href: `/dashboard/tasks/${taskId}`,
+      });
+    if (fields.status === "in_review" && task.status !== "in_review")
+      await notifyReview(
+        tx,
+        orgId,
+        actor.userId,
+        reporterId ?? task.reporterId,
+        taskId,
+        fields.title,
+      );
     if (fields.status === "done" && task.status !== "done")
       await emitEvent(tx, orgId, "task.completed", {
         id: taskId,
         title: fields.title,
         projectId: task.projectId,
       });
+  });
+}
+
+/** A task moved to In review: its reporter (who checks it) is told. */
+async function notifyReview(
+  tx: Tx,
+  orgId: string,
+  actorId: string,
+  reporterId: string | null,
+  taskId: string,
+  title: string,
+) {
+  if (!reporterId) return;
+  await notify(tx, orgId, actorId, [reporterId], {
+    kind: "task_review",
+    title: `Ready for your review: ${title}`,
+    body: `${await nameOf(tx, actorId)} moved it to In review.`,
+    href: `/dashboard/tasks/${taskId}`,
   });
 }
 
@@ -474,6 +516,8 @@ export async function setTaskStatus(
       entityId: taskId,
       data: { from: task.status, to: next },
     });
+    if (next === "in_review")
+      await notifyReview(tx, orgId, actor.userId, task.reporterId, taskId, task.title);
     if (next === "done")
       await emitEvent(tx, orgId, "task.completed", {
         id: taskId,
@@ -523,13 +567,20 @@ export async function addTaskComment(
   body: unknown,
 ): Promise<{ id: string }> {
   return withTenant(db, { orgId, userId: actor.userId }, async (tx) => {
-    const { project } = await loadTask(tx, actor, orgId, taskId);
+    const { project, task, assigneeIds } = await loadTask(tx, actor, orgId, taskId);
     assertProjectOpen(project);
     const text = parseInput(commentInput, body);
     const [c] = await tx
       .insert(taskComments)
       .values({ orgId, taskId, authorId: actor.userId, body: text })
       .returning({ id: taskComments.id });
+    // the people on the task and whoever asked for it hear about the comment
+    await notify(tx, orgId, actor.userId, [...assigneeIds, task.reporterId], {
+      kind: "task_comment",
+      title: `${await nameOf(tx, actor.userId)} commented on ${task.title}`,
+      body: text,
+      href: `/dashboard/tasks/${taskId}`,
+    });
     return { id: c!.id };
   });
 }

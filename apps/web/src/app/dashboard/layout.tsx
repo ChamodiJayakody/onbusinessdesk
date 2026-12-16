@@ -22,6 +22,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     myAvatarVersion,
     runningTimer,
     unreadChat,
+    unreadNotifications,
     teamPhotos: photos,
   } = await requireActiveOrg();
   const cookieStore = await cookies();
@@ -53,6 +54,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         canOpenSettings={Boolean(access.permissions["org.settings.read"])}
         runningTimer={runningTimer}
         unreadChat={unreadChat}
+        unreadNotifications={unreadNotifications}
         sidebarStyle={sidebarStyle}
         theme={theme}
       >

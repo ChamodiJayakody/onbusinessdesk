@@ -11,7 +11,8 @@
     "test": "vitest run",
     "seed:demo": "tsx scripts/seed-demo.ts",
     "demo:clean": "tsx scripts/clean-demo.ts",
-    "webhooks": "tsx scripts/webhooks.ts"
+    "webhooks": "tsx scripts/webhooks.ts",
+    "reset:all": "tsx scripts/reset-all.ts"
   },
   "dependencies": {
     "@obd/db": "workspace:*",
