@@ -363,7 +363,7 @@ export function AppShell({
           "flex min-h-0 flex-1 flex-col overflow-y-auto",
           // rail: icons sit 18px from the left so the active tab can run to the rail's right edge
           compact
-            ? "gap-1 overflow-x-hidden py-4 pl-[18px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            ? "gap-1 overflow-x-hidden pt-4 pb-8 pl-[18px] [mask-image:linear-gradient(to_bottom,black_calc(100%-36px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             : "-mx-1 gap-0.5 px-1",
         )}
       >
@@ -583,7 +583,7 @@ export function AppShell({
         )}
         {runningTimer && <RunningTimerPill timer={runningTimer} />}
         {/* phones only: the menu button, the business and the profile photo */}
-        <header className="flex items-center gap-3 py-2 pr-14 pl-3 md:hidden print:hidden">
+        <header className="flex items-center gap-3 py-2 pr-16 pl-3 md:hidden print:hidden">
           <button
             type="button"
             aria-label="Open menu"
@@ -606,7 +606,7 @@ export function AppShell({
             />
           </div>
         </header>
-        <main className="min-w-0 flex-1 bg-background p-3 text-foreground md:my-1.5 md:mr-1.5 md:rounded-xl md:ring-1 md:ring-frame-line md:px-5 md:pt-10 md:pb-4 in-data-[sidebar=light]:bg-white/45 in-data-[sidebar=light]:backdrop-blur-xl md:in-data-[sidebar=light]:rounded-[26px] print:m-0 print:rounded-none print:bg-white print:p-0">
+        <main className="min-w-0 flex-1 bg-background p-3 text-foreground md:my-1.5 md:mr-1.5 md:rounded-xl md:ring-1 md:ring-frame-line md:px-5 md:pt-16 md:pb-4 in-data-[sidebar=light]:bg-white/45 in-data-[sidebar=light]:backdrop-blur-xl md:in-data-[sidebar=light]:rounded-[26px] print:m-0 print:rounded-none print:bg-white print:p-0">
           {children}
         </main>
       </div>

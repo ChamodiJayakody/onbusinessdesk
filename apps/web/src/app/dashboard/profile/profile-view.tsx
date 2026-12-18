@@ -260,7 +260,7 @@ export function ProfileView({
             return (
               <li
                 key={b.id}
-                className="flex flex-wrap items-center gap-3 rounded-lg border bg-[#f7f8fc] p-3"
+                className="flex flex-wrap items-center gap-3 rounded-lg border bg-[#f7f8fc] p-3 dark:bg-white/5"
               >
                 <BusinessTile name={b.name} />
                 <span className="grid min-w-0 flex-1">

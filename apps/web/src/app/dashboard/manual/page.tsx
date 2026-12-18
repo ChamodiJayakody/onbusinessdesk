@@ -308,7 +308,7 @@ function Step({
       href={href}
       className={cn(
         "grid min-w-0 place-items-center rounded-xl border bg-card px-2 py-2.5 text-center transition hover:border-brand",
-        strong && "border-brand bg-[#fff8e6]",
+        strong && "border-brand bg-[#fff8e6] dark:bg-[#3a2f12]",
       )}
     >
       <span className="text-sm font-bold">{name}</span>
@@ -436,7 +436,7 @@ export default async function ManualPage() {
             title="How it connects"
             lead="A typical job starts as a deal and ends as money matched in the bank; along the way it becomes a project whose time can be billed. Every box opens its page."
           >
-            <div className="grid gap-3 overflow-x-auto rounded-2xl border bg-[#faf7f0] p-4">
+            <div className="grid gap-3 overflow-x-auto rounded-2xl border bg-[#faf7f0] p-4 dark:bg-white/5">
               <p className="rounded-lg bg-white/70 px-3 py-2 text-center text-sm">
                 <Link href="/dashboard/clients" className="font-semibold hover:underline">
                   Clients
@@ -562,7 +562,10 @@ export default async function ManualPage() {
                     return (
                       <tr
                         key={r.key}
-                        className={cn("border-b last:border-0", mine && "bg-[#fff8e6]")}
+                        className={cn(
+                          "border-b last:border-0",
+                          mine && "bg-[#fff8e6] dark:bg-[#3a2f12]",
+                        )}
                       >
                         <td className="px-4 py-2.5 font-semibold whitespace-nowrap">
                           {r.name}

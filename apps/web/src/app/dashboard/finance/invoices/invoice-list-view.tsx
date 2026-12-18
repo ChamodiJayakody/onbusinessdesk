@@ -144,7 +144,7 @@ export function InvoiceListView({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-[#f8f9fc] text-left text-xs text-muted-foreground">
+              <thead className="bg-[#f8f9fc] text-left text-xs text-muted-foreground dark:bg-white/5">
                 <tr>
                   <th scope="col" className={th}>
                     Number
@@ -171,7 +171,10 @@ export function InvoiceListView({
               </thead>
               <tbody>
                 {list.invoices.map((i) => (
-                  <tr key={i.id} className="border-t border-muted hover:bg-[#fafbfe]">
+                  <tr
+                    key={i.id}
+                    className="border-t border-muted hover:bg-[#fafbfe] dark:hover:bg-white/5"
+                  >
                     <td className="relative px-4 py-3.5 whitespace-nowrap">
                       <ColorStrip color={i.projectColor} title={i.projectName ?? undefined} />
                       <Link
