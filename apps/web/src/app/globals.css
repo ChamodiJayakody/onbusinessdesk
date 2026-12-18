@@ -487,7 +487,7 @@
   --sx-soft: color-mix(in oklab, var(--brand) 12%, #171b1f);
   --sx-wash-top: color-mix(in oklab, var(--primary-base) 28%, #0e1114);
   --sx-wash-bottom: color-mix(in oklab, var(--brand) 6%, #0e1114);
-  --frame: color-mix(in oklab, var(--primary-base) 14%, #0f1215);
+  --frame: color-mix(in oklab, var(--primary-base) 22%, #0c0f12);
   --frame-foreground: #c4cad0;
   --frame-muted: #8c949c;
   --frame-line: rgb(255 255 255 / 0.07);
@@ -519,18 +519,19 @@
     .rounded-xl.border.bg-card,
     .rounded-2xl.border.bg-card
   ):not(.absolute, .fixed, [data-paper]) {
-  background: rgb(30 35 40 / 0.72);
-  border-color: rgb(255 255 255 / 0.07);
+  /* a step lighter than the page, so cards sit on it instead of sinking into it */
+  background: rgb(255 255 255 / 0.055);
+  border-color: rgb(255 255 255 / 0.09);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.05),
-    0 10px 28px rgb(0 0 0 / 0.25);
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 8px 24px rgb(0 0 0 / 0.18);
 }
 [data-app-shell][data-theme="dark"]
   main
   :is([data-slot="card"], .border.bg-card)
   :is(.rounded-lg.border.bg-card, .rounded-xl.border.bg-card):not(.absolute, .fixed) {
-  background: rgb(255 255 255 / 0.03);
-  border-color: rgb(255 255 255 / 0.07);
+  background: rgb(255 255 255 / 0.04);
+  border-color: rgb(255 255 255 / 0.08);
 }
 /* white surfaces written straight into some pages turn dark too */
 [data-app-shell][data-theme="dark"] :is(.bg-white, [class*="bg-white/"]):not([data-paper] *) {
@@ -555,15 +556,25 @@
   --sx-ink: #eef1f3;
   --sx-ink-soft: #b3bac1;
   --sx-deep: color-mix(in oklab, var(--primary-base) 60%, #0b0e11);
-  --sx-mid: color-mix(in oklab, var(--primary-base) 40%, #1a2128);
+  --sx-mid: color-mix(in oklab, var(--primary-base) 48%, #1a2128);
   --sx-soft: #171b1f;
 }
 [data-app-shell][data-theme="dark"] .glass {
-  background: rgb(30 35 40 / 0.72);
-  border-color: rgb(255 255 255 / 0.07);
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.12);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.05),
-    0 12px 32px rgb(0 0 0 / 0.28);
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 10px 28px rgb(0 0 0 / 0.2);
+}
+[data-app-shell][data-theme="dark"] .glass:hover {
+  background: rgb(255 255 255 / 0.13);
+}
+/* the big numbers: near-white and a little heavier, so they read on the purple */
+[data-app-shell][data-theme="dark"] [data-hero] .figures {
+  font-weight: 400;
+}
+[data-app-shell][data-theme="dark"] [data-hero] .glass {
+  opacity: 1;
 }
 /*
  * Home's hero: a wash from the business colour (deep) through a lighter tint to the soft end.
@@ -594,7 +605,12 @@
 [data-app-shell][data-theme="dark"] [data-hero] {
   background:
     radial-gradient(70% 60% at 90% 0%, rgb(255 255 255 / 0.08), transparent 70%),
-    linear-gradient(180deg, var(--sx-deep) 0%, var(--sx-mid) 60%, #14181c 100%) !important;
+    linear-gradient(
+      180deg,
+      var(--sx-deep) 0%,
+      var(--sx-mid) 65%,
+      color-mix(in oklab, var(--sx-mid) 80%, #0c0f12) 100%
+    ) !important;
   box-shadow: 0 20px 50px rgb(0 0 0 / 0.35);
 }
 /* small solid-white chips and buttons on Home's hero keep dark text: give them the dark card */
@@ -690,4 +706,17 @@
   [class~="overflow-auto"] {
     position: relative;
   }
+}
+
+/* Dark scrollbars: the page's own bar follows the theme, and bars inside the page are thin and
+   quiet in both themes (the timeline, wide tables, chat). */
+html:has([data-app-shell][data-theme="dark"]) {
+  color-scheme: dark;
+  background-color: #0e1114;
+}
+[data-app-shell]
+  main
+  :is([class~="overflow-x-auto"], [class~="overflow-auto"], [class~="overflow-y-auto"]) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, currentColor 25%, transparent) transparent;
 }

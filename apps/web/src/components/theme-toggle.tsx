@@ -36,9 +36,9 @@ export function ThemeToggle({ theme }: { theme: "dark" | "light" }) {
       onClick={flip}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
       title={dark ? "Light mode" : "Dark mode"}
-      className="fixed top-2 right-2 z-[100] flex size-9 items-center justify-center rounded-full border border-frame-line bg-frame text-frame-strong shadow-[0_6px_18px_rgb(17_24_39/0.22)] transition hover:scale-105 active:scale-95 md:top-1.5 md:right-2.5 md:size-8 print:hidden"
+      className="fixed top-3 right-3 z-[100] flex size-11 items-center justify-center rounded-full border border-frame-line bg-frame text-frame-strong shadow-[0_8px_22px_rgb(17_24_39/0.28)] transition hover:scale-105 active:scale-95 md:top-3 md:right-6 print:hidden"
     >
-      {dark ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+      {dark ? <Sun className="size-5" aria-hidden /> : <Moon className="size-5" aria-hidden />}
     </button>
   );
 }

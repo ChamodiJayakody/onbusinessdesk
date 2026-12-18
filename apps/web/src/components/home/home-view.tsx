@@ -141,7 +141,7 @@ function Tile({
       href={href}
       className={cn(
         "glass group grid content-between gap-4 rounded-[22px] p-4 transition hover:bg-white/80 sm:p-5",
-        zero && "opacity-70 hover:opacity-100",
+        zero && "opacity-70 hover:opacity-100 in-data-[theme=dark]:opacity-90",
       )}
     >
       <span className="flex items-center justify-between text-[13px] text-(--sx-ink-soft)">
@@ -153,7 +153,7 @@ function Tile({
       <span>
         <span
           className={cn(
-            "figures block leading-none text-(--sx-ink)",
+            "figures block leading-none text-(--sx-ink) in-data-[theme=dark]:text-white",
             value.length > 12
               ? "text-[23px]"
               : value.length > 9
@@ -161,7 +161,7 @@ function Tile({
                 : value.length > 6
                   ? "text-[34px]"
                   : "text-[46px]",
-            red && !zero && "text-[#b3262c]",
+            red && !zero && "text-[#b3262c] in-data-[theme=dark]:text-[#ffb3b6]",
           )}
         >
           {value}
@@ -171,7 +171,7 @@ function Tile({
             className={cn(
               "mt-2 inline-block text-xs",
               red && !zero
-                ? "rounded-lg bg-[#b3262c]/10 px-2 py-0.5 leading-snug font-medium text-[#b3262c]"
+                ? "rounded-lg bg-[#b3262c]/10 px-2 py-0.5 leading-snug font-medium text-[#b3262c] in-data-[theme=dark]:bg-[#ff636b]/20 in-data-[theme=dark]:text-[#ffc2c4]"
                 : "text-(--sx-ink-soft)",
             )}
           >
